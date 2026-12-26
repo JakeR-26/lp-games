@@ -86,7 +86,9 @@ export function begin(g, cell) {
     // A line can cross itself at a bridge: keep the loop, as when backing up along it.
     keep = g.paths[colour].slice(0, g.paths[colour].lastIndexOf(cell) + 1);
   }
-  g.active = { colour, base: g.paths.map(p => [...p]), wasComplete: isComplete(g, colour) };
+  // Finished lines of other colours are walls to this one. Only touching a finished line itself can change it.
+  const walls = new Set(g.paths.flatMap((p, i) => i !== colour && isComplete(g, i) ? lanes(g, p) : []));
+  g.active = { colour, base: g.paths.map(p => [...p]), wasComplete: isComplete(g, colour), walls };
   g.paths[colour] = keep;
   return true;
 }
@@ -104,12 +106,12 @@ function step(g, cell) {
   if (dot !== undefined && dot !== colour) return false;
   if (g.bridges.has(tip) && path.length > 1 && axis(g, path.at(-2), tip) !== axis(g, tip, cell)) return false;
   const next = [...path, cell], used = lanes(g, next);
-  if (new Set(used).size !== used.length) return false;
+  if (new Set(used).size !== used.length || g.active.walls.has(used.at(-1))) return false;
   g.paths[colour] = next;
   return true;
 }
 
-// Lines the active one crosses are cut there. Backing out in the same drag puts them back.
+// Unfinished lines the active one crosses are cut there. Backing out in the same drag puts them back.
 function cutOthers(g) {
   const { colour, base } = g.active, mine = new Set(lanes(g, g.paths[colour]));
   base.forEach((p, i) => {

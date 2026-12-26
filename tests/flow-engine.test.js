@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import * as F from '../flow/js/engine.js';
 
 const L = { w: 3, h: 3, p: [[0, 6], [1, 8]], s: ['DD', 'DDR'] };
@@ -14,17 +15,46 @@ test('joining dots, and all cells must be covered to win', () => {
   assert.equal(draw(g, 1, 2, 5, 4, 7, 8).won, true);
   assert.equal(g.moves, 2);
 });
-test('crossing cuts the other line; backing out in the same drag restores it', () => {
+test('crossing an unfinished line cuts it; backing out in the same drag restores it', () => {
   const g = F.createGame(L);
-  draw(g, 1, 4, 7, 8);
+  draw(g, 1, 4, 7);
   F.begin(g, 0); F.dragTo(g, 3); F.dragTo(g, 4);
   assert.deepEqual(g.paths[1], []);
   F.dragTo(g, 3);
-  assert.deepEqual(g.paths[1], [1, 4, 7, 8]);
+  assert.deepEqual(g.paths[1], [1, 4, 7]);
   F.dragTo(g, 6); F.end(g);
-  assert.equal(F.connectedCount(g), 2);
+  assert.equal(F.connectedCount(g), 1);
   F.undo(g);
   assert.deepEqual(g.paths[0], []);
+});
+test('a finished line stops other lines, but touching it still changes it', () => {
+  const g = F.createGame(L), done = [1, 4, 7, 8];
+  draw(g, ...done);
+  F.begin(g, 0); F.dragTo(g, 3); F.dragTo(g, 4); F.dragTo(g, 5);
+  assert.deepEqual(g.paths, [[0, 3], done]);
+  F.end(g);
+  F.begin(g, 7); F.end(g);
+  assert.deepEqual(g.paths[1], [1, 4, 7]);
+});
+test('no drag ever changes a finished line, on every kind of board', () => {
+  const dir = new URL('../flow/levels/', import.meta.url);
+  let seed = 7;
+  const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
+  for (const file of readdirSync(dir).filter(f => !/^packs|^index/.test(f))) {
+    const data = JSON.parse(readFileSync(new URL(file, dir), 'utf8')), levels = Array.isArray(data) ? data : data.levels;
+    for (const level of [levels[0], levels.at(-1)]) {
+      const g = F.createGame(level), last = level.p.length - 1;
+      for (let i = 0; i < last; i++) if (i % 2 === 0) draw(g, ...F.walk(level, level.p[i][0], level.s[i]));
+      const finished = g.paths.map(p => [...p]);
+      for (let k = 0; k < 40; k++) {
+        const colour = [last, ...level.p.keys()].filter(i => !finished[i].length)[0];
+        F.begin(g, level.p[colour][k % 2]);
+        for (let j = 0; j < 12; j++) F.dragTo(g, rnd(g.w * g.h));
+        F.end(g);
+        finished.forEach((p, i) => p.length && assert.deepEqual(g.paths[i], p, `${file}: colour ${i}`));
+      }
+    }
+  }
 });
 test('a fast finger that skips cells still draws a line, including into cell 0', () => {
   const g = F.createGame({ w: 4, h: 1, p: [[3, 0]], s: ['LLL'] });
