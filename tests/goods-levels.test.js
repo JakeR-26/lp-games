@@ -109,11 +109,10 @@ test('twists vary: some levels have none, and neighbours rarely match', () => {
   assert.ok(late.filter((k, i) => k && k === late[i - 1]).length < late.length * 0.05);
 });
 
-test('most levels keep their goods in sight, and a few are deep', () => {
-  const depth = levels.map(l => { const b = l.shelves.filter(s => s.w === 3); return b.reduce((n, s) => n + s.layers.length, 0) / b.length; });
-  assert.ok(depth.filter(d => d <= 2.5).length > 850);
-  const deep = depth.filter(d => d > 3).length;
-  assert.ok(deep > 40 && deep < 120, `${deep} deep levels`);
+test('levels are a mix of wide and shallow, compact and deep, and in between', () => {
+  const depth = levels.slice(20).map(l => { const b = l.shelves.filter(s => s.w === 3); return b.reduce((n, s) => n + s.layers.length, 0) / b.length; });
+  const share = f => depth.filter(f).length / depth.length;
+  assert.ok(share(d => d < 2) > 0.25 && share(d => d > 3) > 0.15 && share(d => d >= 2 && d <= 3) > 0.25, [share(d => d < 2), share(d => d > 3)].join());
 });
 
 test('levels load a chunk at a time, once, and a failed load can be retried', async t => {

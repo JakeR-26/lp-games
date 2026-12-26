@@ -49,8 +49,8 @@ const TWISTS = (() => {
   return all;
 })();
 
-// How a level feels. Most of the goods should be in plain sight, so that players plan rather than dig:
-//   wide has many shelves and little behind them, even sits in between, and deep, now and then, is a few tall stacks.
+// How a level feels: wide has many shelves and little behind them, deep is a few tall stacks, and even sits in between.
+//   Neighbouring levels never feel the same.
 //   cells is the most cabinets, layers the most goods one behind another, each the goods per cabinet to aim for.
 const FEELS = {
   wide: { cells: 15, layers: 2, each: 4.7 },
@@ -60,8 +60,10 @@ const FEELS = {
 const FEEL = (() => {
   const all = [], r = rng(SEED + 9);
   for (let n = 0; n <= 2000; n++) {
-    const x = r(), settled = n >= 20 && !Object.values(FIRST).includes(n);
-    all.push(!settled ? 'even' : x < 0.12 && !all.slice(-5).includes('deep') ? 'deep' : x < 0.58 ? 'wide' : 'even');
+    const settled = n >= 20 && !Object.values(FIRST).includes(n);
+    const [a, b] = Object.keys(FEELS).filter(k => k !== all[n - 1]);
+    const first = r() < 0.52;
+    all.push(settled ? (first ? a : b) : 'even');
   }
   return all;
 })();
