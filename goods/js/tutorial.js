@@ -29,15 +29,25 @@ export function helpfulMove(g) {
 const lockText = n => `Locked. Make ${n} more ${n === 1 ? 'set' : 'sets'} anywhere to open it.`;
 // Each tip finds its own shelf in the level, so new levels never need a list of numbers here.
 const TIPS = {
-  lock: { find: s => s.lock > 0, text: s => lockText(s.lock), done: 'unlock' },
+  belt: { find: (s, d, l) => !!l.belts?.some(b => l.shelves[b.shelves[0]] === d), text: () => 'These shelves keep moving. Wait and they come round again.' },
+  door: { find: (s, d) => !!d.door, text: () => 'This door opens and shuts by itself.' },
+  key: { find: s => s.lock > 0 && !!s.key, text: () => 'Match three of the item shown to open this.', done: 'unlock' },
+  parcel: { find: s => !s.lock && !!s.parcels?.[0].some(Boolean), text: () => 'A wrapped surprise! Move it to see what is inside.' },
+  dark: { find: (s, d) => !s.lock && !!d.dark, text: () => 'Too dark to see what is behind here.' },
+  lock: { find: s => s.lock > 0 && !s.key, text: s => lockText(s.lock), done: 'unlock' },
   dispenser: { find: s => s.w === 1 && !s.lock, text: () => 'Take from here, but nothing goes back in.' },
   layer: { find: s => s.w === 3 && !s.lock && s.layers.length > 1, text: () => 'More behind! Empty this shelf to reach them.', done: 'reveal' },
 };
 
-export function maybeTutorial(n, { host, view, g }) {
+export function maybeTutorial(n, { host, view, g, level }) {
   const seen = load(KEY, {});
+  const fits = (k, i) => TIPS[k].find(g.shelves[i], level.shelves[i], level);
+  const where = k => {
+    const all = g.shelves.map((_, i) => i).filter(i => fits(k, i));
+    return all.find(i => k === 'belt' || !view.beltEl(i)) ?? -1;   // a tip about one shelf needs it to stand still
+  };
   const queue = n === 1 && !seen.drag ? ['drag']
-    : Object.keys(TIPS).filter(k => !seen[k] && g.shelves.some(TIPS[k].find));
+    : Object.keys(TIPS).filter(k => !seen[k] && where(k) >= 0);
   if (!queue.length) return null;
 
   const tail = h('i');
@@ -61,6 +71,7 @@ export function maybeTutorial(n, { host, view, g }) {
     right: Math.max(...rs.map(r => r.right)), bottom: Math.max(...rs.map(r => r.bottom)),
   });
   const shelfRect = i => {
+    if (kind === 'belt') return rect(view.beltEl(i));
     const rs = g.shelves[i].layers[0].map((_, slot) => rect(view.slotEl({ shelf: i, slot }))).filter(r => r?.width);
     return rs.length ? union(rs) : null;
   };
@@ -187,7 +198,7 @@ export function maybeTutorial(n, { host, view, g }) {
     kind = queue.shift() ?? null;
     if (!kind) { destroy(); return; }
     if (kind !== 'drag') {
-      shelf = g.shelves.findIndex(TIPS[kind].find);
+      shelf = where(kind);
       if (shelf < 0) { next(); return; } // dealt with already; leave it for a later level
       say(TIPS[kind].text(g.shelves[shelf]));
     }
@@ -269,7 +280,7 @@ export function maybeTutorial(n, { host, view, g }) {
     }
     const tip = TIPS[kind];
     if (tip.done && events.some(e => e.type === tip.done && e.shelf === shelf)) { close(); return; }
-    if (!tip.find(g.shelves[shelf])) { close(); return; }
+    if (!fits(kind, shelf)) { close(); return; }
     if (has('move') && performance.now() - shownAt > READ_MS) { close(); return; }
     if (kind === 'lock' && has('lock')) say(lockText(g.shelves[shelf].lock));
   }

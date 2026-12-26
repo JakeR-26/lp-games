@@ -30,16 +30,30 @@ test('every level is well formed', () => {
     const where = `level ${i + 1}`, count = {}, cells = new Set();
     assert.ok(l.t >= 60 && l.t % 5 === 0, `${where}: time`);
     assert.ok(l.cols >= 2 && l.cols <= 3 && l.rows >= 3 && l.rows <= 8, `${where}: size`);
+    // Key shelves may wait for each other, but there must always be one that can be opened next.
+    const shut = new Set(l.shelves.filter(s => s.lock));
+    const inReach = key => l.shelves.filter(o => !shut.has(o)).flatMap(o => o.layers.flat()).filter(v => v === key).length >= 3;
+    for (let s; (s = [...shut].find(o => o.key && inReach(o.key)));) shut.delete(s);
+    assert.ok(![...shut].some(s => s.key), `${where}: key out of reach`);
+    const belted = (l.belts || []).flatMap(b => b.shelves);
+    assert.equal(new Set(belted).size, belted.length, `${where}: a shelf on two moving rows`);
+    for (const b of l.belts || []) {
+      assert.ok(b.shelves.length > b.show && b.show >= 3 && b.pace > 0, `${where}: moving row`);
+      assert.ok(i + 1 >= 15 && b.shelves.every(k => l.shelves[k].w === 3 && !l.shelves[k].lock && !l.shelves[k].door), `${where}: shelves on a moving row`);
+    }
+    assert.ok(l.shelves.filter((s, k) => s.w === 3 && !s.lock && !s.door && !belted.includes(k)).length >= 2, `${where}: always somewhere in reach`);
     for (const s of l.shelves) {
       assert.ok(s.w === 3 || s.w === 1, `${where}: width`);
       assert.ok(s.x >= 0 && s.x <= l.cols - 1 && s.y >= 0 && s.y < l.rows && Number.isInteger(s.y), `${where}: place`);
-      for (const o of l.shelves) if (o !== s && o.y === s.y) assert.ok(Math.abs(o.x - s.x) >= 1, `${where}: overlap`);
+      const onRow = k => belted.includes(l.shelves.indexOf(k));
+      for (const o of l.shelves) if (o !== s && !(onRow(o) && onRow(s)) && o.y === s.y) assert.ok(Math.abs(o.x - s.x) >= 1, `${where}: overlap`);
       cells.add(s.y);
       assert.ok(s.layers.length > 0 && s.layers.every(y => y.length === s.w), `${where}: slots`);
       if (s.layers.length > 1) assert.ok(s.layers.every(y => y.some(Boolean)), `${where}: blank layer`);
       if (s.w === 3) assert.ok(!s.layers.some(y => y[0] && y[0] === y[1] && y[1] === y[2]), `${where}: ready-made set`);
       if (s.w === 1) assert.ok(i + 1 >= 12, `${where}: dispenser too early`);
       if (s.lock !== undefined) assert.ok(Number.isInteger(s.lock) && s.lock > 0 && i + 1 >= 20, `${where}: lock`);
+      for (const k of s.wraps || []) assert.ok(s.layers.flat()[k], `${where}: empty parcel`);
       for (const v of s.layers.flat()) if (v !== null) { assert.ok(CODES.includes(v), `${where}: item`); count[v] = (count[v] || 0) + 1; }
     }
     assert.equal(cells.size, l.rows, `${where}: empty row`);
@@ -61,6 +75,16 @@ test('every level is won by its saved solution under the real rules', () => {
     }
     assert.ok(events.some(e => e.type === 'win'), `level ${i + 1}: not won`);
   });
+});
+
+test('twists vary: some levels have none, and neighbours rarely match', () => {
+  const kind = l => [l.belts && `belt${l.belts.map(b => b.down)}`, ...['door', 'dark', 'key', 'wraps'].map(k => l.shelves.some(s => s[k]) && k),
+    l.shelves.some(s => s.lock && !s.key) && 'lock', l.shelves.some(s => s.w === 1) && 'chute'].filter(Boolean).join();
+  const kinds = levels.map(kind), late = kinds.slice(80);
+  const none = late.filter(k => !k).length / late.length, moving = late.filter(k => k.includes('belt')).length / late.length;
+  assert.ok(none > 0.1 && none < 0.35, `plain ${none}`);
+  assert.ok(moving > 0.25 && moving < 0.6, `moving ${moving}`);
+  assert.ok(late.filter((k, i) => k && k === late[i - 1]).length < late.length * 0.05);
 });
 
 test('levels load a chunk at a time, once, and a failed load can be retried', async t => {

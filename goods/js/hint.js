@@ -18,10 +18,10 @@ function modelOf(g) {
   const ids = new Map();
   const code = v => { if (!ids.has(v)) ids.set(v, ids.size); return ids.get(v); };
   const shelves = g.shelves.map(s => ({
-    wide: s.w === 3, lock: s.lock,
+    wide: s.w === 3, lock: s.lock, key: s.lock && s.key ? code(s.key) : -1,
     layers: s.layers.map(l => l.filter(v => v !== null).map(code)).filter(l => l.length),
   }));
-  const st = { pool: new Uint8Array(ids.size), next: new Uint8Array(shelves.length), free: 0, matches: 0, left: 0, owed: 0 };
+  const st = { pool: new Uint8Array(ids.size), next: new Uint8Array(shelves.length), free: 0, done: new Uint8Array(ids.size), matches: 0, left: 0, owed: 0 };
   shelves.forEach(s => s.layers.forEach(l => { st.left += l.length; }));
   const m = { shelves, st };
   g.shelves.forEach((s, i) => {
@@ -34,30 +34,34 @@ function modelOf(g) {
   return m;
 }
 
-const copy = st => ({ ...st, pool: st.pool.slice(), next: st.next.slice() });
+const copy = st => ({ ...st, pool: st.pool.slice(), next: st.next.slice(), done: st.done.slice() });
+
+// Shut shelves open after a number of sets, or after a set of their key item.
+const isOpen = (s, st) => (s.key >= 0 ? st.done[s.key] > 0 : s.lock <= st.matches);
 
 function uncover(m, st, i) {
   const { layers } = m.shelves[i];
   while (st.next[i] < layers.length) {
     const l = layers[st.next[i]++];
-    if (l.length === 3 && l[0] === l[1] && l[1] === l[2]) { matched(m, st); continue; }
+    if (l.length === 3 && l[0] === l[1] && l[1] === l[2]) { matched(m, st, l[0]); continue; }
     for (const v of l) st.pool[v]++;
     st.free -= l.length;
     return;
   }
 }
 
-function matched(m, st) {
+function matched(m, st, v) {
   st.matches++;
+  st.done[v]++;
   st.left -= 3;
   m.shelves.forEach((s, i) => {
-    if (s.lock === st.matches && s.wide) { st.free += 3; uncover(m, st, i); }
+    if (s.wide && (s.key >= 0 ? s.key === v && st.done[v] === 1 : s.lock === st.matches)) { st.free += 3; uncover(m, st, i); }
   });
 }
 
 const topOf = (m, st, i) => {
   const s = m.shelves[i];
-  return !s.wide && s.lock <= st.matches && st.next[i] < s.layers.length ? s.layers[st.next[i]][0] : -1;
+  return !s.wide && isOpen(s, st) && st.next[i] < s.layers.length ? s.layers[st.next[i]][0] : -1;
 };
 
 // Make every set that can be made. Doing so never hurts: each one gives back at least as much room as it uses.
@@ -78,15 +82,15 @@ function tidy(m, st) {
     for (let i = 0, need = 3 - took; need > 0; i++) if (topOf(m, st, i) === best) { st.next[i]++; need--; }
     // The set empties the shelf it was made on. If every shelf has more behind it, one has to come forward
     // before anything else can happen.
-    if (!m.shelves.some((s, i) => s.wide && s.lock <= st.matches && st.next[i] === s.layers.length)) st.owed = 1;
-    matched(m, st);
+    if (!m.shelves.some((s, i) => s.wide && isOpen(s, st) && st.next[i] === s.layers.length)) st.owed = 1;
+    matched(m, st, best);
   }
 }
 
 /** Uncover shelf i (or take from dispenser i). Returns the new state, or null when impossible or a dead end. */
 function step(m, st, i) {
   const s = m.shelves[i];
-  if (s.lock > st.matches || st.next[i] >= s.layers.length || st.free < (s.wide ? 3 : 1)) return null;
+  if (!isOpen(s, st) || st.next[i] >= s.layers.length || st.free < (s.wide ? 3 : 1)) return null;
   if (st.owed && !s.wide) return null;
   const n = copy(st);
   if (s.wide) { n.owed = 0; uncover(m, n, i); }

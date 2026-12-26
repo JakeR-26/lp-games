@@ -1,6 +1,6 @@
 // Fast model of the goods engine plus a player bot that thinks in whole actions: "finish a set" or "dig a shelf out".
 // The bot only ever looks at front layers, as a person must, so its win rate is a fair guide to difficulty.
-// Board: 5 bytes per shelf [slot, slot, slot, layer, lock]. Items are 1-32, 0 is empty. Moves are shelf*3+slot.
+// Board: 5 bytes per shelf [slot, slot, slot, layer, lock]. A shelf with a key keeps lock 1 until its item is matched. Items are 1-32, 0 is empty. Moves are shelf*3+slot.
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -12,7 +12,7 @@ export function rng(seed) {
   };
 }
 
-/** shelves: [{ w, lock, layers: number[][] }] */
+/** shelves: [{ w, lock, key?: item, layers: number[][] }] */
 export function start(shelves) {
   const b = new Uint8Array(shelves.length * 5);
   shelves.forEach((s, i) => {
@@ -38,9 +38,10 @@ function step(sh, st, i, k, j, m) {
   b[i * 5 + k] = 0;
   st.log.push(i * 3 + k, j * 3 + m);
   if (b[o] && b[o] === b[o + 1] && b[o] === b[o + 2]) {
+    const v = b[o];
     b[o] = b[o + 1] = b[o + 2] = 0;
     st.left--;
-    for (let q = 4; q < b.length; q += 5) if (b[q]) b[q]--;
+    for (let q = 0; q < sh.length; q++) if (b[q * 5 + 4] && (!sh[q].key || sh[q].key === v)) b[q * 5 + 4]--;
     reveal(sh, b, j);
   }
   reveal(sh, b, i);

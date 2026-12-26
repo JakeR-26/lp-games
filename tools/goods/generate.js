@@ -1,6 +1,7 @@
 // Makes goods/levels/*.json and tools/goods/solutions.json.  node tools/goods/generate.js [count] [seed]
 // Same seed, same levels: nothing here depends on the clock.
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { decodeLevel } from '../../goods/js/levels.js';
 import { createGame, move } from '../../goods/js/engine.js';
 import { rng, winRate, solve, MOVE_CHARS } from './solver.js';
@@ -19,6 +20,35 @@ const curve = (points, n) => {
 };
 const SETS = [[1, 3], [2, 7], [4, 9], [10, 13], [20, 14], [50, 16], [100, 20], [300, 27], [600, 32], [1000, 36]];
 
+// What makes a level more than sorting. Each twist has a level where it first appears, on its own.
+// After that levels take turns: some have none, most have one or two, and neighbours differ.
+const FIRST = { chute: 12, belt: 15, lock: 20, parcel: 25, key: 32, side: 40, door: 50, dark: 60, pair: 75 };
+const MOVING = ['belt', 'side', 'pair'];
+const TWISTS = (() => {
+  const all = [[]], r = rng(SEED + 5), recent = [];
+  for (let n = 1; n <= 2000; n++) {
+    const intro = Object.keys(FIRST).find(k => FIRST[k] === n);
+    const known = Object.keys(FIRST).filter(k => FIRST[k] < n);
+    let pick = intro ? [intro] : [];
+    if (!intro && known.length) {
+      const x = r(), most = n % 10 === 1 ? 1 : n < 60 ? 1 : n < 150 ? 2 : 3;
+      const want = x < 0.22 && n % 10 ? 0 : Math.min(most, 1 + Math.floor(r() * most));
+      // The longer since a twist was used, the likelier it is to turn up.
+      const order = known.map(k => {
+        const ago = recent.lastIndexOf(k) < 0 ? 40 : recent.length - recent.lastIndexOf(k);
+        return [Math.min(ago, 40) * (0.4 + r()) * (all[n - 1].includes(k) ? 0.15 : 1), k];
+      }).sort((a, b) => b[0] - a[0]).map(o => o[1]);
+      for (const k of order) {
+        if (pick.length >= want) break;
+        if (!(MOVING.includes(k) && pick.some(o => MOVING.includes(o)))) pick.push(k);
+      }
+    }
+    all.push(pick);
+    recent.push(...pick);
+  }
+  return all;
+})();
+
 /** What level n should be like. The tenth of every ten is hard, the one after it is a rest. */
 function plan(n, r) {
   const pos = n % 10, hard = pos === 0, rest = pos === 1 && n > 10;
@@ -28,21 +58,18 @@ function plan(n, r) {
   const want = n < 4 ? 1 : hard ? curve([[10, 0.88], [50, 0.72], [200, 0.55], [1000, 0.45]], n)
     : rest ? curve([[10, 1], [200, 0.95], [1000, 0.9]], n) : normal;
   const maxLayers = n < 2 ? 1 : n < 4 ? 2 : n < 40 ? 3 : 4;
-  return { n, hard, rest, sets, want: Math.min(want, 1), maxLayers };
+  return { n, hard, rest, sets, twists: TWISTS[n], want: Math.min(want, 1), maxLayers };
 }
 
 function pickLayout(p, r) {
   const { n, sets } = p, items = sets * 3;
-  const chance = c => r() < c;
-  let disp = 0, locks = 0;
-  if (n === 12 || n === 13) disp = 1;
-  else if (n > 13 && chance(n < 40 ? 0.35 : 0.45)) disp = 1 + Math.floor(r() * (n > 150 ? 3 : 2));
-  if (n === 20 || n === 22) locks = 1;
-  else if (n > 22 && !p.rest && chance(p.hard ? 0.6 : 0.4)) locks = 1 + Math.floor(r() * (n > 200 ? 3 : n > 60 ? 2 : 1));
+  const has = k => p.twists.includes(k);
+  const disp = !has('chute') ? 0 : n < 40 ? 1 : 1 + Math.floor(r() * (n > 150 ? 3 : 2));
+  const locks = !has('lock') ? 0 : n < 40 ? 1 : 1 + Math.floor(r() * (n > 200 ? 3 : 2));
   const queue = Array.from({ length: disp }, () => 3 + Math.floor(r() * (n > 100 ? 4 : 2)));
   const rest = items - queue.reduce((a, b) => a + b, 0);
   const deep = n < 2 ? 0.8 : curve([[2, 1.15], [10, 1.6], [30, 1.8], [100, 2], [400, 2.25], [1000, 2.4]], n) + (r() - 0.5) * 0.5 + (p.hard && n > 20 ? 0.3 : 0);
-  const shelves = clamp(Math.round(rest / (deep * 2.5)), n < 2 ? sets + 1 : 5, 22 - disp);
+  const shelves = clamp(Math.round(rest / (deep * 2.5)), n < 2 ? sets + 1 : has('pair') ? 13 : has('belt') || has('side') ? 9 : 5, 22 - disp);
   if (rest < shelves * 1.5) return pickLayout(p, r);
   return { disp, locks, queue, shelves, rest };
 }
@@ -109,12 +136,70 @@ function fill(p, lay, sz, spread, r) {
   }
   // Three alike in a row in a dispenser is a gift, not a puzzle.
   const gift = s => s.w === 1 && s.layers.some((l, i) => i > 1 && l[0] === s.layers[i - 1][0] && l[0] === s.layers[i - 2][0]);
-  return shelves.some(s => s.layers.some(triple) || gift(s)) ? null : shelves;
+  if (shelves.some(s => s.layers.some(triple) || gift(s))) return null;
+  return addTwists(p, shelves, r) ? shelves : null;
+}
+
+const mix = (list, r) => list.map(v => [r(), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+
+// How many cabinets a moving column has and shows. Smaller boards may stand it beside a single still column,
+// which makes the goods bigger on a phone.
+function sideways(total, r) {
+  if (total <= 13 && r() < 0.6) { const show = Math.floor((total - 2) / 2); return [total - show, show, 'v', 2]; }
+  const show = Math.max(3, Math.ceil((total - 2) / 3));
+  return [show + 2, show, 'v', 3];
+}
+
+// Mark the shelves that move, open and close, need a key, or hide what is on them. False when it cannot be done.
+function addTwists(p, shelves, r) {
+  const has = k => p.twists.includes(k), { n } = p;
+  const plain = () => mix(shelves.filter(s => s.w === 3 && !s.lock && !s.belt && !s.door), r);
+  if (has('key')) {
+    for (let k = n < 60 ? 1 : 1 + Math.floor(r() * 2); k > 0; k--) {
+      const s = plain()[0];
+      s.lock = 1;
+      // The key item needs a full set outside every shut shelf, so it can always be reached.
+      const out = new Map();
+      for (const o of shelves) if (!o.lock) for (const v of o.layers.flat()) if (v) out.set(v, (out.get(v) || 0) + 1);
+      const used = shelves.map(o => o.key), keys = mix([...out].filter(([v, c]) => c >= 3 && !used.includes(v)), r);
+      if (!keys.length) return false;
+      s.key = keys[0][0];
+    }
+  }
+  // A moving row shows `show` cabinets and has at least one more waiting out of sight.
+  const total = shelves.length;
+  const rows = has('pair') ? [[4, 3, 'h'], [4, 3, 'h']]
+    : has('belt') ? [[Math.min(6, total - 4, 4 + Math.floor(r() * 3)), 3, 'h']]
+      : has('side') ? [sideways(total, r)] : [];
+  p.rows = rows.map(([len, show, dir, cols], i) => {
+    const mine = plain().slice(0, len);
+    mine.forEach(s => { s.belt = i + 1; });
+    return { len: mine.length, want: len, show, dir, cols, back: r() < 0.5, mine };
+  });
+  if (p.rows.some(b => b.len < b.want)) return false;
+  // Somewhere to put things must always stay in view.
+  const still = shelves.filter(s => s.w === 3 && !s.lock && !s.belt);
+  if (still.length < 2) return false;
+  if (has('door')) {
+    const ds = plain().slice(0, Math.min(still.length - 2, n < 80 ? 2 : 2 + Math.floor(r() * 3)));
+    if (!ds.length) return false;
+    ds.forEach((s, i) => { s.door = 1 + ((i * 5 + Math.floor(r() * 3)) % 12); });
+  }
+  if (has('dark')) {
+    const ds = mix(shelves.filter(s => s.w === 3 && s.layers.length > 1 && !s.lock), r).slice(0, n < 90 ? 3 : 3 + Math.floor(r() * 4));
+    if (!ds.length) return false;
+    ds.forEach(s => { s.dark = true; });
+  }
+  if (has('parcel')) {
+    const spots = mix(shelves.flatMap(s => s.layers.flat().map((v, k) => (v && k < 36 ? [s, k] : null)).filter(Boolean)), r);
+    spots.slice(0, Math.max(3, Math.round(spots.length * (n < 50 ? 0.12 : 0.1 + r() * 0.12)))).forEach(([s, k]) => { (s.wraps ??= []).push(k); });
+  }
+  return true;
 }
 
 // Outlines. Rows hold 1 to 3 cells; most boards mirror top to bottom or left to right.
 function outline(cells, cols, r) {
-  const least = Math.max(3, Math.ceil(cells / cols)), most = Math.min(8, cells);
+  const least = Math.max(3, Math.ceil(cells / cols)), most = Math.min(8, Math.ceil(cells / 1.7));
   const rows = clamp(least + (r() < 0.35 ? 0 : r() < 0.65 ? 1 : 2), least, Math.max(least, most));
   const counts = Array(rows).fill(cols);
   let cut = rows * cols - cells;
@@ -144,62 +229,90 @@ function outline(cells, cols, r) {
   return { rows, spots: out };
 }
 
+// Returns { text, order }: order lists the shelves as they are numbered in the level.
 function encode(p, shelves, moves, r) {
-  const cols = p.n < 2 ? 2 : 3;
-  const { rows, spots } = outline(shelves.length, cols, r);
+  const b36 = v => v.toString(36), still = shelves.filter(s => !s.belt), side = p.rows.find(b => b.dir === 'v');
+  const cols = side ? side.cols : p.n < 2 ? 2 : 3;
+  let rows, spots;
+  if (side) {
+    // One or two columns stand still beside the moving one, which can be on either side.
+    rows = side.show;
+    side.x = r() < 0.5 ? 0 : cols - 1;
+    side.y = 0;
+    const at = side.x ? 0 : 1, deep = cols - 1, need = Math.ceil(still.length / deep), from = Math.floor((rows - need) / 2);
+    if (need > rows) return null;
+    spots = still.map((_, i) => [at + (i % deep), from + Math.floor(i / deep)]);
+  } else {
+    const o = outline(still.length, cols, r), above = p.rows.length === 2 || (p.rows.length === 1 && r() < 0.5) ? 1 : 0;
+    rows = o.rows + p.rows.length;
+    if (rows > 8) return null;
+    spots = o.spots.map(([x, y]) => [x, y + above]);
+    p.rows.forEach((b, i) => { b.x = 0; b.y = above && i === 0 ? 0 : rows - 1; });
+  }
   // Dispensers sit together, at the bottom or the top.
-  const boxes = shelves.filter(s => s.w === 3), qs = shelves.filter(s => s.w === 1), top = qs.length && r() < 0.3;
+  const boxes = still.filter(s => s.w === 3), qs = still.filter(s => s.w === 1), top = qs.length && r() < 0.3;
   const order = top ? [...qs, ...boxes] : [...boxes, ...qs];
+  const place = new Map(order.map((s, i) => [s, spots[i]]));
+  for (const b of p.rows) b.mine.forEach((s, i) => {
+    const k = Math.min(i, b.show - 1);
+    place.set(s, b.dir === 'v' ? [b.x, k] : [k, b.y]);
+    order.push(s);
+  });
   const items = p.sets * 3;
-  // A calm player: 1.5 s a move, and a little looking around for each item. Then 2.5 times that.
-  const t = Math.max(p.n < 2 ? 60 : 120, Math.round((1.5 * moves + 0.4 * items) * 2.5 / 5) * 5);
-  const sixths = v => Math.round(v * 6).toString(36);
-  return [t, cols, rows, ...order.map((s, i) => {
-    const [x, y] = spots[i];
-    return sixths(x + (s.w === 1 ? DISPENSER_NUDGE : 0)) + y.toString(36) + s.lock.toString(36) + s.w + s.layers.flat().map(v => LETTERS[v]).join('');
-  })].join(',');
+  // A calm player: 1.5 s a move, and a little looking around for each item. Then 2.5 times that,
+  // and more again when shelves are not always there or goods are hidden.
+  const waiting = 1 + (p.rows.length ? 0.35 : 0) + (p.twists.includes('door') ? 0.15 : 0) + (p.twists.includes('dark') || p.twists.includes('parcel') ? 0.1 : 0);
+  const t = Math.max(p.n < 2 ? 60 : 120, Math.round((1.5 * moves + 0.4 * items) * 2.5 * waiting / 5) * 5);
+  const text = [t, cols, rows, ...order.map(s => {
+    const [x, y] = place.get(s);
+    return b36(Math.round(x * 6)) + b36(y) + b36(s.lock) + s.w + s.layers.flat().map(v => LETTERS[v]).join('')
+      + (s.key ? '+' + LETTERS[s.key] : '') + (s.door ? '!' + b36(s.door) : '') + (s.dark ? '*' : '')
+      + (s.wraps ? '~' + s.wraps.sort((a, b) => a - b).map(b36).join('') : '');
+  }), ...p.rows.map(b => '=' + (b.back ? b.dir.toUpperCase() : b.dir) + b36(b.x) + b36(b.y) + b36(b.show) + (b.dir === 'v' ? '6' : '7')
+    + b.mine.map(s => b36(order.indexOf(s))).join(''))].join(',');
+  return { text, order };
 }
-const DISPENSER_NUDGE = 0;
 
 // Same puzzle with other item names still counts as a repeat.
 const shapeOf = shelves => {
   const names = new Map();
-  return shelves.map(s => s.lock + ':' + s.layers.flat().map(v => (v ? names.get(v) ?? (names.set(v, names.size), names.size - 1) : '.')).join(' ')).join('|');
+  return shelves.map(s => s.lock + (s.key ? 'k' : '') + ':' + s.layers.flat().map(v => (v ? names.get(v) ?? (names.set(v, names.size), names.size - 1) : '.')).join(' ')).join('|');
 };
 
-const file = v => new URL(v, import.meta.url);
-const seen = new Set(), levels = [], solutions = [], stats = [];
-const began = Date.now();
-for (let n = 1; n <= COUNT; n++) {
+function make(n) {
   const r = rng(SEED * 1000003 + n * 7919), p = plan(n, r);
   let lay = pickLayout(p, r), best = null;
   let free = Math.round(lay.shelves * curve([[1, 1.2], [10, 1], [50, 0.8], [200, 0.65], [1000, 0.55]], n));
   let spread = curve([[1, 0.4], [50, 0.5], [300, 0.7]], n) * (p.hard && n > 20 ? 2 : 1);
   if (p.hard && n > 20) free = Math.round(free * 0.7);
   const floor = n < 4 ? 1 : p.hard ? 0.35 : 0.55;
-  for (let attempt = 0; attempt < 60; attempt++) {
+  for (let attempt = 0; attempt < 90; attempt++) {
     if (attempt % 15 === 14) { lay = pickLayout(p, r); if (best && best.off < 0.1) break; }
+    if (attempt >= 60 && best) break;
     const sz = pickSizes(p, lay, free, r);
     if (!sz) { lay = pickLayout(p, r); continue; }
     const shelves = fill(p, lay, sz, spread, r);
-    if (!shelves || seen.has(shapeOf(shelves))) continue;
+    if (!shelves) continue;
+    const rows = p.rows;
+    if (!encode(p, shelves, 1, r)) { lay = pickLayout(p, r); continue; }
     let rate = winRate(shelves, r, 24);
     if (Math.abs(rate - p.want) < 0.15) rate = (rate * 24 + winRate(shelves, r, 96) * 96) / 120;
     const off = Math.abs(rate - p.want);
-    if (rate >= floor && (!best || off < best.off)) best = { shelves, rate, off, free };
+    if (rate >= floor && (!best || off < best.off)) best = { shelves, rate, off, rows };
     if (off < 0.04) break;
     if (rate < p.want) { spread *= 0.88; if (attempt % 2) free++; }
     else { spread = Math.min(3, spread * 1.2); if (attempt % 2) free = Math.max(n < 30 ? 3 : 2, free - 1); }
   }
-  if (!best) throw new Error(`Level ${n}: nothing good enough`);
-  const { shelves } = best, order = [...shelves];
+  if (!best) throw new Error(`Level ${n}: nothing good enough (${p.twists})`);
+  const { shelves } = best;
+  p.rows = best.rows;
   const log = solve(shelves, r, 40);
   if (!log) throw new Error(`Level ${n}: no solution`);
-  const text = encode(p, shelves, log.length / 2, r);
-  // encode() may list dispensers first, so renumber the solution to match.
-  const isTop = text.split(',')[3][3] === '1', qn = shelves.filter(s => s.w === 1).length;
-  const to = i => (!isTop ? i : i >= order.length - qn ? i - (order.length - qn) : i + qn);
-  const moves = log.map(v => to(Math.floor(v / 3)) * 3 + v % 3);
+  let done = null;
+  for (let i = 0; i < 50 && !done; i++) done = encode(p, shelves, log.length / 2, r);
+  if (!done) throw new Error(`Level ${n}: no room`);
+  const { text, order } = done;
+  const moves = log.map(v => order.indexOf(shelves[Math.floor(v / 3)]) * 3 + v % 3);
   // The real rules have the last word.
   const g = createGame(decodeLevel(text));
   let ev = [];
@@ -209,28 +322,44 @@ for (let n = 1; n <= COUNT; n++) {
     if (!ev) throw new Error(`Level ${n}: illegal move ${i / 2}`);
   }
   if (!ev.some(e => e.type === 'win')) throw new Error(`Level ${n}: solution does not win`);
-  seen.add(shapeOf(shelves));
-  levels.push(text);
-  solutions.push(moves.map(v => MOVE_CHARS[v]).join(''));
-  stats.push({
-    n, win: +best.rate.toFixed(2), want: +p.want.toFixed(2), items: p.sets * 3,
-    types: new Set(shelves.flatMap(s => s.layers.flat())).size - 1,
-    shelves: shelves.length, free: shelves.reduce((a, s) => a + (s.w === 3 ? s.layers[0].filter(v => !v).length : 0), 0),
-    layers: Math.max(...shelves.filter(s => s.w === 3).map(s => s.layers.length)),
-    disp: qn, locks: shelves.filter(s => s.lock).length, moves: log.length / 2, t: +text.split(',')[0],
-  });
-  if (n % 100 === 0) console.log(n, ((Date.now() - began) / 1000).toFixed(0) + 's');
+  return {
+    n, text, shape: shapeOf(shelves), solution: moves.map(v => MOVE_CHARS[v]).join(''),
+    stats: {
+      n, twists: p.twists.join('+'), win: +best.rate.toFixed(2), want: +p.want.toFixed(2), items: p.sets * 3, shelves: shelves.length,
+      free: shelves.reduce((a, s) => a + (s.w === 3 ? s.layers[0].filter(v => !v).length : 0), 0), moves: log.length / 2, t: +text.split(',')[0],
+    },
+  };
 }
 
-mkdirSync(file('../../goods/levels/'), { recursive: true });
-for (let i = 0; i < levels.length; i += CHUNK) writeFileSync(file(`../../goods/levels/${i / CHUNK + 1}.json`), '[\n' + levels.slice(i, i + CHUNK).map(l => JSON.stringify(l)).join(',\n') + '\n]\n');
-writeFileSync(file('../../goods/levels/index.json'), JSON.stringify({ count: levels.length, chunk: CHUNK }) + '\n');
-writeFileSync(file('solutions.json'), '[\n' + solutions.map(l => JSON.stringify(l)).join(',\n') + '\n]\n');
-console.table(stats.filter(s => [1, 2, 3, 5, 10, 11, 20, 50, 100, 101, 300, 600, 1000].includes(s.n)));
-const avg = (l, k) => (l.reduce((a, s) => a + s[k], 0) / l.length).toFixed(2);
-for (const [name, f] of [['normal', s => s.n % 10 > 1], ['hard', s => s.n % 10 === 0], ['rest', s => s.n % 10 === 1]]) {
-  for (let a = 0; a < COUNT; a += 200) {
-    const l = stats.filter(s => f(s) && s.n > a && s.n <= a + 200);
-    if (l.length) console.log(name, a + 1, 'win', avg(l, 'win'), 'min', Math.min(...l.map(s => s.win)), 'worst miss', Math.max(...l.map(s => Math.abs(s.win - s.want))).toFixed(2), 'items', avg(l, 'items'), 'free', avg(l, 'free'));
+// Each level depends only on its number and the seed, so they can be made in any order, on several threads.
+const THREADS = 4;
+if (!isMainThread) {
+  for (let n = workerData + 1; n <= COUNT; n += THREADS) parentPort.postMessage(make(n));
+} else {
+  const made = [];
+  let count = 0;
+  await Promise.all(Array.from({ length: THREADS }, (_, i) => new Promise((resolve, reject) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: i, argv: process.argv.slice(2) });
+    w.on('message', m => { made[m.n - 1] = m; if (++count % 100 === 0) console.log(`${count} made`); });
+    w.on('error', reject);
+    w.on('exit', resolve);
+  })));
+  if (new Set(made.map(m => m.shape)).size !== COUNT) throw new Error('two levels are the same: change the seed');
+  const file = v => new URL(v, import.meta.url), lines = l => '[\n' + l.map(x => JSON.stringify(x)).join(',\n') + '\n]\n';
+  mkdirSync(file('../../goods/levels/'), { recursive: true });
+  for (let i = 0; i < COUNT; i += CHUNK) writeFileSync(file(`../../goods/levels/${i / CHUNK + 1}.json`), lines(made.slice(i, i + CHUNK).map(m => m.text)));
+  writeFileSync(file('../../goods/levels/index.json'), JSON.stringify({ count: COUNT, chunk: CHUNK }) + '\n');
+  writeFileSync(file('solutions.json'), lines(made.map(m => m.solution)));
+  const stats = made.map(m => m.stats);
+  console.table(stats.filter(s => Object.values(FIRST).includes(s.n) || [1, 2, 10, 100, 300, 600, 1000].includes(s.n)));
+  const avg = (l, k) => (l.reduce((a, s) => a + s[k], 0) / l.length).toFixed(2);
+  for (const [name, f] of [['normal', s => s.n % 10 > 1], ['hard', s => s.n % 10 === 0], ['rest', s => s.n % 10 === 1]]) {
+    for (let a = 0; a < COUNT; a += 200) {
+      const l = stats.filter(s => f(s) && s.n > a && s.n <= a + 200);
+      if (l.length) console.log(name, a + 1, 'win', avg(l, 'win'), 'min', Math.min(...l.map(s => s.win)), 'worst miss', Math.max(...l.map(s => Math.abs(s.win - s.want))).toFixed(2), 'items', avg(l, 'items'), 'free', avg(l, 'free'));
+    }
   }
+  const uses = {};
+  stats.forEach(s => (s.twists || 'none').split('+').forEach(k => { uses[k] = (uses[k] || 0) + 1; }));
+  console.log(uses);
 }

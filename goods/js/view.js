@@ -9,11 +9,15 @@ const WALL = .13, TOP = .09, LIP = .25, GAP_X = .14, GAP_Y = .1, PAD = .1;
 const CELL = 3 + 2 * WALL, CHUTE = 1.36, AISLE = .5;   // cabinet widths, and a column with none
 const ROOM = [.34, .52];                    // headroom above the goods, tight to roomy
 const MAX_SLOT = 86;                       // px, so goods never look silly on a big screen
-const LIFTED = 1.14, BACK_SCALE = .88, BACK_DIM = .5;
+const LIFTED = 1.14, BACK_SCALE = .88;
 const POP = ['#ffd45e', '#fff3c4', '#ff9d5c', '#ffffff', '#f7b2c4'];
 const EASE = 'cubic-bezier(.2,.8,.3,1)';
 
 const PADLOCK = '<svg viewBox="0 0 48 60" aria-hidden="true"><path class="gv-shackle" d="M13 30V18a11 11 0 0 1 22 0v12" fill="none" stroke="#e9e4da" stroke-width="6"/><path d="M13 30V18a11 11 0 0 1 22 0v12" class="gv-shackle" fill="none" stroke="#8d8578" stroke-width="1.6" transform="translate(3.4 1)"/><rect x="4" y="25" width="40" height="33" rx="8" fill="#a86a12"/><rect x="4" y="24" width="40" height="31" rx="8" fill="#f3b73c"/><path d="M8 32q0-5 5-5h22q5 0 5 5" fill="none" stroke="#ffe39a" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+// A wrapped item: nobody knows what it is until it has been moved.
+const PARCEL = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80"><path d="M6 30h52v44q0 4-4 4H10q-4 0-4-4z" fill="#c99457" stroke="#7d5024" stroke-width="2"/><path d="M46 30h12v44q0 4-4 4h-8z" fill="#a87339"/><path d="M4 22q0-3 3-3h50q3 0 3 3v9H4z" fill="#dcae72" stroke="#7d5024" stroke-width="2" stroke-linejoin="round"/><path d="M27 19h10v59H27z" fill="#f4e8cf"/><path d="M32 18C20 20 14 14 18 9s13 1 14 9c1-8 10-14 14-9s-2 11-14 9z" fill="#f4e8cf" stroke="#b79c6b" stroke-width="2" stroke-linejoin="round"/><circle cx="32" cy="52" r="14" fill="#fff8e6" stroke="#b79c6b" stroke-width="2"/><path d="M27 48q0-6 5.500-6t5.500 5q0 3-3 4.500-2.500 1.500-2.500 4" fill="none" stroke="#7d5024" stroke-width="3.600" stroke-linecap="round"/><circle cx="32.400" cy="60.500" r="2.300" fill="#7d5024"/></svg>')}`;
+const DOOR = { open: 9000, shut: 5000, slide: 450 };   // ms
 
 const px = n => `${n.toFixed(2)}px`;
 const at = (x, y, s = 1, sy = s) => `translate(${px(x)},${px(y)}) scale(${s},${sy})`;
@@ -47,11 +51,26 @@ export function createView(host, level, g) {
       const b = { id: undefined, el: h('div', { class: 'gv-item gv-back' }, picture()) };
       return { el: h('div', { class: 'gv-slot' }, b.el, a.el), front: a, back: b };
     });
+    if (s.dark) slots.forEach(x => [x.front, x.back].forEach(it => it.el.append(h('b', { 'aria-hidden': 'true' }, '?'))));
     const plate = h('span', { class: s.w === 1 ? 'gv-count' : 'gv-pips' });
-    const el = h('div', { class: `gv-shelf ${s.w === 1 ? 'gv-chute' : ''}` },
+    const el = h('div', { class: `gv-shelf ${s.w === 1 ? 'gv-chute' : ''} ${s.dark ? 'gv-dark' : ''} ${s.door ? 'gv-timed' : ''}` },
       h('div', { class: 'gv-in' }), slots.map(x => x.el), h('div', { class: 'gv-lip' }, plate));
     board.append(el);
-    return { w: s.w, el, slots, plate, note: null, lock: 0, shutter: null, x: 0, y: 0, width: 0, height: 0 };
+    const v = { w: s.w, el, slots, plate, note: null, lock: 0, shutter: null, x: 0, y: 0, width: 0, height: 0, belt: null, door: null };
+    if (s.door) {
+      const flap = h('div', { class: 'gv-flap' });
+      el.append(h('div', { class: 'gv-doorway' }, flap));
+      v.door = { flap, late: s.door.late * 1000, anim: null };
+    }
+    return v;
+  });
+  // Moving rows: a window that shows some cabinets, with the rest waiting out of sight on either side.
+  const belts = (level.belts || []).map(b => {
+    const el = h('div', { class: `gv-belt ${b.down ? 'gv-down' : ''} ${b.back ? 'gv-reverse' : ''}` });
+    board.append(el);
+    const belt = { ...b, el, step: 0, anims: [], x0: 0, y0: 0, width: 0, height: 0, count: b.shelves.length };
+    b.shelves.forEach((i, k) => { shelves[i].belt = belt; shelves[i].turn = k; el.append(shelves[i].el); });
+    return belt;
   });
   board.append(fx);
   root.append(board);
@@ -86,6 +105,7 @@ export function createView(host, level, g) {
     const r = Math.max(ROOM[0], Math.min(ROOM[1], (H / s - unitsH(0)) / rows));
     if (Math.abs(s - S) < .01 && Math.abs(r - room) < .001) return;
     stopAll();
+    const times = beltTime();
     S = s; room = r; bw = unitsW * S; bh = unitsH(room) * S;
     board.style.cssText = `--s:${px(S)};--room:${px(room * S)};width:${px(bw)};height:${px(bh)}`;
     level.shelves.forEach((d, i) => {
@@ -96,11 +116,80 @@ export function createView(host, level, g) {
       v.y = (PAD + (d.y - top) * (shelfH(room) + GAP_Y)) * S;
       v.el.style.cssText = `width:${px(v.width)};height:${px(v.height)};transform:translate(${px(v.x)},${px(v.y)})`;
     });
+    belts.forEach(b => {
+      const last = b.show - 1, a = cell(b.x)[0], [z, w] = cell(b.x + (b.down ? 0 : last));
+      b.x0 = (PAD + a) * S; b.y0 = (PAD + (b.y - top) * (shelfH(room) + GAP_Y)) * S;
+      b.width = (z - a + w) * S;
+      b.height = (shelfH(room) + (b.down ? last * (shelfH(room) + GAP_Y) : 0)) * S;
+      b.step = (b.down ? shelfH(room) + GAP_Y : CELL + GAP_X) * S;
+      b.el.style.cssText = `width:${px(b.width)};height:${px(b.height)};transform:translate(${px(b.x0)},${px(b.y0)})`;
+      drive(b, times);
+    });
+    shelves.forEach(v => { if (v.door && !v.door.anim) swing(v); });
+  }
+
+  // ---------- things that move by themselves ----------
+  // The browser slides them, so nothing runs in script. Their place is worked out from the animation's clock.
+  let going = true;
+  const beltTime = () => belts[0]?.anims[0]?.currentTime ?? 0;
+  function drive(b, time) {
+    b.anims.forEach(a => a.cancel());
+    const loop = b.count * b.pace * 1000, to = p => (b.down ? `translate(0,${px(p * b.step)})` : `translate(${px(p * b.step)},0)`);
+    // From just out of sight on one side, all the way round. Position -1 and count-1 are both hidden.
+    const frames = [{ transform: to(-1) }, { transform: to(b.count - 1) }];
+    b.anims = b.shelves.map((i, k) => {
+      const a = shelves[i].el.animate(b.back ? [frames[1], frames[0]] : frames, {
+        duration: loop, iterations: Infinity, iterationStart: turnAt(b, k), easing: calm ? `steps(${b.count})` : 'linear',
+      });
+      a.currentTime = time;
+      if (!going) a.pause();
+      return a;
+    });
+  }
+  /** How far round the loop shelf k starts, so that they begin side by side from the window's first cell. */
+  const turnAt = (b, k) => (b.back ? (b.count - 1 - k + b.count) % b.count : (k + 1) % b.count) / b.count;
+  function swing(v) {
+    const d = v.door, total = DOOR.open + DOOR.shut, at = ms => ms / total, up = 'translateY(-101%)';
+    d.anim = d.flap.animate([
+      { transform: up, offset: 0 }, { transform: up, offset: at(DOOR.open - 1400) },
+      { transform: 'translateY(-82%)', offset: at(DOOR.open - 1250) }, { transform: 'translateY(-82%)', offset: at(DOOR.open - DOOR.slide) },
+      { transform: 'none', offset: at(DOOR.open) }, { transform: 'none', offset: at(total - DOOR.slide) }, { transform: up, offset: 1 },
+    ], { duration: total, iterations: Infinity });
+    d.anim.currentTime = d.late;
+    if (!going) d.anim.pause();
+  }
+  /** Shelf i's corner, `ahead` ms from now. */
+  function corner(i, ahead = 0) {
+    const v = shelves[i], b = v.belt;
+    if (!b) return v;
+    const loop = b.count * b.pace * 1000, a = b.anims[v.turn];
+    let p = (((a?.currentTime ?? 0) + (going ? ahead : 0)) / loop + turnAt(b, v.turn)) % 1;
+    if (calm) p = Math.floor(p * b.count + 1e-6) / b.count;
+    if (b.back) p = 1 - p;
+    const d = (p * b.count - 1) * b.step;
+    return { x: b.x0 + (b.down ? 0 : d), y: b.y0 + (b.down ? d : 0) };
+  }
+  /** False while a place is out of sight on a moving row or behind a door. */
+  function reachable(pos) {
+    const v = shelves[pos.shelf];
+    if (!v) return false;
+    if (v.door) {
+      const t = (v.door.anim?.currentTime ?? 0) % (DOOR.open + DOOR.shut);
+      return t < DOOR.open - DOOR.slide / 2 || t > DOOR.open + DOOR.shut - DOOR.slide / 2;
+    }
+    if (!v.belt) return true;
+    const f = foot(pos.shelf, pos.slot), b = v.belt;
+    return f.x > b.x0 + .2 * S && f.x < b.x0 + b.width - .2 * S && f.y - .4 * S > b.y0 && f.y - .6 * S < b.y0 + b.height;
   }
   /** Where an item's feet stand, in board pixels. */
-  const foot = (i, slot) => {
-    const v = shelves[i];
-    return { x: v.x + v.width / 2 + (slot - (v.w - 1) / 2) * S, y: v.y + v.height - LIP * S };
+  const foot = (i, slot, ahead) => {
+    const v = shelves[i], c = corner(i, ahead);
+    return { x: c.x + v.width / 2 + (slot - (v.w - 1) / 2) * S, y: c.y + v.height - LIP * S };
+  };
+  /** The same, but never further away than the edge of a moving row's window. */
+  const seenFoot = (i, slot, ahead) => {
+    const f = foot(i, slot, ahead), b = shelves[i].belt;
+    return b ? { x: Math.max(b.x0, Math.min(b.x0 + b.width, f.x)), y: Math.max(b.y0, Math.min(b.y0 + b.height, f.y)) } : f;
   };
   const box = () => (rect ??= board.getBoundingClientRect());
   const forget = () => { rect = null; };
@@ -130,7 +219,7 @@ export function createView(host, level, g) {
   /** A stand-in for an item, free to cross shelves. Animate it, then it removes itself. */
   function ghost(id, cls = '') {
     const img = picture();
-    img.src = itemURL(id);
+    img.src = id === PARCEL ? id : itemURL(id);
     const el = h('div', { class: `gv-item gv-ghost ${cls}` }, img);
     fx.append(el);
     return el;
@@ -189,29 +278,31 @@ export function createView(host, level, g) {
   function setItem(it, id) {
     if (it.id === id) return false;
     it.id = id;
-    if (id) { it.el.firstChild.src = itemURL(id); it.el.firstChild.alt = itemName(id); }
+    if (id) { it.el.firstChild.src = id === PARCEL ? id : itemURL(id); it.el.firstChild.alt = id === PARCEL ? 'parcel' : itemName(id); }
     it.el.classList.toggle('gv-none', !id);
     return true;
   }
-  function setLock(v, left) {
+  function setLock(v, left, key) {
     if (v.lock === left) return;
     v.lock = left;
     if (left && !v.shutter) {
       const num = h('b');
-      v.shutter = h('div', { class: 'gv-shutter' }, h('div', { class: 'gv-door' },
-        h('div', { class: 'gv-lock', html: PADLOCK }, num)));
+      const lock = h('div', { class: 'gv-lock', html: PADLOCK }, num);
+      if (key) lock.append(Object.assign(picture(), { src: itemURL(key), className: 'gv-key', alt: itemName(key) }));
+      v.shutter = h('div', { class: `gv-shutter ${key ? 'gv-keyed' : ''}` }, h('div', { class: 'gv-door' }, lock));
       v.num = num;
       v.el.append(v.shutter);
     }
-    if (left) v.num.textContent = left;
+    if (left) v.num.textContent = key ? '' : left;
     v.el.classList.toggle('gv-locked', left > 0);
   }
   /** Make shelf i show the engine's state. Returns the front and back items that changed. */
   function render(i) {
     const s = game.shelves[i], v = shelves[i], fresh = { front: [], back: [] };
     v.slots.forEach((slot, k) => {
-      if (setItem(slot.front, s.layers[0][k])) fresh.front.push(slot.front);
-      if (setItem(slot.back, s.layers[1]?.[k] ?? null)) fresh.back.push(slot.back);
+      const look = layer => (s.parcels?.[layer]?.[k] ? PARCEL : s.layers[layer]?.[k] ?? null);
+      if (setItem(slot.front, look(0))) fresh.front.push(slot.front);
+      if (setItem(slot.back, look(1))) fresh.back.push(slot.back);
     });
     const n = v.w === 1 ? s.layers.flat().filter(Boolean).length : Math.max(0, s.layers.length - 2);
     if (n !== v.note) {
@@ -220,7 +311,7 @@ export function createView(host, level, g) {
       else if (n > 4) v.plate.textContent = `+${n}`;
       else v.plate.replaceChildren(...Array.from({ length: n }, () => h('i')));
     }
-    setLock(v, s.lock);
+    setLock(v, s.lock, s.key);
     return fresh;
   }
   function bringForward(v) {
@@ -260,13 +351,15 @@ export function createView(host, level, g) {
   }
   const isFree = (i, k) => {
     const s = game.shelves[i];
-    return s.w === 3 && !s.lock && (s.layers[0][k] === null || (held?.pos.shelf === i && held.pos.slot === k));
+    return s.w === 3 && !s.lock && reachable({ shelf: i, slot: k }) && (s.layers[0][k] === null || (held?.pos.shelf === i && held.pos.slot === k));
   };
 
   function shelfAt(x, y) {
     let best = -1, near = .45 * S;
     shelves.forEach((v, i) => {
-      const dx = Math.max(v.x - x, 0, x - v.x - v.width), dy = Math.max(v.y - y, 0, y - v.y - v.height);
+      const c = corner(i), b = v.belt;
+      if (b && (x < b.x0 || x > b.x0 + b.width || y < b.y0 - .3 * S || y > b.y0 + b.height + .3 * S)) return;
+      const dx = Math.max(c.x - x, 0, x - c.x - v.width), dy = Math.max(c.y - y, 0, y - c.y - v.height);
       const d = Math.hypot(dx, dy);
       if (d < near) { near = d; best = i; }
     });
@@ -335,26 +428,27 @@ export function createView(host, level, g) {
 
     list.forEach((e, n) => {
       if (e.type === 'move') {
-        const to = foot(e.to.shelf, e.to.slot);
+        const to = foot(e.to.shelf, e.to.slot, 110);       // a moving shelf will be a little further on
         const dragged = origin && origin.pos.shelf === e.from.shelf && origin.pos.slot === e.from.slot;
         const from = dragged ? origin : { ...foot(e.from.shelf, e.from.slot), s: 1.06 };
         const far = Math.hypot(to.x - from.x, to.y - from.y) / S;
         const ms = dragged ? Math.min(130, 60 + far * 25) : Math.min(230, 130 + far * 16);
         const matched = list[n + 1]?.type === 'match' && list[n + 1].shelf === e.to.shelf;
-        flight = { ...e.to, ms, matched, el: fly(e.item, from, to, ms, !matched) };
+        flight = { ...e.to, ms, matched, el: fly(e.parcel ? PARCEL : e.item, from, to, ms, !matched) };
+        if (e.parcel) burst(to.x, to.y - .6 * S, ms, 4);
         free[e.to.shelf] = ms;
         end = Math.max(end, ms);
       } else if (e.type === 'match') {
         const start = free[e.shelf], second = shown.has(e.shelf);
         for (let k = 0; k < 3; k++) {
-          const f = foot(e.shelf, k);
+          const f = foot(e.shelf, k, start + 110);
           let el;
           if (flight?.matched && flight.shelf === e.shelf && flight.slot === k) { el = flight.el; flight.matched = false; }
           else {
             el = ghost(e.item);
             el.style.transform = at(f.x, f.y);
             // A ready-made set that has only just been revealed slides forward first.
-            if (second) play(el, [{ transform: at(f.x, f.y - up(), BACK_SCALE), opacity: BACK_DIM }, { transform: at(f.x, f.y), opacity: 1 }], { duration: 150, delay: start - 150 });
+            if (second) play(el, [{ transform: at(f.x, f.y - up(), BACK_SCALE), opacity: 1 }, { transform: at(f.x, f.y), opacity: 1 }], { duration: 150, delay: start - 150 });
           }
           pop(el, f.x, f.y, start + k * 18);
         }
@@ -384,7 +478,7 @@ export function createView(host, level, g) {
         }
       } else if (e.type === 'remove') {
         e.at.forEach((p, k) => {
-          const v = shelves[p.shelf], f = foot(p.shelf, Math.min(p.slot, v.w - 1));
+          const v = shelves[p.shelf], f = seenFoot(p.shelf, Math.min(p.slot, v.w - 1));
           const rise = p.layer ? up() / S : 0, el = ghost(e.item);
           el.style.transform = at(f.x, f.y - rise * S);
           pop(el, f.x, f.y - rise * S, k * 60, .4);
@@ -398,8 +492,8 @@ export function createView(host, level, g) {
     shelves.forEach((v, i) => {
       const fresh = render(i), when = shown.get(i);
       if (when != null) {
-        v.slots.forEach((s, k) => s.front.id && anim(s.front.el, [{ transform: back(), opacity: BACK_DIM }, { transform: at(0, 0, 1.03), opacity: 1, offset: .75 }, { transform: 'none', opacity: 1 }], { duration: 230, delay: when + k * 15 }));
-        fresh.back.forEach(b => b.id && anim(b.el, [{ transform: at(0, -up() * 1.6, BACK_SCALE * .9), opacity: 0 }, { transform: back(), opacity: BACK_DIM }], { duration: 220, delay: when + 60 }));
+        v.slots.forEach((s, k) => s.front.id && anim(s.front.el, [{ transform: back(), opacity: 1 }, { transform: at(0, 0, 1.03), opacity: 1, offset: .75 }, { transform: 'none', opacity: 1 }], { duration: 230, delay: when + k * 15 }));
+        fresh.back.forEach(b => b.id && anim(b.el, [{ transform: at(0, -up() * 1.6, BACK_SCALE * .9), opacity: 0 }, { transform: back(), opacity: 1 }], { duration: 220, delay: when + 60 }));
       } else if (mixed) {
         v.slots.forEach(s => {
           const d = (v.x + v.y) / (bw + bh) * 160;
@@ -457,7 +551,7 @@ export function createView(host, level, g) {
       forget();
       box();
       running.get(s.front.el)?.cancel();     // it may still be landing or sliding forward
-      handItem.firstChild.src = itemURL(s.front.id);
+      handItem.firstChild.src = s.front.id === PARCEL ? PARCEL : itemURL(s.front.id);
       s.front.el.classList.add('gv-away');
       held = { pos: { ...pos }, id: s.front.id, x: null, y: null, dx: 0, dy: 0, since: 0 };
       const f = foot(pos.shelf, pos.slot);
@@ -488,7 +582,7 @@ export function createView(host, level, g) {
         queueMicrotask(() => { if (held === mine && !dead) this.drop(false); });
         return;
       }
-      const { pos, id } = held, from = handPose(), to = foot(pos.shelf, pos.slot);
+      const { pos, id } = held, from = handPose(), to = seenFoot(pos.shelf, pos.slot, 180);
       letGo();
       if (calm) return;
       const ms = Math.min(210, 90 + Math.hypot(to.x - from.x, to.y - from.y) / S * 22);
@@ -502,6 +596,15 @@ export function createView(host, level, g) {
       hinted = { from: { ...from }, to: { ...to } };
       slotAt(from)?.front.el.classList.add('gv-hint');
       slotAt(to)?.el.classList.add('gv-goal');
+      return reachable(from) && reachable(to);
+    },
+    reachable,
+    beltEl: i => shelves[i]?.belt?.el ?? null,
+    /** Stop or start everything that moves by itself: the pause dialog, a hidden page, the end of a level. */
+    setRunning(on) {
+      if (going === on) return;
+      going = on;
+      for (const a of [...belts.flatMap(b => b.anims), ...shelves.map(v => v.door?.anim)]) if (a) { if (on) a.play(); else a.pause(); }
     },
     clearHint,
     apply,
@@ -523,6 +626,8 @@ export function createView(host, level, g) {
       removeEventListener('scroll', forget, { capture: true });
       removeEventListener('resize', forget);
       stopAll();
+      belts.forEach(b => b.anims.forEach(a => a.cancel()));
+      shelves.forEach(v => v.door?.anim?.cancel());
       for (const w of waits) { clearTimeout(w.id); w.resolve(); }
       waits.clear();
       ready.length = 0;

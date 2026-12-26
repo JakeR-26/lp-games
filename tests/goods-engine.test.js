@@ -42,3 +42,21 @@ test('a removed set also counts towards locks', () => {
   const g = G.createGame(lvl([{ layers: [['a', 'a', 'b']] }, { layers: [['a', 'b', null]] }, { lock: 1, layers: [['b', null, null]] }]));
   assert.deepEqual(types(G.removeSet(g, 'a')), ['remove', 'unlock']);
 });
+test('a key shelf opens only for its own item', () => {
+  const g = G.createGame(lvl([{ layers: [['a', 'a', 'b']] }, { layers: [['a', 'b', 'b']] }, { layers: [[null, null, null]] }, { lock: 1, key: 'b', layers: [['c', null, null]] }]));
+  G.move(g, at(0, 2), at(2, 0));
+  assert.ok(!types(G.move(g, at(1, 0), at(0, 2))).includes('unlock'));
+  G.move(g, at(1, 1), at(2, 1));
+  assert.ok(types(G.move(g, at(1, 2), at(2, 2))).includes('unlock'));
+});
+test('a parcel opens when moved, wraps follow their layer, and undo wraps it again', () => {
+  const g = G.createGame(lvl([{ layers: [['a', null, null], ['b', 'c', null]], wraps: [0, 4] }, { layers: [[null, null, null]] }]));
+  assert.ok(G.isParcel(g, at(0, 0)));
+  assert.ok(G.isParcel(g, at(0, 1), 1));
+  const ev = G.move(g, at(0, 0), at(1, 0));
+  assert.equal(ev[0].parcel, true);
+  assert.ok(!G.isParcel(g, at(1, 0)));
+  assert.ok(!G.isParcel(g, at(0, 0)) && G.isParcel(g, at(0, 1)));
+  G.undo(g);
+  assert.ok(G.isParcel(g, at(0, 0)) && G.isParcel(g, at(0, 1), 1));
+});

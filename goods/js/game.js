@@ -1,7 +1,7 @@
 // One level on screen: heads-up display, board, booster tray, clock and the end-of-level dialogs.
 import { h, dialog, settingsDialog, reducedMotion } from '../../shared/ui.js';
 import { settings, buzz } from '../../shared/store.js';
-import { createGame, move, undo, shuffle, canTake, canMove, itemAt, isLocked, isStuck, remaining } from './engine.js';
+import { createGame, move, undo, shuffle, canTake, canMove, itemAt, isLocked, isParcel, isStuck, remaining } from './engine.js';
 import { getLevel } from './levels.js';
 import { itemName } from './items.js';
 import { createView } from './view.js';
@@ -128,6 +128,8 @@ export function startLevel(root, n, { onExit, onNext }) {
     const going = timed && run.started && run.state === 'play' && !document.hidden && !dialogOpen();
     run.clock.run(going);
     run.combo.run(going);
+    // Moving shelves and doors wait too, whether or not there is a clock.
+    run.view.setRunning(run.state === 'play' && !document.hidden && !dialogOpen());
   }
 
   function showSets() {
@@ -151,8 +153,8 @@ export function startLevel(root, n, { onExit, onNext }) {
     me.combo = createCombo(comboEl, comboFill, comboText);
     me.view = createView(host, level, g);
     me.input = attachInput(me.view, {
-      canTake: pos => canTake(g, pos),
-      canMove: (from, to) => canMove(g, from, to),
+      canTake: pos => canTake(g, pos) && me.view.reachable(pos),
+      canMove: (from, to) => canMove(g, from, to) && me.view.reachable(to),
       onLift() { play('lift'); buzz(8); },
       onReject() { play('nope'); },
       onUndo() { ctx.run(undo); },
@@ -167,13 +169,13 @@ export function startLevel(root, n, { onExit, onNext }) {
       describe(pos) {
         const where = `Shelf ${pos.shelf + 1}, place ${pos.slot + 1}`;
         if (isLocked(g, pos.shelf)) return `${where}, locked`;
-        const id = itemAt(g, pos);
+        const id = isParcel(g, pos) ? 'parcel' : itemAt(g, pos);
         return `${where}, ${id ? itemName(id) : 'free'}`;
       },
     });
     // A hint drops any item picked by tapping, so the controls must forget it too.
     const view = Object.create(me.view, {
-      hint: { value(from, to) { me.input.cancel(); me.view.hint(from, to); } },
+      hint: { value(from, to) { me.input.cancel(); return me.view.hint(from, to); } },
     });
     const ctx = {
       getGame: () => g,
@@ -202,7 +204,7 @@ export function startLevel(root, n, { onExit, onNext }) {
     };
     me.ctx = ctx;
     me.boosters = createBoosters(tray, ctx);
-    me.tutorial = maybeTutorial(n, { host, view: me.view, g });
+    me.tutorial = maybeTutorial(n, { host, view: me.view, g, level });
     me.clock.show();
     refresh(me);
   }

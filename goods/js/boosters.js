@@ -21,7 +21,7 @@ const TOOLS = [
   { id: 'freeze', label: 'Freeze', name: 'Freeze the clock for 30 seconds', icon: svg('<path d="M16 3.5v25M5.2 9.75l21.6 12.5M26.8 9.75 5.2 22.25"/><path d="m12.5 5.5 3.5 3 3.5-3M12.5 26.5l3.5-3 3.5 3M5 14l4.3-1.8L8.6 7.6M27 18l-4.3 1.8.7 4.6M5 18l4.3 1.8-.7 4.6M27 14l-4.3-1.8.7-4.6"/>') },
 ];
 
-const keyOf = g => JSON.stringify(g.shelves);
+const keyOf = g => JSON.stringify(g.shelves.map(s => [s.lock, s.layers]));
 
 export function createBoosters(host, ctx) {
   const uses = {}, ui = {};
@@ -69,7 +69,7 @@ export function createBoosters(host, ctx) {
   // One hint walks the player through every move up to the next set.
   function showStep() {
     const { from, to } = guide.moves[guide.at];
-    ctx.view.hint(from, to);
+    if (ctx.view.hint(from, to) === false) toast('Wait for the glowing shelf to come back');
   }
   function followGuide(g) {
     if (!guide) return;

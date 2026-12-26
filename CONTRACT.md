@@ -53,6 +53,11 @@ Boosters `ctx`: `{ getGame(), run(fn), freeze(seconds), addTime(seconds), view, 
 engine events or `true`, then updates the view, clock and win/lose state. Boosters: Undo (unlimited), Hint, Remove a set,
 Shuffle, Freeze 30 s. Each except Undo has 3 uses per attempt, free, refilled on every attempt.
 
+Twists, each first seen on its own and then mixed so that neighbouring levels differ and about one in five has none:
+dispensers (level 12), a moving row (15), locks (20), parcels (25), key shelves (32), a moving column (40), timed doors (50),
+dark shelves (60), two moving rows (75). `FIRST` and `TWISTS` in `tools/goods/generate.js` decide this. Moving rows and doors
+live in `view.js` alone: `view.reachable(pos)` says whether a place can be used right now, `view.setRunning(bool)` pauses them.
+
 Clock: `settings.timer` on = countdown from `level.t`, starting on the first move; off = relaxed, no clock.
 Stars: with a clock, 3 when at least 40% of the time is left, 2 at 15%, else 1. Relaxed always gives 3.
 Out of time: "+60 seconds" (free, any number of times), "Try again", "Skip level". Stuck: offers Undo, Shuffle, Try again.
