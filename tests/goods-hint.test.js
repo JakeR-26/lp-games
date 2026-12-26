@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { createGame, move, canMove, isWon, removeSet } from '../goods/js/engine.js';
-import { findHint, bestRemoval } from '../goods/js/hint.js';
+import { createGame, move, canMove, isWon, isStuck } from '../goods/js/engine.js';
+import { findHint, bestRemoval, usefulShuffle } from '../goods/js/hint.js';
 import { decodeLevel } from '../goods/js/levels.js';
 import { findHint as fromTray } from '../goods/js/boosters.js';
 
@@ -91,5 +91,13 @@ test('removes a buried set rather than one already in reach', () => {
   const g = createGame({ shelves: [
     { w: 3, layers: [['a', 'b', null], ['c', 'c', 'd']] }, { w: 3, layers: [['a', 'b', null], ['c', 'd', 'd']] },
     { w: 3, layers: [['a', 'b', null]] }] });
-  assert.ok(['c', 'd'].includes(bestRemoval(g, removeSet)));
+  assert.ok(['c', 'd'].includes(bestRemoval(g)));
+});
+
+test('shuffling a full board leaves room to move', () => {
+  const g = createGame({ shelves: [{ w: 3, layers: [['a', 'b', null], ['a', 'b', 'c']] }, { w: 1, layers: [['c'], ['a'], ['b'], ['c']] }] });
+  move(g, { shelf: 1, slot: 0 }, { shelf: 0, slot: 2 });
+  assert.ok(isStuck(g));
+  assert.equal(usefulShuffle(g)[0].type, 'shuffle');
+  assert.ok(!isStuck(g));
 });

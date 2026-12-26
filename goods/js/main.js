@@ -1,28 +1,31 @@
 // Routes for Shelf Sort: '#/' is the level map, '#/level/12' plays a level.
 import '../../shared/pwa.js';
-import { h } from '../../shared/ui.js';
+import { h, toast } from '../../shared/ui.js';
 import { levelCount, getLevel } from './levels.js';
 import { showMap } from './map.js';
 import { startLevel } from './game.js';
-import { isOpen } from './progress.js';
+import { isOpen, testing } from './progress.js';
 import { unlockAudio } from './sound.js';
 
 const root = document.getElementById('app');
 let screen = null;
 let visit = 0;          // goes up on every route, so a slow load cannot replace a newer screen
 let cameFromMap = false;
+let onMap = false;
 
 const go = hash => location.replace(hash);
 
 function toMap() {
   // Step back when the map is behind us, so the phone's back button never has to retrace levels.
-  if (cameFromMap) history.back(); else go('#/');
+  // Once only: a second tap before the map appears would step out of the game.
+  if (cameFromMap) { cameFromMap = false; history.back(); } else go('#/');
 }
 
 async function route() {
   const mine = ++visit;
   screen?.destroy();
   screen = null;
+  onMap = false;
   const n = Number(/^#\/level\/(\d+)$/.exec(location.hash)?.[1] || 0);
   try {
     if (n) {
@@ -43,6 +46,7 @@ async function route() {
     }
     root.replaceChildren();
     document.title = 'Shelf Sort';
+    onMap = true;
     screen = showMap(root, { onPlay(level) { cameFromMap = true; location.hash = `#/level/${level}`; } });
   } catch (err) {
     console.error(err);
@@ -62,5 +66,9 @@ function unlock() {
 }
 GESTURES.forEach(t => addEventListener(t, unlock, true));
 
+// The map shows progress as it was when drawn. Draw it again if another tab or a restored backup changed it.
+addEventListener('storage', e => { if (onMap && (e.key === null || e.key === 'lpg:goods:progress')) route(); });
+addEventListener('pageshow', e => { if (onMap && e.persisted) route(); });
 addEventListener('hashchange', route);
 route();
+if (testing) toast('Test mode: every level is open and nothing is saved', 4000);

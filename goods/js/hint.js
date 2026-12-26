@@ -4,7 +4,7 @@
 // So what decides a board is only which layers have been uncovered and how many places are free:
 //   uncovering a shelf's next layer needs 3 free places, taking from a dispenser needs 1, a set gives 3 back.
 // `solve` searches that small model all the way to the end; `findHint` turns its next step into real moves.
-import { createGame, move, isWon, isStuck, isLocked, canMove, canTake } from './engine.js';
+import { createGame, move, undo, removeSet, shuffle, isWon, isStuck, canMove, canTake } from './engine.js';
 
 const BUDGET_MS = 28;
 const plans = new WeakMap(); // game -> last winning plan, so that hints asked one by one stay on course
@@ -295,22 +295,29 @@ export function findHint(g, ms = BUDGET_MS) {
 }
 
 /** The item most worth removing with the booster: leaves a board that can be finished, digs deepest, and
- *  frees most room. `removeSet` is the engine's own. Null when no item has three left. */
-export function bestRemoval(g, removeSet) {
-  const spots = new Map();
-  g.shelves.forEach((s, i) => s.layers.forEach((l, depth) => l.forEach(v => {
-    if (v === null) return;
-    if (!spots.has(v)) spots.set(v, []);
-    spots.get(v).push(depth + (isLocked(g, i) ? 2 : 0));
-  })));
+ *  frees most room. Null when no item has three left. */
+export function bestRemoval(g) {
+  const items = new Set(g.shelves.flatMap(s => s.layers.flat()).filter(Boolean));
   let best = null, top = -Infinity;
-  for (const [item, depths] of spots) {
-    if (depths.length < 3) continue;
-    const after = clone(g);
-    if (!removeSet(after, item)) continue;
-    const buried = depths.sort((a, b) => a - b).slice(0, 3).reduce((a, b) => a + b, 0);
+  for (const item of items) {
+    const after = clone(g), events = removeSet(after, item);
+    if (!events) continue;
+    const buried = events[0].at.reduce((sum, p) => sum + p.layer + (g.shelves[p.shelf].lock ? 2 : 0), 0);
     const r = buried * 2 + modelOf(after).st.free + (canFinish(after, 3) ? 1000 : 0) - (isStuck(after) ? 1000 : 0);
     if (r > top) { top = r; best = item; }
   }
   return best;
+}
+
+/** Shuffle for the booster. Returns the engine's events, or null when there is nothing to mix. */
+export function usefulShuffle(g) {
+  // A mix keeps the same places filled, so with no room left first step back to where there was some.
+  while (isStuck(g) && undo(g));
+  let events = null;
+  for (let i = 0; i < 10; i++) { // keep the first mix that can still be finished
+    if (events) undo(g);
+    events = shuffle(g);
+    if (!events || (!isStuck(g) && canFinish(g, 4))) break;
+  }
+  return events;
 }

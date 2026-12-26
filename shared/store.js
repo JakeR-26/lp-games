@@ -1,17 +1,20 @@
 // Saved data. Everything lives in this browser's localStorage; nothing is sent anywhere.
-const mem = new Map();
+const mem = new Map();   // values the browser would not store: private mode or full storage
 const PREFIX = 'lpg:';
 
 export function load(key, fallback) {
+  if (mem.has(key)) return mem.get(key);
   try {
     const raw = localStorage.getItem(PREFIX + key);
-    return raw === null ? (mem.get(key) ?? fallback) : JSON.parse(raw);
-  } catch { return mem.get(key) ?? fallback; }
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch { return fallback; }
 }
 
 export function save(key, value) {
-  mem.set(key, value);
-  try { localStorage.setItem(PREFIX + key, JSON.stringify(value)); } catch { /* private mode or full */ }
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    mem.delete(key);
+  } catch { mem.set(key, value); }
 }
 
 export function update(key, fallback, fn) {

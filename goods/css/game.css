@@ -4,12 +4,14 @@
 .gs-playing, .gs-playing body { overflow: hidden; overscroll-behavior: none; }
 .gs-play {
   position: fixed; inset: 0; background: linear-gradient(#fbecd0, #f3d3a0); display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 8px;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
 }
-.gs-board { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; }
+/* The track must be able to shrink, or the board could never get smaller again after a resize. */
+.gs-board { position: relative; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .gs-tray { min-width: 0; }
 
-.gs-hud { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 720px; margin: 0 auto; }
+.gs-hud { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 720px; margin: 0 auto 5px; }  /* the combo bar hangs into the gap below */
 .gs-hud .lp-icon-btn { flex: none; }
 .gs-info { flex: 1; min-width: 0; line-height: 1.15; }
 .gs-level { font-size: 19px; font-weight: 800; white-space: nowrap; }
@@ -19,9 +21,9 @@
   background: var(--paper); box-shadow: var(--shadow); line-height: 1; position: relative;
 }
 /* Combo bar, hanging from the clock. */
-.gs-combo { position: absolute; top: calc(100% - 5px); left: 50%; width: 96px; height: 18px; margin-left: -48px; border-radius: 9px; overflow: hidden; background: #57321e; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.gs-combo { position: absolute; top: calc(100% - 5px); left: 50%; width: 96px; height: 16px; margin-left: -48px; border-radius: 8px; overflow: hidden; background: #57321e; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .gs-combo.is-on { opacity: 1; }
-.gs-combo-fill { position: absolute; inset: 2px; border-radius: 7px; background: #1f8a5b; transform-origin: left; }
+.gs-combo-fill { position: absolute; inset: 2px; border-radius: 6px; background: #1f8a5b; transform-origin: left; }
 .gs-combo-text { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; }
 .gs-clock[hidden] { display: none; }
 .gs-time { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -50,7 +52,7 @@
 
 @media (orientation: landscape) and (min-aspect-ratio: 11/10) {
   .gs-play { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto; gap: 14px; }
-  .gs-hud { width: 104px; height: 100%; flex-flow: row wrap; align-content: start; justify-content: space-between; gap: 12px; }
+  .gs-hud { width: 104px; height: 100%; margin-bottom: 0; flex-flow: row wrap; align-content: start; justify-content: space-between; gap: 12px; }
   .gs-info { order: 2; flex: 1 0 100%; text-align: center; }
   .gs-clock { order: 3; width: 100%; }
   .gs-pause { order: 1; }

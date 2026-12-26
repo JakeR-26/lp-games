@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isPlain, packHasSize, loadBoards, createPool, createClock, cleanTrial, bestFor, addRun, clockText, averageText } from '../flow/js/trial.js';
+import { isPlain, packHasSize, loadBoards, createPool, createClock, cleanTrial, withChoice, bestFor, addRun, clockText, averageText } from '../flow/js/trial.js';
 
 const board = (n, extra = {}) => ({ w: n, h: n, p: [[0, 1]], s: ['R'], ...extra });
 
@@ -79,4 +79,17 @@ test('times read well', () => {
   assert.equal(averageText(8440), '8.4 s');
   assert.equal(averageText(59_990), '1:00');
   assert.equal(averageText(75_400), '1:15');
+});
+
+test('one pack that fails to load does not stop the others', async () => {
+  const found = await loadBoards(5, async () => [{ id: 'a', size: 5 }, { id: 'lost', size: 5 }],
+    async id => { if (id === 'lost') throw new Error('offline'); return [board(5)]; });
+  assert.equal(found.length, 1);
+});
+
+test('choosing a size or time keeps a best saved by another tab', () => {
+  const saved = { size: 5, secs: 60, best: { '5x60': { solved: 9, average: 4000 } } };
+  const next = withChoice(saved, 7, 120);
+  assert.deepEqual([next.size, next.secs], [7, 120]);
+  assert.equal(bestFor(next, 5, 60).solved, 9);
 });

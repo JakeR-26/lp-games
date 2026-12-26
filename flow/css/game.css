@@ -6,6 +6,8 @@
   --shadow: 0 2px 0 rgb(0 0 0 / .25), 0 8px 24px rgb(0 0 0 / .25);
 }
 body { background: var(--bg); }
+/* No rubber-band bounce while playing. */
+html:has(.fl-game) { overscroll-behavior: none; }
 .lp-toast { background: var(--ink); color: var(--bg); }
 
 .fl-game {
@@ -13,7 +15,7 @@ body { background: var(--bg); }
   inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   display: grid; justify-items: center; gap: 8px; padding: 8px 10px 10px;
   grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
-  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
 }
 .fl-game > * { width: 100%; max-width: 720px; }
 .fl-top { display: flex; align-items: center; gap: 10px; }
@@ -44,7 +46,8 @@ body { background: var(--bg); }
 
 @media (orientation: landscape) {
   .fl-game {
-    grid-template: auto auto auto 1fr / minmax(0, 1fr) clamp(236px, 26vw, 320px);
+    /* The board column is no wider than the board can grow (--shape is its width over height), so the side column sits beside it. */
+    grid-template: auto auto auto 1fr / minmax(0, calc(100dvh * var(--shape, 1))) clamp(236px, 26vw, 320px); justify-content: center;
     grid-template-areas: "board top" "board stats" "board note" "board controls"; column-gap: 16px;
   }
   .fl-top { grid-area: top; } .fl-stats { grid-area: stats; } .fl-board { grid-area: board; }
@@ -56,7 +59,7 @@ body { background: var(--bg); }
   .fl-control:first-child { order: 1; } .fl-control:last-child { order: 2; }
 }
 @media (orientation: landscape) and (min-height: 700px) {
-  .fl-game { padding: 20px; row-gap: 18px; grid-template-rows: 1fr auto auto auto 1fr; grid-template-areas: "board ." "board top" "board stats" "board note" "board controls"; }
+  .fl-game { padding: 20px; row-gap: 18px; column-gap: 28px; grid-template-rows: 1fr auto auto auto auto 1fr; grid-template-areas: "board ." "board top" "board stats" "board note" "board controls" "board ."; }
   .fl-title h1 { font-size: 23px; }
   .fl-title span, .fl-stat span { font-size: 15px; }
   .fl-stat b { font-size: 19px; }

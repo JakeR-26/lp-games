@@ -50,6 +50,9 @@ function merge(a, b) {
   return { top: Math.max(a.top, b.top), stars };
 }
 
+// Opened with ?test: every level is open and nothing is written, so real progress stays as it was.
+export const testing = new URLSearchParams(globalThis.location?.search).has('test');
+
 let unsaved = null; // progress the browser refused to store (full or private), kept until it accepts
 
 function current() {
@@ -60,6 +63,7 @@ function current() {
 }
 
 function store(p) {
+  if (testing) return;
   const old = load(KEY, null);
   const extra = old && typeof old === 'object' && !Array.isArray(old) ? old : {};
   const next = { v: 1, ...extra, top: p.top, s: pack(p.stars) }; // keeps fields a later version may add
@@ -70,9 +74,9 @@ function store(p) {
 }
 
 /** { top: highest open level, stars: { [level]: 1..3 } } */
-export const getProgress = current;
+export const getProgress = () => (testing ? { ...current(), top: MAX } : current());
 
-export const isOpen = n => okLevel(n) && n <= current().top;
+export const isOpen = n => okLevel(n) && n <= getProgress().top;
 
 /** Save a win. Only ever improves on what is there. */
 export function recordWin(n, stars) {

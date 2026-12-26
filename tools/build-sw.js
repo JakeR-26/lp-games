@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e =>
   e.isDirectory() ? walk(join(dir, e.name)) : [relative(root, join(dir, e.name))]);
-const files = ['index.html', 'home.js', 'home.css', 'manifest.webmanifest',
+const files = ['index.html', 'test.html', 'home.js', 'home.css', 'manifest.webmanifest',
   ...['shared', 'goods', 'flow', 'icons'].flatMap(d => walk(join(root, d)))]
   .filter(f => /\.(html|js|css|json|png|svg|webmanifest)$/.test(f)).sort();
 

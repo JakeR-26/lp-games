@@ -6,7 +6,7 @@ import { itemURL, itemName } from './items.js';
 // Sizes in slot widths. Items are drawn 64 x 80.
 const ITEM_H = 1.25;
 const WALL = .13, TOP = .09, LIP = .25, GAP_X = .14, GAP_Y = .1, PAD = .1;
-const CELL = 3 + 2 * WALL, CHUTE = 1.36;   // cabinet widths
+const CELL = 3 + 2 * WALL, CHUTE = 1.36, AISLE = .5;   // cabinet widths, and a column with none
 const ROOM = [.34, .52];                    // headroom above the goods, tight to roomy
 const MAX_SLOT = 86;                       // px, so goods never look silly on a big screen
 const LIFTED = 1.14, BACK_SCALE = .88, BACK_DIM = .5;
@@ -62,10 +62,10 @@ export function createView(host, level, g) {
   const xs = level.shelves.map(s => s.x), ys = level.shelves.map(s => s.y);
   const left = Math.min(...xs), top = Math.min(...ys), rows = Math.max(...ys) - top + 1;
   const staggered = xs.some(x => (x - left) % 1 > .01);
-  // A column holding nothing but chutes only needs a chute's width.
+  // A column holding nothing but chutes only needs a chute's width, and an empty one just a gap.
   const colW = staggered ? [] : Array.from({ length: Math.round(Math.max(...xs) - left) + 1 }, (_, c) => {
     const mine = level.shelves.filter(s => Math.round(s.x - left) === c);
-    return mine.length && mine.every(s => s.w === 1) ? CHUTE : CELL;
+    return !mine.length ? AISLE : mine.every(s => s.w === 1) ? CHUTE : CELL;
   });
   /** Left edge and width of the cell at x, in slot widths. */
   const cell = x => {
@@ -235,8 +235,8 @@ export function createView(host, level, g) {
 
   // ---------- holding ----------
   // Under a finger the item rides just above it; under a mouse it is centred on the pointer.
-  const fine = matchMedia('(pointer: fine)');
-  const ride = () => (fine.matches ? .62 : -.12) * S;
+  let mouse = false;                           // set on every lift: many devices have both
+  const ride = () => (mouse ? .62 : -.12) * S;
   const slotAt = pos => (pos && shelves[pos.shelf]?.slots[pos.slot]) || null;
 
   function letGo() {
@@ -284,7 +284,7 @@ export function createView(host, level, g) {
   function find(x, y) {
     if (held) {
       // Aim with the item people are looking at, then with the finger itself.
-      const tries = fine.matches ? [y] : [y - .6 * S, y];
+      const tries = mouse ? [y] : [y - .6 * S, y];
       let first = null;
       for (const ty of tries) {
         const i = shelfAt(x, ty);
@@ -447,7 +447,8 @@ export function createView(host, level, g) {
       return s?.front.id ? s.front.el : null;
     },
     slotEl: pos => slotAt(pos)?.el ?? null,
-    lift(pos) {
+    lift(pos, pointerType) {
+      mouse = pointerType === 'mouse';
       if (held) letGo();
       const s = slotAt(pos);
       if (!s?.front.id || !S) return;

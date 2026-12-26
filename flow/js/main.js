@@ -34,6 +34,9 @@ async function openLevel(id, n) {
   });
 }
 
+// Some browsers remember a module that failed to load, so once back online only a reload fetches it again.
+const retry = () => { if (navigator.onLine) location.reload(); else route(); };
+
 /** Loads whatever the route needs and returns a function that shows it. */
 async function prepare([page, id, n]) {
   if (page === 'pack' && n) return openLevel(id, Number(n));
@@ -58,7 +61,7 @@ async function route() {
   } catch (e) {
     console.error(e);
     show = () => message('That did not load', 'You may be offline. Try again in a moment.',
-      h('button', { class: 'lp-btn primary', type: 'button', onclick: route }, 'Try again'), link('#/', 'See all levels'));
+      h('button', { class: 'lp-btn primary', type: 'button', onclick: retry }, 'Try again'), link('#/', 'See all levels'));
   }
   if (mine !== visit) return;       // the player has already moved on
   current?.destroy();

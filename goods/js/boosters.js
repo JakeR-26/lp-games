@@ -2,11 +2,11 @@
 //
 // Layout: a bottom bar by default. Give the HOST element the class `side` for a vertical bar in landscape.
 // The host decides because it knows where it put the tray.
-// Call refresh() after every change to the game (moves, undo, restart); reset() refills for a new attempt.
+// Call refresh() after every change to the game (moves, undo). A new attempt makes a new, full tray.
 import { h, toast } from '../../shared/ui.js';
 import { settings, buzz } from '../../shared/store.js';
-import { createGame, move, undo, removeSet, shuffle, isStuck, isWon } from './engine.js';
-import { findHint, bestRemoval, canFinish } from './hint.js';
+import { createGame, move, undo, removeSet, isStuck, isWon } from './engine.js';
+import { findHint, bestRemoval, usefulShuffle } from './hint.js';
 
 export { findHint };
 
@@ -47,23 +47,14 @@ export function createBoosters(host, ctx) {
     remove() {
       let done = null;
       ctx.run(g => {
-        const item = bestRemoval(g, removeSet);
+        const item = bestRemoval(g);
         return (done = item === null ? null : removeSet(g, item));
       });
       if (!done) toast('No full set to clear');
       return !!done;
     },
     shuffle() {
-      let done = null;
-      ctx.run(g => {
-        // Keep the first mix that can still be finished.
-        for (let i = 0; i < 10; i++) {
-          if (done) undo(g);
-          done = shuffle(g);
-          if (!done || (!isStuck(g) && canFinish(g, 4))) break;
-        }
-        return done;
-      });
+      const done = ctx.run(usefulShuffle);
       if (!done) toast('Nothing to shuffle');
       return !!done;
     },
@@ -101,10 +92,15 @@ export function createBoosters(host, ctx) {
   }
 
   // Counts down only when the game's own clock would run: after the first move, on screen, no dialog open.
-  const clockRuns = () => ctx.getGame().moves > 0 && !document.querySelector('dialog[open]');
+  const thawing = () => frozen > 0 && !document.hidden && ctx.getGame().moves > 0 && !isWon(ctx.getGame());
   function tick() {
     clearInterval(ticker);
-    ticker = frozen > 0 && !document.hidden ? setInterval(() => { if (!clockRuns()) return; frozen--; if (frozen <= 0) tick(); paintFreeze(); }, 1000) : 0;
+    ticker = thawing() ? setInterval(() => {
+      if (document.querySelector('dialog[open]')) return;
+      frozen--;
+      if (frozen <= 0) tick();
+      paintFreeze();
+    }, 1000) : 0;
   }
 
   const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -125,23 +121,17 @@ export function createBoosters(host, ctx) {
       const { btn, badge } = ui[t.id];
       const left = uses[t.id];
       btn.disabled = over || (t.id === 'undo' ? !g.history.length : left === 0 && !(t.id === 'freeze' && frozen > 0));
-      if (badge) {
-        setText(badge, String(left));
+      if (badge && badge.textContent !== String(left)) {
+        badge.textContent = left;
         btn.setAttribute('aria-label', `${t.name}, ${left} left`);
       }
     }
     ui.freeze.btn.hidden = !settings.get('timer');
+    if (thawing() !== !!ticker) tick(); // the first move starts it, a win stops it
     paintFreeze();
   }
 
-  function reset() {
-    for (const t of TOOLS) uses[t.id] = USES;
-    frozen = 0;
-    guide = null;
-    tick();
-    refresh();
-  }
-
+  for (const t of TOOLS) uses[t.id] = USES;
   const el = h('div', { class: 'bst', role: 'toolbar', 'aria-label': 'Helpers' }, TOOLS.map(t => {
     const badge = t.id === 'undo' ? null : h('span', { class: 'bst-count', 'aria-hidden': 'true' });
     const label = h('span', { class: 'bst-label' }, t.label);
@@ -158,10 +148,10 @@ export function createBoosters(host, ctx) {
     if (!settings.get('timer')) { frozen = 0; tick(); }
     refresh();
   });
-  reset();
+  refresh();
 
   return {
-    refresh, reset,
+    refresh,
     destroy() {
       clearInterval(ticker);
       document.removeEventListener('visibilitychange', tick);

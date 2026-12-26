@@ -44,12 +44,12 @@ export const isComplete = (g, colour) => {
   return p.length > 1 && g.dots.get(p[0]) === colour && g.dots.get(p.at(-1)) === colour && p[0] !== p.at(-1);
 };
 
-/** Which colour a cell belongs to, or null. For bridges pass 'h' or 'v', or omit it for either. */
-export function colourAt(g, cell, lane) {
-  for (let i = 0; i < g.paths.length; i++) {
-    if (lanes(g, g.paths[i]).some(l => l === `${cell}` || (g.bridges.has(cell) && (lane ? l === cell + lane : l === `${cell}h` || l === `${cell}v`)))) return i;
-  }
-  return null;
+// The line to pick up at a cell, or null. A bridge can hold two: a loose end there wins, then the one drawn last.
+function lineAt(g, cell) {
+  const here = g.paths.flatMap((p, i) => p.includes(cell) ? [i] : []);
+  if (here.length < 2) return here[0] ?? null;
+  const recent = [g.lastColour, ...g.history.map(s => s.lastColour).reverse()].find(c => here.includes(c));
+  return here.find(i => g.paths[i].at(-1) === cell) ?? recent ?? here[0];
 }
 
 /** Start drawing from a dot, or pick up an existing line where it was touched. False if nothing is there. */
@@ -58,9 +58,10 @@ export function begin(g, cell) {
   let colour = g.dots.get(cell) ?? null, keep;
   if (colour !== null) keep = [cell];
   else {
-    colour = colourAt(g, cell);
+    colour = lineAt(g, cell);
     if (colour === null) return false;
-    keep = g.paths[colour].slice(0, g.paths[colour].indexOf(cell) + 1);
+    // A line can cross itself at a bridge: keep the loop, as when backing up along it.
+    keep = g.paths[colour].slice(0, g.paths[colour].lastIndexOf(cell) + 1);
   }
   g.active = { colour, base: g.paths.map(p => [...p]), wasComplete: isComplete(g, colour) };
   g.paths[colour] = keep;
@@ -131,8 +132,8 @@ export function end(g) {
 }
 
 export function undo(g) {
+  if (g.active || !g.history.length) return false;
   const prev = g.history.pop();
-  if (!prev || g.active) return false;
   Object.assign(g, prev);
   return true;
 }

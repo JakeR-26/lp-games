@@ -275,6 +275,7 @@ export function startLevel(root, n, { onExit, onNext }) {
   }
 
   async function timeUp(me) {
+    me.state = 'late';   // keeps the clock stopped until they have chosen, even as the dialog closes
     me.input.cancel();
     play('lose');
     const choice = await dialog({
@@ -286,7 +287,7 @@ export function startLevel(root, n, { onExit, onNext }) {
     if (dead || me !== run) return;
     if (choice === 'again') begin(me.level);
     else if (choice === 'skip') { skipLevel(n); onNext(n + 1); }
-    else { me.clock.add(EXTRA_S); updateClock(); }
+    else { me.state = 'play'; me.clock.add(EXTRA_S); updateClock(); }
   }
 
   async function stuck(me) {
@@ -312,7 +313,7 @@ export function startLevel(root, n, { onExit, onNext }) {
   }
 
   async function pause() {
-    if (dialogOpen() || !run || run.state === 'over') return;
+    if (dialogOpen() || run?.state !== 'play') return;   // a result is about to open its own dialog
     const me = run;
     me.input.cancel();
     for (;;) {

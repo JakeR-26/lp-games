@@ -361,6 +361,7 @@ export function createView(host, level, g) {
       watcher.disconnect(); unsubscribe();
       el.removeEventListener('pointerdown', recheck, true);
       document.removeEventListener('visibilitychange', back);
+      base.width = layer.width = 0;   // iPhones are slow to give back canvas memory otherwise
       el.remove();
     },
   };

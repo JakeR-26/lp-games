@@ -3,11 +3,11 @@
 .tut > * { position: absolute; left: 0; top: 0; }
 .tut-bubble {
   width: max-content; max-width: min(250px, calc(100vw - 24px)); padding: 9px 34px 10px 14px;
-  border-radius: 16px; background: var(--ink); color: #fff; font-weight: 650; font-size: 15px; line-height: 1.3;
+  border-radius: 16px; background: var(--ink); color: #fff; font-weight: 650; font-size: 15px; line-height: 1.3; text-wrap: balance;
   box-shadow: 0 6px 20px rgb(43 33 64 / .3); opacity: 0; transition: opacity .2s;
 }
 .tut-bubble.on { opacity: 1; }
-.tut-bubble::after { content: "\00d7" / ""; position: absolute; right: 12px; top: 6px; font-size: 20px; line-height: 1.2; opacity: .7; }
+.tut-bubble::after { content: "\00d7"; content: "\00d7" / ""; /* the first is for Safari before 17.4 */ position: absolute; right: 12px; top: 6px; font-size: 20px; line-height: 1.2; opacity: .7; }
 .tut-bubble i { position: absolute; left: -7px; width: 14px; height: 14px; border-radius: 3px; background: inherit; }
 .tut-bubble i.up { top: -5px; }
 .tut-bubble i.down { bottom: -5px; }

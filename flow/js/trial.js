@@ -24,7 +24,8 @@ export const packHasSize = (pack, size) => {
 /** Every plain board of one size. A pack that has any other kind of board in it is left out whole. */
 export async function loadBoards(size, packs = getPacks, pack = getPack) {
   const ids = (await packs()).filter(p => packHasSize(p, size)).map(p => p.id);
-  const lists = await Promise.all(ids.map(id => pack(id)));
+  // One pack that will not load must not stop a trial the others can supply.
+  const lists = await Promise.all(ids.map(id => pack(id).catch(() => [])));
   return lists.filter(list => list.length && list.every(l => isPlain(l, size))).flat();
 }
 
@@ -88,6 +89,9 @@ export function cleanTrial(raw) {
   };
 }
 
+/** A change of size or time, on top of whatever is saved now: another tab may have set a better best. */
+export const withChoice = (raw, size, secs) => ({ ...cleanTrial(raw), size, secs });
+
 export const bestFor = (data, size, secs) => data.best[bestKey(size, secs)] ?? null;
 
 /** More boards wins; the same number in less time each also counts. Returns { data, isNew }. */
@@ -125,7 +129,8 @@ export function showTrial(root, nav) {
       best.textContent = b ? `Your best: ${boardsText(b.solved)}, ${averageText(b.average)} each` : 'No best yet for this size and time';
     };
     const pick = patch => {
-      data = { ...data, ...patch };
+      const { size, secs } = { ...data, ...patch };
+      data = withChoice(load(KEY, null), size, secs);
       save(KEY, data);
       refresh();
       loadBoards(data.size).catch(() => {});   // fetch early so Start is instant; errors show on Start
@@ -282,7 +287,7 @@ export function showTrial(root, nav) {
       over = true;
       const average = solved ? lastSolve / solved : 0;
       // Read again first, in case another tab has saved a better run.
-      const res = addRun({ ...cleanTrial(load(KEY, null)), size, secs }, size, secs, { solved, average });
+      const res = addRun(withChoice(load(KEY, null), size, secs), size, secs, { solved, average });
       data = res.data;
       save(KEY, data);
       showResults(pool, size, secs, { solved, average, isNew: res.isNew });

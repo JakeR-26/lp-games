@@ -87,7 +87,6 @@ const SOUNDS = {
   booster: (c, o, t) => [0, 7, 12, 19].forEach((n, i) => glass(c, o, t + i * .05, 784 * semis(n), .06, .26)),
   nope: (c, o, t) => { wood(c, o, t, 330, .10); wood(c, o, t + .1, 290, .10); },
 };
-export const SOUND_NAMES = Object.keys(SOUNDS);
 
 /** Schedule one sound on any audio context. Used by play() and by offline checks. */
 export function schedule(ctx, out, name, t, step = 0) { SOUNDS[name]?.(ctx, out, t, step); }
@@ -122,7 +121,6 @@ function create() {
   const sleep = () => { if (document.hidden) rest(); };
   document.addEventListener('visibilitychange', sleep);
   window.addEventListener('pagehide', rest);
-  settings.onChange((name, on) => { if (name === 'sound' && !on) rest(); });
   // iOS can refuse to restart after a call or Siri until the next tap, so listen for one.
   ctx.addEventListener('statechange', () => { if (ctx.state === 'interrupted') needsTap = true; });
   const tap = () => { if (needsTap && settings.get('sound')) wake().catch(() => {}); };
@@ -141,6 +139,9 @@ export function unlockAudio() {
     restWhenIdle();
   } catch { /* sound is never worth breaking the game for */ }
 }
+
+// Sound may be off on the first tap, so turning it on counts as the tap that allows it.
+settings.onChange((name, on) => { if (name === 'sound') { if (on) unlockAudio(); else rest(); } });
 
 function sound(name, step) {
   // A small lead keeps the attack whole even if the audio thread is already ahead.

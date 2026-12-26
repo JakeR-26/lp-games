@@ -122,7 +122,7 @@ const ICONS = {
   settings: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'),
 };
 
-export function startLevel(root, { level, title, onExit, onNext, onPrev, onWin }) {
+export function startLevel(root, { level, title, onExit, onNext, onPrev, onWin, nextLabel = 'Next level', exitLabel = 'Back to levels' }) {
   const button = (name, label, fn) => h('button', { class: 'fl-control', type: 'button', disabled: !fn, onclick: fn, html: `${ICONS[name]}<span>${label}</span>` });
   const stat = label => {
     const value = h('b');
@@ -135,9 +135,9 @@ export function startLevel(root, { level, title, onExit, onNext, onPrev, onWin }
   const undoBtn = button('undo', 'Undo', () => board.undo());
   const restartBtn = button('restart', 'Restart', () => board.restart());
   const hintBtn = button('hint', 'Hint', () => board.hint());
-  const screen = h('section', { class: 'fl-game' },
+  const screen = h('section', { class: 'fl-game', style: `--shape:${level.w / level.h}` },
     h('header', { class: 'fl-top' },
-      h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Back to levels', onclick: () => onExit(), html: ICONS.back }),
+      h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': exitLabel, onclick: () => onExit(), html: ICONS.back }),
       h('div', { class: 'fl-title' }, h('h1', {}, title), h('span', {}, `${level.w} × ${level.h}`)),
       h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Settings', onclick: () => settingsDialog(['sound', 'haptics', 'labels']), html: ICONS.settings })),
     h('div', { class: 'fl-stats' }, stats.joined.el, stats.moves.el, stats.filled.el),
@@ -176,9 +176,9 @@ export function startLevel(root, { level, title, onExit, onNext, onPrev, onWin }
         className: 'fl-win',
         dismissValue: 'stay',
         actions: [
-          onNext && { label: 'Next level', value: 'next', primary: true },
+          onNext && { label: nextLabel, value: 'next', primary: true },
           { label: 'Play again', value: 'again' },
-          { label: 'Back to levels', value: 'exit', primary: !onNext },
+          { label: exitLabel, value: 'exit', primary: !onNext },
         ].filter(Boolean),
       });
       if (choice === 'next') onNext();

@@ -1,5 +1,5 @@
 // Made by tools/build-sw.js. Edit tools/sw-template.js instead.
-const CACHE = 'lp-games-' + '113e77a4237e';
+const CACHE = 'lp-games-' + 'e78bec7c66db';
 const FILES = [
  "flow/css/board.css",
  "flow/css/daily.css",
@@ -36,6 +36,7 @@ const FILES = [
  "flow/levels/picnic.json",
  "flow/levels/pocket.json",
  "flow/levels/postcard.json",
+ "flow/levels/quilt.json",
  "flow/levels/ribbons.json",
  "flow/levels/shape-animal.json",
  "flow/levels/shape-big.json",
@@ -92,7 +93,8 @@ const FILES = [
  "shared/pwa.js",
  "shared/store.js",
  "shared/theme.css",
- "shared/ui.js"
+ "shared/ui.js",
+ "test.html"
 ];
 
 self.addEventListener('install', event => {

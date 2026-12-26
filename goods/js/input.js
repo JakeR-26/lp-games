@@ -73,7 +73,7 @@ export function attachInput(view, { canTake, canMove, onMove, onLift, onReject, 
       if (p.far < (DRAG_START[e.pointerType] ?? 8) || !p.from || !canTake(p.from)) return;
       p.dragging = true;
       select(null);
-      view.lift(p.from);
+      view.lift(p.from, e.pointerType);
     }
     view.dragTo(e.clientX, e.clientY);
   });

@@ -46,19 +46,32 @@ function preview(level) {
   return `<svg viewBox="0 0 ${w} ${rows}" aria-hidden="true">${s}</svg>`;
 }
 
-/** Shared frame: shows a message instead of a blank page when level files cannot be loaded. */
+const snapshot = () => new Date().toDateString() + JSON.stringify([load('flow:progress', null), load('flow:daily', '')]);
+
+/**
+ * Shared frame: shows a message instead of a blank page when level files cannot be loaded, and draws the screen again
+ * on coming back to it if the day or the saved progress has changed. A home screen app can stay open for days.
+ */
 function screen(root, className, build) {
   const el = h('div', { class: `fp ${className}` });
-  let alive = true;
-  const run = () => build(el, () => alive).catch(() => {
-    if (!alive) return;
-    el.querySelector('.fp-main')?.remove();
-    el.append(h('div', { class: 'fp-main fp-sorry' }, h('p', { role: 'alert' }, 'The levels did not load. Check your connection and try again.'),
-      h('button', { class: 'lp-btn primary', type: 'button', onclick: () => { el.replaceChildren(); run(); } }, 'Try again')));
-  });
+  let turn = 0, shown = '';
+  const run = () => {
+    const mine = ++turn, alive = () => mine === turn;
+    shown = snapshot();
+    el.replaceChildren();
+    build(el, alive).catch(() => {
+      if (!alive()) return;
+      el.querySelector('.fp-main')?.remove();
+      el.append(h('div', { class: 'fp-main fp-sorry' }, h('p', { role: 'alert' }, 'The levels did not load. Check your connection and try again.'),
+        h('button', { class: 'lp-btn primary', type: 'button', onclick: run }, 'Try again')));
+    });
+  };
+  const back = () => { if (!document.hidden && snapshot() !== shown) run(); };
+  document.addEventListener('visibilitychange', back);
+  addEventListener('pageshow', back);
   root.append(el);
   run();
-  return { destroy() { alive = false; el.remove(); } };
+  return { destroy() { turn = -1; document.removeEventListener('visibilitychange', back); removeEventListener('pageshow', back); el.remove(); } };
 }
 
 // ---------- Home ----------
@@ -123,8 +136,8 @@ export function showHome(root) {
         h('section', {}, h('h2', {}, name), h('div', { class: 'fp-list' }, rows))))));
     if (homeScroll) scrollTo(0, homeScroll);
     // The home screen can be drawn without this, so it does not wait for it.
-    const daily = await import('./daily.js');
-    if (daily.resultAt(daily.clean(load('flow:daily', '')), daily.indexOf(daily.todayOf(today)))) dailyNote.textContent = 'Solved today. Back tomorrow with a new one.';
+    const daily = await import('./daily.js').catch(() => null);
+    if (daily?.resultAt(daily.clean(load('flow:daily', '')), daily.indexOf(daily.todayOf(today)))) dailyNote.textContent = 'Solved today. Back tomorrow with a new one.';
   });
   const onScroll = () => { homeScroll = scrollY; };
   addEventListener('scroll', onScroll, { passive: true });

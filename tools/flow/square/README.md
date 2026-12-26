@@ -2,7 +2,7 @@
 
 Makes `packs-a.json`, the square packs and `daily.json` in `flow/levels/`. Needs Node and gcc.
 
-    node tools/flow/square/build.mjs [work folder]     # one process, roughly an hour, nearly all of it sizes 12 to 14
+    node tools/flow/square/build.mjs [work folder]     # over an hour, nearly all of it sizes 12 to 14; up to three processes
 
 The result depends only on the seeds in the script. Pools of boards are kept in the work folder (default
 `/tmp/lp-square`), so a stopped run carries on, and changing the pack list only remakes pools you delete.

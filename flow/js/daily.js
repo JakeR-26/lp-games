@@ -175,13 +175,15 @@ export function playDaily(root, date, nav) {
         onExit: toCalendar,
         onPrev: to(-1),
         onNext: to(1),
+        nextLabel: 'Next day', exitLabel: 'Back to calendar',
         onWin: ({ moves, best }) => update(KEY, '', raw => withResult(raw, index, moves <= best ? 2 : 1)),
       });
     } catch (e) {
       console.error(e);
       if (gone) return;
       show(h('h1', {}, 'Could not load this puzzle'), h('p', {}, 'Check your connection and try again.'),
-        button('Try again', start, true), button('Open the calendar', toCalendar));
+        // A reload when online: some browsers remember that a module failed and never ask again.
+        button('Try again', () => { if (navigator.onLine) location.reload(); else start(); }, true), button('Open the calendar', toCalendar));
     }
   }
   start();

@@ -10,7 +10,7 @@ const PACE = 300, LEAD = 350, REST = 900, LOOPS = 6;   // ms per square, before,
 const FILL_TIP = 10000;
 const HAND = '<svg viewBox="0 0 40 52" aria-hidden="true"><path d="M14 5.5a5 5 0 0110 0V22l8.6 2.2A6 6 0 0137 30l-1.6 11.4A9 9 0 0126.5 49H19a9 9 0 01-7-3.3L3.5 35.2a4.2 4.2 0 016.1-5.7L14 33z" fill="#fff" stroke="#10142c" stroke-width="2.5" stroke-linejoin="round"/></svg>';
 
-const markSeen = id => update(KEY, {}, tips => ({ ...tips, [id]: true }));
+const markSeen = (...ids) => update(KEY, {}, tips => ({ ...tips, ...Object.fromEntries(ids.map(id => [id, true])) }));
 
 /** The route to demonstrate: short, but long enough to show the idea, and clear of bridges. */
 function demoPair(level) {
@@ -21,7 +21,8 @@ function demoPair(level) {
 
 export function maybeTutorial({ host, view, g, level }) {
   const seen = load(KEY, {});
-  const id = !seen.start ? 'start' : level.b?.length && !seen.bridge ? 'bridge' : level.x?.length && !seen.hole ? 'hole' : null;
+  // What is special about this board comes first; a newcomer gets the basic rule in the same line.
+  const id = level.b?.length && !seen.bridge ? 'bridge' : level.x?.length && !seen.hole ? 'hole' : !seen.start ? 'start' : null;
   if (!id || isWon(g)) return null;
 
   const marks = h('div', { class: 'tip-marks', 'aria-hidden': 'true' });
@@ -38,10 +39,10 @@ export function maybeTutorial({ host, view, g, level }) {
     text.textContent = `Drag to join the two ${COLOURS[colour % COLOURS.length].name.toLowerCase()} dots.`;
   } else if (id === 'bridge') {
     cells = level.b;
-    text.textContent = 'Two lines can cross at a bridge, each going straight on.';
+    text.textContent = seen.start ? 'Two lines can cross at a bridge, each going straight on.' : 'Drag to join matching dots. Two lines can cross at a bridge.';
   } else {
     cells = level.x;
-    text.textContent = 'Gaps are not part of the board. Go round them.';
+    text.textContent = seen.start ? 'Gaps are not part of the board. Go round them.' : 'Drag to join matching dots, going round the gaps.';
   }
 
   // view.el covers exactly the squares of the board.
@@ -103,19 +104,21 @@ export function maybeTutorial({ host, view, g, level }) {
   }
 
   // Try spots over the whole screen and keep the one that hides least: never what the tip is about, then buttons,
-  // then the board, then other wording.
+  // then the numbers and other wording, then the board.
   function placeBubble(board, about) {
     const W = innerWidth, H = innerHeight, bw = bubble.offsetWidth, bh = bubble.offsetHeight, edge = 6;
     const screen = view.el.closest('section') || document.body;
-    const box = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+    const gap = 6;   // breathing space around wording and buttons
+    const box = el => { const r = el.getBoundingClientRect(); return { x: r.left - gap, y: r.top - gap, w: r.width + gap * 2, h: r.height + gap * 2 }; };
     const things = [
       ...about.map(r => [r, 1000]), [board, 3],
       ...[...screen.querySelectorAll('button, a')].map(el => [box(el), 12]),
-      ...[...screen.querySelectorAll('h1, span, b, p')].filter(el => el.textContent && !el.closest('button, a')).map(el => [box(el), 1]),
+      ...[...screen.querySelectorAll('h1, span, b, p')].filter(el => el.textContent && !el.closest('button, a')).map(el => [box(el), 4]),
     ];
     const clampX = v => Math.min(Math.max(v, edge), W - bw - edge);
-    const middle = board.x + board.w / 2, after = board.x + board.w;
-    const xs = [middle - bw / 2, (after + W - bw) / 2, (board.x - bw) / 2].map(clampX);
+    const note = screen.querySelector('.fl-note')?.getBoundingClientRect();
+    const middle = board.x + board.w / 2, side = note ? note.left + note.width / 2 : middle;
+    const xs = [middle - bw / 2, side - bw / 2, (board.x - bw) / 2].map(clampX);
     let best = null;
     for (const x of new Set(xs)) for (let y = edge; y <= H - bh - edge; y += 4) {
       let cost = Math.abs(y + bh / 2 - board.y - board.h / 2) + Math.abs(x + bw / 2 - middle);
@@ -135,7 +138,7 @@ export function maybeTutorial({ host, view, g, level }) {
     for (const a of anims) { if (on) a.pause(); else { a.currentTime = 0; a.play(); } }
   };
 
-  function close() { markSeen(id); destroy(); }
+  function close() { markSeen(id, 'start'); destroy(); }
 
   function onChange(now) {
     if (!phase) return;

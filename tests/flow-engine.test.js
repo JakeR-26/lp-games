@@ -49,3 +49,33 @@ test('hints replay the solution', () => {
   F.applyHint(g, 1);
   assert.deepEqual(g.paths[1], [1, 4, 7, 8]);
 });
+test('picking up at a bridge takes the line drawn last, or a loose end', () => {
+  const g = F.createGame({ w: 3, h: 3, x: [0, 2, 6, 8], b: [4], p: [[3, 5], [1, 7]], s: ['RR', 'DD'] });
+  const pick = () => { F.begin(g, 4); const c = g.active.colour; g.paths = g.active.base; g.active = null; return c; };
+  draw(g, 3, 4, 5);
+  assert.equal(pick(), 0);
+  draw(g, 1, 4, 7);
+  assert.equal(pick(), 1);
+  draw(g, 5, 4, 3);
+  assert.equal(pick(), 0);
+  draw(g, 1, 4);
+  draw(g, 3, 4, 5);
+  assert.equal(pick(), 1);
+});
+test('picking up where a line crosses itself keeps the loop', () => {
+  const g = F.createGame({ w: 5, h: 4, b: [6], p: [[5, 1]], s: ['RRDLUU'] });
+  assert.equal(draw(g, 5, 6, 7, 12, 11, 6, 1).connected, 0);
+  F.begin(g, 6);
+  assert.deepEqual(g.paths[0], [5, 6, 7, 12, 11, 6]);
+  F.dragTo(g, 1);
+  assert.deepEqual(g.paths[0], [5, 6, 7, 12, 11, 6, 1]);
+});
+test('undo during a drag does nothing and loses nothing', () => {
+  const g = F.createGame(L);
+  draw(g, 0, 3, 6);
+  F.begin(g, 1);
+  assert.equal(F.undo(g), false);
+  F.end(g);
+  assert.equal(F.undo(g), true);
+  assert.deepEqual(g.paths[0], []);
+});

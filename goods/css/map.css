@@ -110,7 +110,7 @@ body:has(.map) { background: #f8e6c6; }
 .map-play-label { font-size: 23px; font-weight: 800; line-height: 1.15; }
 .map-play-note { font-size: 14px; }
 
-@media (max-width: 350px) { .map-good { font-size: 15px; } .is-now .map-good { font-size: 18px; } .map-sign h2 { font-size: 18px; } .map-sign-info { font-size: 13px; } }
+@media (max-width: 350px) { .map-bar { gap: 8px; } .map-bar h1 { font-size: 20px; } .map-total { gap: 3px; } .map-star { width: 18px; height: 18px; } .map-good { font-size: 15px; } .is-now .map-good { font-size: 18px; } .map-sign h2 { font-size: 18px; } .map-sign-info { font-size: 13px; } }
 @media (min-width: 700px) {
   .map-shelves { grid-template-columns: repeat(10, 1fr); }
   .map-level { height: 116px; }

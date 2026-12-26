@@ -59,6 +59,10 @@ export function attachInput(view, handlers) {
   for (const type of ['pointercancel', 'lostpointercapture']) {
     el.addEventListener(type, e => { if (e.pointerId === pointer) stop(); }, opts);
   }
+  // Turning the phone moves the board under the finger, so finish the line where it was.
+  addEventListener('resize', () => { if (pointer !== null) stop(); }, opts);
+  // iOS shows its text magnifier on a double tap and hold unless the touch itself is refused.
+  el.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { ...opts, passive: false });
   for (const type of ['contextmenu', 'selectstart', 'dragstart']) el.addEventListener(type, e => e.preventDefault(), opts);
 
   function showCursor(on) {
