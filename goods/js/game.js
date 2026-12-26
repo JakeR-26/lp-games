@@ -1,5 +1,5 @@
 // One level on screen: heads-up display, board, booster tray, clock and the end-of-level dialogs.
-import { h, dialog, settingsDialog } from '../../shared/ui.js';
+import { h, dialog, settingsDialog, reducedMotion } from '../../shared/ui.js';
 import { settings, buzz } from '../../shared/store.js';
 import { createGame, move, undo, shuffle, canTake, canMove, itemAt, isLocked, isStuck, remaining } from './engine.js';
 import { getLevel } from './levels.js';
@@ -61,6 +61,32 @@ function createClock(seconds, { onShow, onEnd }) {
   };
 }
 
+const COMBO_MS = 12000;
+/** Sets matched before the bar runs out build a combo, and bigger combos score more. The browser runs the bar. */
+function createCombo(el, fill, text) {
+  let count = 0, bar = null, going = false;
+  const me = {
+    score: 0, best: 0,
+    add() {
+      count++;
+      me.best = Math.max(me.best, count);
+      me.score += 1 + Math.floor(count / 3);
+      text.textContent = `Combo x${count}`;
+      el.classList.add('is-on');
+      if (!reducedMotion()) text.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], 220);
+      if (bar) bar.onfinish = null;
+      bar?.cancel();
+      bar = fill.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }], { duration: COMBO_MS, fill: 'forwards' });
+      bar.onfinish = me.clear;
+      me.run(going);
+    },
+    run(on) { going = on; if (bar) { if (on) bar.play(); else bar.pause(); } },
+    clear() { count = 0; bar?.cancel(); bar = null; text.textContent = ''; el.classList.remove('is-on'); },
+    stop() { if (bar) bar.onfinish = null; me.clear(); },
+  };
+  return me;
+}
+
 export function startLevel(root, n, { onExit, onNext }) {
   let dead = false;
   let run = null;       // the current attempt, replaced by "Try again"
@@ -70,7 +96,10 @@ export function startLevel(root, n, { onExit, onNext }) {
   const setsEl = h('span', { class: 'gs-sets' });
   const timeEl = h('span', { class: 'gs-time' });
   const iceEl = h('span', { class: 'gs-ice' });
-  const clockEl = h('div', { class: 'gs-clock', role: 'timer', 'aria-label': 'Time left' }, timeEl, iceEl);
+  const comboFill = h('span', { class: 'gs-combo-fill' });
+  const comboText = h('span', { class: 'gs-combo-text' });
+  const comboEl = h('div', { class: 'gs-combo', 'aria-hidden': 'true' }, comboFill, comboText);
+  const clockEl = h('div', { class: 'gs-clock', role: 'timer', 'aria-label': 'Time left' }, timeEl, iceEl, comboEl);
   const host = h('div', { class: 'gs-board' });
   const tray = h('div', { class: 'gs-tray' });
   const page = h('main', { class: 'gs-play' },
@@ -95,7 +124,10 @@ export function startLevel(root, n, { onExit, onNext }) {
   function updateClock() {
     const timed = settings.get('timer');
     clockEl.hidden = !timed;
-    if (run) run.clock.run(timed && run.started && run.state === 'play' && !document.hidden && !dialogOpen());
+    if (!run) return;
+    const going = timed && run.started && run.state === 'play' && !document.hidden && !dialogOpen();
+    run.clock.run(going);
+    run.combo.run(going);
   }
 
   function showSets() {
@@ -116,6 +148,7 @@ export function startLevel(root, n, { onExit, onNext }) {
     const g = createGame(level);
     const me = run = { level, g, started: false, state: 'play', turn: 0 };
     me.clock = createClock(level.t, { onShow: showTime, onEnd: () => timeUp(me) });
+    me.combo = createCombo(comboEl, comboFill, comboText);
     me.view = createView(host, level, g);
     me.input = attachInput(me.view, {
       canTake: pos => canTake(g, pos),
@@ -180,6 +213,7 @@ export function startLevel(root, n, { onExit, onNext }) {
     run = null;
     old.state = 'over';
     old.clock.stop();
+    old.combo.stop();
     old.input.destroy();
     old.tutorial?.destroy();
     old.boosters.destroy();
@@ -196,7 +230,11 @@ export function startLevel(root, n, { onExit, onNext }) {
   async function happened(me, events) {
     const turn = ++me.turn;
     const has = type => events.some(e => e.type === type);
-    if (has('match')) { play('match'); buzz(18); }
+    if (has('match')) {
+      play('match');
+      buzz(18);
+      if (settings.get('timer')) events.forEach(e => { if (e.type === 'match') me.combo.add(); });
+    }
     if (has('unlock')) play('unlock'); else if (has('reveal')) play('reveal');
 
     let stars = 0;
@@ -228,7 +266,7 @@ export function startLevel(root, n, { onExit, onNext }) {
     const choice = await dialog({
       title: 'Level clear',
       className: 'gs-win',
-      body: h('div', {}, row, 'Every shelf sorted. Nicely done.'),
+      body: h('div', {}, row, me.combo.score ? `${me.combo.score} points. Best combo x${me.combo.best}.` : 'Every shelf sorted. Nicely done.'),
       actions: [{ label: 'Next level', value: 'next', primary: true }, { label: 'Play again', value: 'again' }, { label: 'Level map', value: 'map' }],
       dismissValue: 'map',
     });

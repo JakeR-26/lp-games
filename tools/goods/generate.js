@@ -17,17 +17,17 @@ const curve = (points, n) => {
   const [[a, p], [b, q]] = [points[i - 1], points[i]];
   return p + (q - p) * clamp((n - a) / (b - a), 0, 1);
 };
-const SETS = [[1, 3], [2, 4], [4, 5], [10, 9], [20, 12], [50, 16], [100, 20], [300, 27], [600, 32], [1000, 36]];
+const SETS = [[1, 3], [2, 7], [4, 9], [10, 13], [20, 14], [50, 16], [100, 20], [300, 27], [600, 32], [1000, 36]];
 
 /** What level n should be like. The tenth of every ten is hard, the one after it is a rest. */
 function plan(n, r) {
   const pos = n % 10, hard = pos === 0, rest = pos === 1 && n > 10;
   const size = hard ? 1.1 : rest ? 0.72 : 0.85 + pos * 0.02 + (r() - 0.5) * 0.16;
-  const sets = n < 4 ? [3, 4, 4][n - 1] : Math.round(curve(SETS, n) * size);
+  const sets = n < 4 ? [3, 7, 8][n - 1] : Math.round(curve(SETS, n) * size);
   const normal = curve([[1, 1], [10, 0.97], [50, 0.9], [200, 0.82], [1000, 0.72]], n) + (5 - pos) * 0.012;
   const want = n < 4 ? 1 : hard ? curve([[10, 0.88], [50, 0.72], [200, 0.55], [1000, 0.45]], n)
     : rest ? curve([[10, 1], [200, 0.95], [1000, 0.9]], n) : normal;
-  const maxLayers = n < 4 ? 1 : n < 11 ? 2 : n < 40 ? 3 : 4;
+  const maxLayers = n < 2 ? 1 : n < 4 ? 2 : n < 40 ? 3 : 4;
   return { n, hard, rest, sets, want: Math.min(want, 1), maxLayers };
 }
 
@@ -41,8 +41,8 @@ function pickLayout(p, r) {
   else if (n > 22 && !p.rest && chance(p.hard ? 0.6 : 0.4)) locks = 1 + Math.floor(r() * (n > 200 ? 3 : n > 60 ? 2 : 1));
   const queue = Array.from({ length: disp }, () => 3 + Math.floor(r() * (n > 100 ? 4 : 2)));
   const rest = items - queue.reduce((a, b) => a + b, 0);
-  const deep = n < 4 ? 0.8 : curve([[4, 1.15], [10, 1.4], [30, 1.8], [100, 2], [400, 2.25], [1000, 2.4]], n) + (r() - 0.5) * 0.5 + (p.hard && n > 20 ? 0.3 : 0);
-  const shelves = clamp(Math.round(rest / (deep * 2.5)), n < 4 ? sets + 1 : 5, 22 - disp);
+  const deep = n < 2 ? 0.8 : curve([[2, 1.15], [10, 1.6], [30, 1.8], [100, 2], [400, 2.25], [1000, 2.4]], n) + (r() - 0.5) * 0.5 + (p.hard && n > 20 ? 0.3 : 0);
+  const shelves = clamp(Math.round(rest / (deep * 2.5)), n < 2 ? sets + 1 : 5, 22 - disp);
   if (rest < shelves * 1.5) return pickLayout(p, r);
   return { disp, locks, queue, shelves, rest };
 }
@@ -145,14 +145,14 @@ function outline(cells, cols, r) {
 }
 
 function encode(p, shelves, moves, r) {
-  const cols = p.n < 4 ? 2 : 3;
+  const cols = p.n < 2 ? 2 : 3;
   const { rows, spots } = outline(shelves.length, cols, r);
   // Dispensers sit together, at the bottom or the top.
   const boxes = shelves.filter(s => s.w === 3), qs = shelves.filter(s => s.w === 1), top = qs.length && r() < 0.3;
   const order = top ? [...qs, ...boxes] : [...boxes, ...qs];
   const items = p.sets * 3;
   // A calm player: 1.5 s a move, and a little looking around for each item. Then 2.5 times that.
-  const t = Math.max(60, Math.round((1.5 * moves + 0.4 * items) * 2.5 / 5) * 5);
+  const t = Math.max(p.n < 2 ? 60 : 120, Math.round((1.5 * moves + 0.4 * items) * 2.5 / 5) * 5);
   const sixths = v => Math.round(v * 6).toString(36);
   return [t, cols, rows, ...order.map((s, i) => {
     const [x, y] = spots[i];

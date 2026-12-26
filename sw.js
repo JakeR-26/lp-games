@@ -1,5 +1,5 @@
 // Made by tools/build-sw.js. Edit tools/sw-template.js instead.
-const CACHE = 'lp-games-' + 'a94b6e417460';
+const CACHE = 'lp-games-' + '113e77a4237e';
 const FILES = [
  "flow/css/board.css",
  "flow/css/daily.css",
