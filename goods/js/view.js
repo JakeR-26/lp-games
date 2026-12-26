@@ -52,11 +52,12 @@ export function createView(host, level, g) {
       return { el: h('div', { class: 'gv-slot' }, b.el, a.el), front: a, back: b };
     });
     if (s.dark) slots.forEach(x => [x.front, x.back].forEach(it => it.el.append(h('b', { 'aria-hidden': 'true' }, '?'))));
-    const plate = h('span', { class: s.w === 1 ? 'gv-count' : 'gv-pips' });
-    const el = h('div', { class: `gv-shelf ${s.w === 1 ? 'gv-chute' : ''} ${s.dark ? 'gv-dark' : ''} ${s.door ? 'gv-timed' : ''}` },
+    const chute = s.w === 1 && !s.spot;
+    const plate = h('span', { class: chute ? 'gv-count' : 'gv-pips' });
+    const el = h('div', { class: `gv-shelf ${chute ? 'gv-chute' : ''} ${s.spot ? 'gv-spot' : ''} ${s.dark ? 'gv-dark' : ''} ${s.door ? 'gv-timed' : ''}` },
       h('div', { class: 'gv-in' }), slots.map(x => x.el), h('div', { class: 'gv-lip' }, plate));
     board.append(el);
-    const v = { w: s.w, el, slots, plate, note: null, lock: 0, shutter: null, x: 0, y: 0, width: 0, height: 0, belt: null, door: null };
+    const v = { w: s.w, chute, el, slots, plate, note: null, lock: 0, shutter: null, x: 0, y: 0, width: 0, height: 0, belt: null, door: null };
     if (s.door) {
       const flap = h('div', { class: 'gv-flap' });
       el.append(h('div', { class: 'gv-doorway' }, flap));
@@ -64,7 +65,7 @@ export function createView(host, level, g) {
     }
     return v;
   });
-  // Moving rows: a window that shows some cabinets, with the rest waiting out of sight on either side.
+  // Moving rows: an unbroken strip of one-item shelves behind a window, with some always waiting out of sight on either side.
   const belts = (level.belts || []).map(b => {
     const el = h('div', { class: `gv-belt ${b.down ? 'gv-down' : ''} ${b.back ? 'gv-reverse' : ''}` });
     board.append(el);
@@ -82,9 +83,10 @@ export function createView(host, level, g) {
   const left = Math.min(...xs), top = Math.min(...ys), rows = Math.max(...ys) - top + 1;
   const staggered = xs.some(x => (x - left) % 1 > .01);
   // A column holding nothing but chutes only needs a chute's width, and an empty one just a gap.
+  const across = new Set(belts.flatMap(b => (b.down ? [] : b.shelves)).map(i => level.shelves[i]));
   const colW = staggered ? [] : Array.from({ length: Math.round(Math.max(...xs) - left) + 1 }, (_, c) => {
     const mine = level.shelves.filter(s => Math.round(s.x - left) === c);
-    return !mine.length ? AISLE : mine.every(s => s.w === 1) ? CHUTE : CELL;
+    return !mine.length ? AISLE : mine.every(s => s.w === 1 && !across.has(s)) ? CHUTE : CELL;
   });
   /** Left edge and width of the cell at x, in slot widths. */
   const cell = x => {
@@ -117,11 +119,17 @@ export function createView(host, level, g) {
       v.el.style.cssText = `width:${px(v.width)};height:${px(v.height)};transform:translate(${px(v.x)},${px(v.y)})`;
     });
     belts.forEach(b => {
-      const last = b.show - 1, a = cell(b.x)[0], [z, w] = cell(b.x + (b.down ? 0 : last));
+      // A row runs the full width of the board and a column its full height. Shelves share it out evenly, edge to edge.
+      const a = cell(b.x)[0], [z, w] = b.down ? cell(b.x) : [endX, endW], last = b.down ? b.show - 1 : 0;
       b.x0 = (PAD + a) * S; b.y0 = (PAD + (b.y - top) * (shelfH(room) + GAP_Y)) * S;
       b.width = (z - a + w) * S;
-      b.height = (shelfH(room) + (b.down ? last * (shelfH(room) + GAP_Y) : 0)) * S;
-      b.step = (b.down ? shelfH(room) + GAP_Y : CELL + GAP_X) * S;
+      b.height = (shelfH(room) + last * (shelfH(room) + GAP_Y)) * S;
+      b.step = (b.down ? b.height : b.width) / b.show;
+      for (const i of b.shelves) {
+        const v = shelves[i];
+        v.width = b.down ? b.width : b.step; v.height = b.down ? b.step : b.height;
+        v.el.style.cssText = `width:${px(v.width)};height:${px(v.height)}`;
+      }
       b.el.style.cssText = `width:${px(b.width)};height:${px(b.height)};transform:translate(${px(b.x0)},${px(b.y0)})`;
       drive(b, times);
     });
@@ -131,17 +139,20 @@ export function createView(host, level, g) {
   // ---------- things that move by themselves ----------
   // The browser slides them, so nothing runs in script. Their place is worked out from the animation's clock.
   let going = true;
-  const beltTime = () => belts[0]?.anims[0]?.currentTime ?? 0;
+  // Each shelf's clock is set ahead by its place in line. (iterationStart would say the same, but Safari ignores it
+  // while drawing, and every shelf lands on the same spot.)
+  const loopOf = b => b.count * b.pace * 1000;
+  const beltTime = () => (belts[0]?.anims.length ? belts[0].anims[0].currentTime - turnAt(belts[0], 0) * loopOf(belts[0]) : 0);
   function drive(b, time) {
     b.anims.forEach(a => a.cancel());
-    const loop = b.count * b.pace * 1000, to = p => (b.down ? `translate(0,${px(p * b.step)})` : `translate(${px(p * b.step)},0)`);
+    const loop = loopOf(b), to = p => (b.down ? `translate(0,${px(p * b.step)})` : `translate(${px(p * b.step)},0)`);
     // From just out of sight on one side, all the way round. Position -1 and count-1 are both hidden.
     const frames = [{ transform: to(-1) }, { transform: to(b.count - 1) }];
     b.anims = b.shelves.map((i, k) => {
       const a = shelves[i].el.animate(b.back ? [frames[1], frames[0]] : frames, {
-        duration: loop, iterations: Infinity, iterationStart: turnAt(b, k), easing: calm ? `steps(${b.count})` : 'linear',
+        duration: loop, iterations: Infinity, easing: calm ? `steps(${b.count})` : 'linear',
       });
-      a.currentTime = time;
+      a.currentTime = time + turnAt(b, k) * loop;
       if (!going) a.pause();
       return a;
     });
@@ -162,8 +173,7 @@ export function createView(host, level, g) {
   function corner(i, ahead = 0) {
     const v = shelves[i], b = v.belt;
     if (!b) return v;
-    const loop = b.count * b.pace * 1000, a = b.anims[v.turn];
-    let p = (((a?.currentTime ?? 0) + (going ? ahead : 0)) / loop + turnAt(b, v.turn)) % 1;
+    let p = (((b.anims[v.turn]?.currentTime ?? 0) + (going ? ahead : 0)) / loopOf(b)) % 1;
     if (calm) p = Math.floor(p * b.count + 1e-6) / b.count;
     if (b.back) p = 1 - p;
     const d = (p * b.count - 1) * b.step;
@@ -304,10 +314,10 @@ export function createView(host, level, g) {
       if (setItem(slot.front, look(0))) fresh.front.push(slot.front);
       if (setItem(slot.back, look(1))) fresh.back.push(slot.back);
     });
-    const n = v.w === 1 ? s.layers.flat().filter(Boolean).length : Math.max(0, s.layers.length - 2);
+    const n = v.chute ? s.layers.flat().filter(Boolean).length : Math.max(0, s.layers.length - 2);
     if (n !== v.note) {
       v.note = n;
-      if (v.w === 1) { v.plate.textContent = n; v.el.classList.toggle('gv-done', !n); }
+      if (v.chute) { v.plate.textContent = n; v.el.classList.toggle('gv-done', !n); }
       else if (n > 4) v.plate.textContent = `+${n}`;
       else v.plate.replaceChildren(...Array.from({ length: n }, () => h('i')));
     }

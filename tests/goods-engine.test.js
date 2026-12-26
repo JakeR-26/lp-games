@@ -60,3 +60,12 @@ test('a parcel opens when moved, wraps follow their layer, and undo wraps it aga
   G.undo(g);
   assert.ok(G.isParcel(g, at(0, 0)) && G.isParcel(g, at(0, 1), 1));
 });
+
+test('goods come off a moving shelf but never go back on', () => {
+  const g = G.createGame({ shelves: [{ w: 1, spot: true, layers: [['a']] }, { w: 1, spot: true, layers: [[null]] }, { w: 3, layers: [['a', 'a', null]] }] });
+  assert.equal(G.move(g, { shelf: 2, slot: 0 }, { shelf: 1, slot: 0 }), null);
+  assert.equal(G.move(g, { shelf: 0, slot: 0 }, { shelf: 1, slot: 0 }), null);
+  G.shuffle(g);
+  assert.deepEqual([g.shelves[0].layers[0][0], g.shelves[1].layers[0][0]], ['a', null]);
+  assert.ok(G.move(g, { shelf: 0, slot: 0 }, { shelf: 2, slot: 2 }).some(e => e.type === 'win'));
+});

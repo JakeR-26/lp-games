@@ -29,7 +29,7 @@ export function helpfulMove(g) {
 const lockText = n => `Locked. Make ${n} more ${n === 1 ? 'set' : 'sets'} anywhere to open it.`;
 // Each tip finds its own shelf in the level, so new levels never need a list of numbers here.
 const TIPS = {
-  belt: { find: (s, d, l) => !!l.belts?.some(b => l.shelves[b.shelves[0]] === d), text: () => 'These shelves keep moving. Wait and they come round again.' },
+  belt: { find: (s, d, l) => !!l.belts?.some(b => l.shelves[b.shelves[0]] === d), text: () => 'Take goods off as they pass. Nothing goes back on.' },
   door: { find: (s, d) => !!d.door, text: () => 'This door opens and shuts by itself.' },
   key: { find: s => s.lock > 0 && !!s.key, text: () => 'Match three of the item shown to open this.', done: 'unlock' },
   parcel: { find: s => !s.lock && !!s.parcels?.[0].some(Boolean), text: () => 'A wrapped surprise! Move it to see what is inside.' },

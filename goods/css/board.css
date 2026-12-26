@@ -63,15 +63,16 @@
 }
 .gv-done .gv-count { opacity: .55; }
 
-/* ---- moving rows: a window over a strip of cabinets that goes round and round ---- */
+/* ---- moving rows: a window over a strip of one-item shelves that goes round and round ---- */
 .gv-belt { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: calc(var(--s) * .12);
-  background: repeating-linear-gradient(90deg, #4c4a57 0 calc(var(--s) * .2), #413f4b calc(var(--s) * .2) calc(var(--s) * .4)); }
-.gv-down { background: repeating-linear-gradient(#4c4a57 0 calc(var(--s) * .2), #413f4b calc(var(--s) * .2) calc(var(--s) * .4)); }
-.gv-belt .gv-shelf { box-shadow: inset 0 calc(var(--s) * .035) 0 #f3c587; will-change: transform; }
-/* Shaded ends with an arrow, to say which way it runs and that there is more to come. */
+  background: #8a5226; box-shadow: 0 calc(var(--s) * .12) calc(var(--s) * .22) rgb(84 42 12 / .38); }
+.gv-spot { border-radius: 0; box-shadow: inset 0 calc(var(--s) * .035) 0 #f3c587; will-change: transform; }
+.gv-spot .gv-in { left: calc(var(--s) * .05); right: calc(var(--s) * .05); }
+.gv-spot .gv-lip { left: 0; right: 0; border-radius: 0; }
+/* Shaded ends, to say that there is more to come. */
 .gv-belt::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
-  background: linear-gradient(90deg, rgb(35 30 50 / .75), transparent 9% 91%, rgb(35 30 50 / .75)); box-shadow: inset 0 0 0 max(2px, calc(var(--s) * .06)) #6a6779; }
-.gv-down::after { background: linear-gradient(rgb(35 30 50 / .75), transparent 5% 95%, rgb(35 30 50 / .75)); }
+  background: linear-gradient(90deg, rgb(58 26 6 / .7), transparent 7% 93%, rgb(58 26 6 / .7)); }
+.gv-down::after { background: linear-gradient(rgb(58 26 6 / .7), transparent 5% 95%, rgb(58 26 6 / .7)); }
 
 /* ---- doors that open and shut by themselves ---- */
 .gv-doorway { position: absolute; inset: calc(var(--s) * .09) calc(var(--s) * .1) calc(var(--s) * .25); overflow: hidden; border-radius: calc(var(--s) * .05); pointer-events: none; z-index: 2; }
@@ -89,8 +90,8 @@
 
 /* ---- goods ---- */
 .gv-slot { position: absolute; bottom: calc(var(--s) * .25); left: calc(50% - var(--s) * .5); width: var(--s); height: calc(var(--s) * 1.25 + var(--room)); }
-.gv-shelf:not(.gv-chute) .gv-slot:nth-of-type(2) { margin-left: calc(var(--s) * -1); }
-.gv-shelf:not(.gv-chute) .gv-slot:nth-of-type(4) { margin-left: var(--s); }
+.gv-shelf:not(.gv-chute, .gv-spot) .gv-slot:nth-of-type(2) { margin-left: calc(var(--s) * -1); }
+.gv-shelf:not(.gv-chute, .gv-spot) .gv-slot:nth-of-type(4) { margin-left: var(--s); }
 .gv-item { position: absolute; left: 0; bottom: 0; width: var(--s); height: calc(var(--s) * 1.25); transform-origin: 50% 100%; }
 .gv-item img { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Contact shadow, a plain gradient so a hundred of them cost nothing. */

@@ -56,7 +56,8 @@ Shuffle, Freeze 30 s. Each except Undo has 3 uses per attempt, free, refilled on
 Twists, each first seen on its own and then mixed so that neighbouring levels differ and about one in five has none:
 dispensers (level 12), a moving row (15), locks (20), parcels (25), key shelves (32), a moving column (40), timed doors (50),
 dark shelves (60), two moving rows (75). `FIRST` and `TWISTS` in `tools/goods/generate.js` decide this. Moving rows and doors
-live in `view.js` alone: `view.reachable(pos)` says whether a place can be used right now, `view.setRunning(bool)` pauses them.
+live in `view.js` alone. A moving row is an unbroken strip of one-item shelves, full or empty, that goods only come off
+(`spot` in a level), so every level starts with at least two free places on shelves that stay put: `view.reachable(pos)` says whether a place can be used right now, `view.setRunning(bool)` pauses them.
 
 Clock: `settings.timer` on = countdown from `level.t`, starting on the first move; off = relaxed, no clock.
 Stars: with a clock, 3 when at least 40% of the time is left, 2 at 15%, else 1. Relaxed always gives 3.

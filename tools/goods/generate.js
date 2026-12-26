@@ -67,11 +67,26 @@ function pickLayout(p, r) {
   const disp = !has('chute') ? 0 : n < 40 ? 1 : 1 + Math.floor(r() * (n > 150 ? 3 : 2));
   const locks = !has('lock') ? 0 : n < 40 ? 1 : 1 + Math.floor(r() * (n > 200 ? 3 : 2));
   const queue = Array.from({ length: disp }, () => 3 + Math.floor(r() * (n > 100 ? 4 : 2)));
-  const rest = items - queue.reduce((a, b) => a + b, 0);
+  // Moving rows are strips of one-item shelves, mostly full, with more of them than fit on screen at once.
+  const strips = Array.from({ length: has('pair') ? 2 : has('belt') || has('side') ? 1 : 0 }, () => {
+    const extra = 3 + Math.floor(r() * 4), dir = has('side') ? 'v' : 'h';
+    return { extra, dir, show: 8, full: 0.7 + r() * 0.2 };
+  });
+  const stripGoods = has('side') ? Math.round((6 + strips[0].extra) * strips[0].full) : strips.reduce((a, b) => a + Math.round((b.show + b.extra) * b.full), 0);
+  const rest = items - queue.reduce((a, b) => a + b, 0) - stripGoods;
   const deep = n < 2 ? 0.8 : curve([[2, 1.15], [10, 1.6], [30, 1.8], [100, 2], [400, 2.25], [1000, 2.4]], n) + (r() - 0.5) * 0.5 + (p.hard && n > 20 ? 0.3 : 0);
-  const shelves = clamp(Math.round(rest / (deep * 2.5)), n < 2 ? sets + 1 : has('pair') ? 13 : has('belt') || has('side') ? 9 : 5, 22 - disp);
+  const shelves = clamp(Math.round(rest / (deep * 2.5)), n < 2 ? sets + 1 : 5, (has('side') ? 14 : has('pair') ? 16 : 22) - disp);
   if (rest < shelves * 1.5) return pickLayout(p, r);
-  return { disp, locks, queue, shelves, rest };
+  if (has('side')) strips[0].show = Math.max(3, Math.ceil((shelves + disp) / 2));
+  let left = stripGoods;
+  strips.forEach((b, i) => {
+    b.len = b.show + b.extra;
+    b.goods = i === strips.length - 1 ? left : Math.round(b.len * b.full);
+    left -= b.goods;
+  });
+  // At least one of the moving shelves starts empty, and never so many that the row looks bare.
+  if (strips.some(b => b.goods >= b.len || b.goods < b.len * 0.55)) return pickLayout(p, r);
+  return { disp, locks, queue, shelves, rest, strips };
 }
 
 // Every shelf's layer sizes. Null when the pieces do not fit.
@@ -109,11 +124,15 @@ function fill(p, lay, sz, spread, r) {
   // Longer waits on the later locks, all well within the sets the rest of the board can give.
   sz.lockAt.forEach((i, k) => { shelves[i].lock = 1 + Math.floor(r() * 2) + k * 2 + (n > 100 ? Math.floor(r() * 3) : 0); });
   for (const q of lay.queue) shelves.push({ w: 1, lock: 0, layers: Array.from({ length: q }, () => [0]), sizes: Array(q).fill(1) });
+  lay.strips.forEach((b, i) => {
+    const full = mix(Array.from({ length: b.len }, (_, k) => +(k < b.goods)), r);
+    for (const f of full) shelves.push({ w: 1, spot: true, belt: i + 1, lock: 0, layers: [[0]], sizes: [f] });
+  });
   const slots = [];
   for (const s of shelves) s.layers.forEach((l, d) => {
     const at = s.w === 1 ? [0] : [0, 1, 2];
     while (at.length > s.sizes[d]) at.splice(Math.floor(r() * at.length), 1);
-    const late = s.w === 1 ? d * 0.6 : d + (s.lock ? s.lock / 6 : 0);
+    const late = s.spot ? r() * 1.2 : s.w === 1 ? d * 0.6 : d + (s.lock ? s.lock / 6 : 0);
     for (const k of at) slots.push({ l, k, late: late + r() * 0.5 });
   });
   slots.sort((a, b) => a.late - b.late);
@@ -137,23 +156,15 @@ function fill(p, lay, sz, spread, r) {
   // Three alike in a row in a dispenser is a gift, not a puzzle.
   const gift = s => s.w === 1 && s.layers.some((l, i) => i > 1 && l[0] === s.layers[i - 1][0] && l[0] === s.layers[i - 2][0]);
   if (shelves.some(s => s.layers.some(triple) || gift(s))) return null;
-  return addTwists(p, shelves, r) ? shelves : null;
+  return addTwists(p, lay, shelves, r) ? shelves : null;
 }
 
 const mix = (list, r) => list.map(v => [r(), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 
-// How many cabinets a moving column has and shows. Smaller boards may stand it beside a single still column,
-// which makes the goods bigger on a phone.
-function sideways(total, r) {
-  if (total <= 13 && r() < 0.6) { const show = Math.floor((total - 2) / 2); return [total - show, show, 'v', 2]; }
-  const show = Math.max(3, Math.ceil((total - 2) / 3));
-  return [show + 2, show, 'v', 3];
-}
-
-// Mark the shelves that move, open and close, need a key, or hide what is on them. False when it cannot be done.
-function addTwists(p, shelves, r) {
+// Mark the shelves that open and close, need a key, or hide what is on them. False when it cannot be done.
+function addTwists(p, lay, shelves, r) {
   const has = k => p.twists.includes(k), { n } = p;
-  const plain = () => mix(shelves.filter(s => s.w === 3 && !s.lock && !s.belt && !s.door), r);
+  const plain = () => mix(shelves.filter(s => s.w === 3 && !s.lock && !s.door), r);
   if (has('key')) {
     for (let k = n < 60 ? 1 : 1 + Math.floor(r() * 2); k > 0; k--) {
       const s = plain()[0];
@@ -166,25 +177,17 @@ function addTwists(p, shelves, r) {
       s.key = keys[0][0];
     }
   }
-  // A moving row shows `show` cabinets and has at least one more waiting out of sight.
-  const total = shelves.length;
-  const rows = has('pair') ? [[4, 3, 'h'], [4, 3, 'h']]
-    : has('belt') ? [[Math.min(6, total - 4, 4 + Math.floor(r() * 3)), 3, 'h']]
-      : has('side') ? [sideways(total, r)] : [];
-  p.rows = rows.map(([len, show, dir, cols], i) => {
-    const mine = plain().slice(0, len);
-    mine.forEach(s => { s.belt = i + 1; });
-    return { len: mine.length, want: len, show, dir, cols, back: r() < 0.5, mine };
-  });
-  if (p.rows.some(b => b.len < b.want)) return false;
-  // Somewhere to put things must always stay in view.
-  const still = shelves.filter(s => s.w === 3 && !s.lock && !s.belt);
+  p.rows = lay.strips.map((b, i) => ({ ...b, back: r() < 0.5, mine: shelves.filter(s => s.belt === i + 1) }));
+  const still = shelves.filter(s => s.w === 3 && !s.lock);
   if (still.length < 2) return false;
   if (has('door')) {
     const ds = plain().slice(0, Math.min(still.length - 2, n < 80 ? 2 : 2 + Math.floor(r() * 3)));
     if (!ds.length) return false;
     ds.forEach((s, i) => { s.door = 1 + ((i * 5 + Math.floor(r() * 3)) % 12); });
   }
+  // Nothing goes back on a moving shelf, so there must be room on shelves that stay put and stay open.
+  const room = plain().reduce((a, s) => a + s.layers[0].filter(v => !v).length, 0);
+  if (room < (n < 60 ? 3 : 2)) return false;
   if (has('dark')) {
     const ds = mix(shelves.filter(s => s.w === 3 && s.layers.length > 1 && !s.lock), r).slice(0, n < 90 ? 3 : 3 + Math.floor(r() * 4));
     if (!ds.length) return false;
@@ -231,8 +234,8 @@ function outline(cells, cols, r) {
 
 // Returns { text, order }: order lists the shelves as they are numbered in the level.
 function encode(p, shelves, moves, r) {
-  const b36 = v => v.toString(36), still = shelves.filter(s => !s.belt), side = p.rows.find(b => b.dir === 'v');
-  const cols = side ? side.cols : p.n < 2 ? 2 : 3;
+  const b36 = v => v.toString(36), two = v => b36(v).padStart(2, '0'), still = shelves.filter(s => !s.belt), side = p.rows.find(b => b.dir === 'v');
+  const cols = p.n < 2 ? 2 : 3;
   let rows, spots;
   if (side) {
     // One or two columns stand still beside the moving one, which can be on either side.
@@ -254,8 +257,8 @@ function encode(p, shelves, moves, r) {
   const order = top ? [...qs, ...boxes] : [...boxes, ...qs];
   const place = new Map(order.map((s, i) => [s, spots[i]]));
   for (const b of p.rows) b.mine.forEach((s, i) => {
-    const k = Math.min(i, b.show - 1);
-    place.set(s, b.dir === 'v' ? [b.x, k] : [k, b.y]);
+    // Only the edges of the strip matter to the layout: the page spaces the shelves out itself.
+    place.set(s, b.dir === 'v' ? [b.x, Math.min(i, b.show - 1)] : [i ? cols - 1 : 0, b.y]);
     order.push(s);
   });
   const items = p.sets * 3;
@@ -265,11 +268,11 @@ function encode(p, shelves, moves, r) {
   const t = Math.max(p.n < 2 ? 60 : 120, Math.round((1.5 * moves + 0.4 * items) * 2.5 * waiting / 5) * 5);
   const text = [t, cols, rows, ...order.map(s => {
     const [x, y] = place.get(s);
-    return b36(Math.round(x * 6)) + b36(y) + b36(s.lock) + s.w + s.layers.flat().map(v => LETTERS[v]).join('')
+    return b36(Math.round(x * 6)) + b36(y) + b36(s.lock) + (s.spot ? 0 : s.w) + s.layers.flat().map(v => LETTERS[v]).join('')
       + (s.key ? '+' + LETTERS[s.key] : '') + (s.door ? '!' + b36(s.door) : '') + (s.dark ? '*' : '')
       + (s.wraps ? '~' + s.wraps.sort((a, b) => a - b).map(b36).join('') : '');
-  }), ...p.rows.map(b => '=' + (b.back ? b.dir.toUpperCase() : b.dir) + b36(b.x) + b36(b.y) + b36(b.show) + (b.dir === 'v' ? '6' : '7')
-    + b.mine.map(s => b36(order.indexOf(s))).join(''))].join(',');
+  }), ...p.rows.map(b => '=' + (b.back ? b.dir.toUpperCase() : b.dir) + b36(b.x) + b36(b.y) + b36(b.show)
+    + two(b.dir === 'v' ? 24 : 16) + two(order.indexOf(b.mine[0])) + two(b.mine.length))].join(',');
   return { text, order };
 }
 

@@ -173,4 +173,4 @@ export function solve(sh, rnd, runs) {
   return best;
 }
 // One character per place on the board, so a saved solution is a string: from, to, from, to...
-export const MOVE_CHARS = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter(c => c !== '"' && c !== '\\').join('');
+export const MOVE_CHARS = Array.from({ length: 200 }, (_, i) => String.fromCharCode(i < 94 ? 33 + i : 98 + i)).filter(c => c !== '"' && c !== '\\').join('');

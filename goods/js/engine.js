@@ -6,6 +6,7 @@
 //   lock:n keeps a shelf shut until n sets have been matched anywhere on the board.
 //   key:'banana' (with lock:1) keeps a shelf shut until a set of that item is matched.
 //   wraps: slot numbers, counted through all layers from the front, whose item is a parcel. A parcel opens when moved.
+//   spot:true (w:1, one layer) is a small open shelf on a moving row: take from it, never put back.
 //   Moving shelves, timed doors and dark shelves (belts, door, dark) only change what can be seen or reached at a
 //   given moment. Waiting always brings a shelf back, so the rules here can ignore them.
 // Position: { shelf, slot } and always means the front layer.

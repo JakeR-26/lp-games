@@ -4,7 +4,6 @@ import { h } from '../../shared/ui.js';
 
 const DRAG_START = { mouse: 4, pen: 6, touch: 8 };
 const WOBBLE = 16;      // a press that never strays further than this is still a tap
-const HOLD_MS = 400;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 const same = (a, b) => !!a && !!b && a.shelf === b.shelf && a.slot === b.slot;
@@ -57,7 +56,7 @@ export function attachInput(view, { canTake, canMove, onMove, onLift, onReject, 
     if (!enabled || press || e.button !== 0) return;
     hideRing();
     const from = view.hitTest(e.clientX, e.clientY);
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, from, far: 0, dragging: false, before: selected, at: e.timeStamp };
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, from, far: 0, dragging: false, before: selected };
     try { el.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
     // Light the item up straight away so the touch feels answered.
     if (from && canTake(from)) {
@@ -83,9 +82,7 @@ export function attachInput(view, { canTake, canMove, onMove, onLift, onReject, 
     if (!press || e.pointerId !== press.id) return;
     const p = press;
     const to = p.dragging ? view.hitTest(e.clientX, e.clientY) : null;
-    // Holding still while a moving shelf slides underneath is a drop too, however little the finger moved.
-    const waited = !!to && to.shelf !== p.from.shelf && e.timeStamp - p.at > HOLD_MS;
-    if (p.dragging && (p.far > WOBBLE || waited)) {
+    if (p.dragging && p.far > WOBBLE) {
       press = null;
       const ok = !!to && canMove(p.from, to);
       view.drop(ok);
