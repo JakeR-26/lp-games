@@ -34,6 +34,7 @@ Rules and level format: header of `goods/js/engine.js`. Levels are numbered from
 | `js/items/a.js`, `b.js` | `export default { id: '<svg ...>' }` |
 | `js/items.js` | `ITEM_IDS`, `itemURL(id)` (cached data: URL), `itemName(id)` (lead) |
 | `js/view.js` + `css/board.css` | `createView(host, level, g) -> view` |
+| `js/stay.js` | `blockSwipes() -> off`: no swipe-back while a level is on screen. `main.js` also sends any other way back forward again, so only the arrow and the dialogs leave a level |
 | `js/layout.js` | `arrange(level, W, H, last) -> places`: picks the shape that keeps goods big on this screen. Levels hold no positions |
 | `js/input.js` | `attachInput(view, { canTake(pos), canMove(from,to), onMove(from,to), onLift(pos) }) -> { setEnabled(bool), destroy() }` |
 | `js/game.js` + `css/game.css` | `startLevel(root, n, { onExit(), onNext(n) }) -> { destroy() }` |
