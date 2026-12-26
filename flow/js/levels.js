@@ -9,4 +9,4 @@ const get = file => {
   return cache.get(file);
 };
 export const getPack = id => get(id);
-export const getPacks = async () => (await Promise.all([get('packs-a'), get('packs-b')])).flat();
+export const getPacks = async () => (await Promise.all(['packs-a', 'packs-b', 'packs-c'].map(get))).flat();

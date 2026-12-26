@@ -15,10 +15,10 @@ const KEY = 'flow:trial';
 export const isPlain = (level, size) =>
   level?.w === size && level.h === size && !level.b?.length && !level.x?.length && Array.isArray(level.p);
 
-// Packs may give their size as 7 or "7x7".
+// Packs may give their size as 7 or "7x7". Three numbers is a cube.
 export const packHasSize = (pack, size) => {
   const parts = String(pack?.size).split(/\D+/).filter(Boolean).map(Number);
-  return parts.length > 0 && parts.every(n => n === size);
+  return parts.length > 0 && parts.length < 3 && parts.every(n => n === size);
 };
 
 /** Every plain board of one size. A pack that has any other kind of board in it is left out whole. */

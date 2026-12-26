@@ -1,13 +1,13 @@
 // Turns pointers and keys into board cells. Knows nothing about the rules.
-const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+const ARROWS = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' };
 
 /**
  * handlers: { onBegin(cell) -> bool, onDrag(cell), onEnd() }
- * Optional: size { w, h } turns on the keyboard cursor, onUndo() handles the U key,
+ * Optional: move(cell, 'U' | 'D' | 'L' | 'R') -> next cell or -1 turns on the keyboard cursor, onUndo() handles the U key,
  * and onDrag may return false when the line could not reach the cell, so the cursor stays put.
  */
 export function attachInput(view, handlers) {
-  const { onBegin, onDrag, onEnd, onUndo, size } = handlers;
+  const { onBegin, onDrag, onEnd, onUndo, move } = handlers;
   const el = view.el, ac = new AbortController(), opts = { signal: ac.signal };
   let enabled = true, pointer = null, keyDrawing = false, last = null;
   let cursor = null, cursorEl = null;
@@ -60,7 +60,7 @@ export function attachInput(view, handlers) {
     el.addEventListener(type, e => { if (e.pointerId === pointer) stop(); }, opts);
   }
   // Turning the phone moves the board under the finger, so finish the line where it was.
-  addEventListener('resize', () => { if (pointer !== null) stop(); }, opts);
+  addEventListener('resize', () => { if (pointer !== null) stop(); showCursor(false); }, opts);
   // iOS shows its text magnifier on a double tap and hold unless the touch itself is refused.
   el.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { ...opts, passive: false });
   for (const type of ['contextmenu', 'selectstart', 'dragstart']) el.addEventListener(type, e => e.preventDefault(), opts);
@@ -70,12 +70,10 @@ export function attachInput(view, handlers) {
     if (!cursorEl) {
       cursorEl = document.createElement('div');
       cursorEl.className = 'fl-cursor';
-      cursorEl.style.width = `${100 / size.w}%`;
-      cursorEl.style.height = `${100 / size.h}%`;
     }
     if (!cursorEl.isConnected) el.append(cursorEl);
     cursorEl.classList.toggle('drawing', keyDrawing);
-    cursorEl.style.transform = `translate(${cursor % size.w * 100}%, ${Math.floor(cursor / size.w) * 100}%)`;
+    cursorEl.style.transform = view.square(cursor);
   }
 
   function onKey(e) {
@@ -96,9 +94,8 @@ export function attachInput(view, handlers) {
       if (document.activeElement !== el) el.focus({ preventScroll: true });
       if (cursor === null) cursor = 0;
       else if (cursorEl?.isConnected) {
-        const x = cursor % size.w + dir[0], y = Math.floor(cursor / size.w) + dir[1];
-        if (x < 0 || y < 0 || x >= size.w || y >= size.h) return;
-        const next = y * size.w + x;
+        const next = move(cursor, dir);
+        if (next < 0) return;
         if (!keyDrawing || onDrag(next) !== false) cursor = next;
       }
       showCursor(true);
@@ -108,7 +105,7 @@ export function attachInput(view, handlers) {
       else { keyDrawing = onBegin(cursor); showCursor(enabled); }
     }
   }
-  if (size) {
+  if (move) {
     el.tabIndex = 0;
     document.addEventListener('keydown', onKey, opts);
   }

@@ -37,9 +37,9 @@ html:has(.fl-game) { overscroll-behavior: none; }
 .fl-control:active { transform: scale(.95); }
 .fl-control:disabled { opacity: .4; cursor: default; }
 
-/* Keyboard cursor. It sits inside the board, one cell in size. */
-.fl-cursor { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5; }
-.fl-cursor::after { content: ''; position: absolute; inset: 4%; border: 3px solid var(--ink); border-radius: 18%; }
+/* Keyboard cursor. A 1px square that view.square() stretches over a cell. */
+.fl-cursor { position: absolute; left: 0; top: 0; width: 1px; height: 1px; transform-origin: 0 0; pointer-events: none; z-index: 5; }
+.fl-cursor::after { content: ''; position: absolute; width: 100px; height: 100px; left: 0; top: 0; transform: scale(.01); transform-origin: 0 0; box-sizing: border-box; border: 7px solid var(--ink); border-radius: 18px; }
 /* The cursor already shows where the keyboard is. */
 .dots-view:has(.fl-cursor) { outline: 0; }
 .fl-cursor.drawing::after { border-color: var(--accent); }

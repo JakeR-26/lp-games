@@ -1,14 +1,17 @@
-// Draws the Join the Dots board. A still canvas holds the board shape and grid, a second holds the lines and
-// repaints only the cells that changed, and dots are plain elements so a pulse costs no repainting.
+// Draws the Join the Dots board, flat or as a box (shape.js says where its cells are). A still canvas holds the board
+// shape and grid, a second holds the lines and repaints only the cells that changed, and dots are plain elements so a
+// pulse costs no repainting.
 import { h } from '../../shared/ui.js';
 import { settings } from '../../shared/store.js';
 import { COLOURS } from './palette.js';
+import { shapeOf } from './shape.js';
 
 const BOARD = '#10183a', EDGE = '#2c3868', GRID = 'rgb(150 172 255 / .19)', RIM = 'rgb(150 172 255 / .3)';
 const DECK = '#1c2751', RAIL = '#7284c4';
-const LINE = .38, BEND = .3, TINT = .24;   // in cells
+const LINE = .38, BEND = .3, FOLD = .3, TINT = .24;   // in cells; FOLD is part of half a cell
 const EASE = 30, CUT = 170, RIPPLE = 820;  // ms
 const AIR = 20;                            // same as .dots-air in board.css
+const SIDES = { top: ['#2b3870', '#212c5c'], left: ['#1b2553', '#151e45'], right: ['#131b42', '#0e1536'] }, CREASE = '#8fa2ea', FACE_GRID = 'rgb(150 172 255 / .27)';
 const DECK_TOP = .21, DECK_H = 1 - 2 * DECK_TOP;
 
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -16,9 +19,12 @@ const mix = (hex, to, t) => `rgb(${rgb(hex).map((v, i) => Math.round(v + (to[i] 
 const luma = hex => { const [r, g, b] = rgb(hex); return .3 * r + .59 * g + .11 * b; };
 
 export function createView(host, level, g) {
-  const { w, h: rows } = level, holes = new Set(level.x || []), bridges = level.b || [], onBridge = new Set(bridges);
+  const { w, h: rows } = level, holes = g.holes, bridges = level.b || [], onBridge = new Set(bridges);
   const isCell = (x, y) => x >= 0 && y >= 0 && x < w && y < rows && !holes.has(y * w + x);
-  const cx = c => c % w + .5, cy = c => Math.floor(c / w) + .5;
+  const shape = shapeOf(level), { width, height, folds } = shape;
+  // Everything the painter asks about a cell, worked out once: where it is, its middle and the rectangle around it.
+  const cells = Array.from({ length: w * rows }, (_, c) => holes.has(c) ? null : shape.cell(c));
+  const cx = c => cells[c].x, cy = c => cells[c].y;
 
   const base = h('canvas'), layer = h('canvas'), glow = h('div', { class: 'dots-glow' });
   // el is exactly the grid of cells; its border, the glow and a margin that also takes touches hang outside it.
@@ -31,7 +37,7 @@ export function createView(host, level, g) {
     const { hex, letter } = COLOURS[i % COLOURS.length];
     const deep = mix(hex, [6, 8, 40], .38);
     const vars = `--hue:${hex};--lit:${mix(hex, [255, 255, 255], .35)};--deep:${deep};--on:${luma(hex) > 120 ? '#10142c' : '#fff'}`;
-    const dots = pair.map(c => h('div', { class: 'dots-dot', style: `--x:${c % w};--y:${Math.floor(c / w)};${vars}` }, h('b'), h('i')));
+    const dots = pair.map(c => h('div', { class: 'dots-dot', style: `--x:${cx(c) - .5};--y:${cy(c) - .5};${vars}` }, h('b'), h('i')));
     el.append(...dots);
     return { hex, deep, letter, dots, cells: [], shown: 0, goal: -1, tint: 1, tintGoal: 1, path: null };
   });
@@ -40,14 +46,14 @@ export function createView(host, level, g) {
   let cell = 0, dpr = 1, rect = null;
 
   // ---- Repainting -------------------------------------------------------------------------------------------
-  function touch(cells, from = 0, to = cells.length - 1) {
-    for (let i = Math.max(0, from); i <= to && i < cells.length; i++) {
-      const x = cells[i] % w, y = Math.floor(cells[i] / w);
-      dirty ??= [x, y, x + 1, y + 1];
-      if (x < dirty[0]) dirty[0] = x;
-      if (y < dirty[1]) dirty[1] = y;
-      if (x >= dirty[2]) dirty[2] = x + 1;
-      if (y >= dirty[3]) dirty[3] = y + 1;
+  function touch(line, from = 0, to = line.length - 1) {
+    for (let i = Math.max(0, from); i <= to && i < line.length; i++) {
+      const [x0, y0, x1, y1] = cells[line[i]].box;
+      dirty ??= [x0, y0, x1, y1];
+      if (x0 < dirty[0]) dirty[0] = x0;
+      if (y0 < dirty[1]) dirty[1] = y0;
+      if (x1 > dirty[2]) dirty[2] = x1;
+      if (y1 > dirty[3]) dirty[3] = y1;
     }
   }
   function wake() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
@@ -87,22 +93,24 @@ export function createView(host, level, g) {
     if (moving) raf = requestAnimationFrame(frame);
   }
 
-  // Line through the cell centres from position a to b, with softly rounded bends.
-  function route(cells, a, b) {
-    const p = new Path2D(), end = Math.floor(b), part = b - end;
-    let px = cx(cells[a]), py = cy(cells[a]);
+  // Line through the cell centres from position a to b, with softly rounded bends. On a box it also passes through
+  // the middle of each side it crosses, because that is where it folds over an edge: two short legs for every step.
+  function route(line, a, b) {
+    const p = new Path2D(), legs = folds ? 2 : 1, stop = Math.min(b, line.length - 1) * legs, end = Math.floor(stop), part = stop - end;
+    const point = i => i % legs ? shape.between(line[(i - 1) / 2], line[(i + 1) / 2]) : [cx(line[i / legs]), cy(line[i / legs])];
+    let [px, py] = point(a * legs), next = a * legs < line.length * legs - legs ? point(a * legs + 1) : null;
     p.moveTo(px, py);
-    for (let i = a + 1; i <= end; i++) {
-      const x = cx(cells[i]), y = cy(cells[i]);
-      const more = i < end ? 1 : part, next = cells[i + 1];
-      if (more > 0 && next !== undefined && cells[i] - cells[i - 1] !== next - cells[i]) {
-        const r = Math.min(BEND, more), nx = cx(next), ny = cy(next);
+    for (let i = a * legs + 1; i <= end; i++) {
+      const [x, y] = next, more = i < end ? 1 : part;
+      next = i < (line.length - 1) * legs ? point(i + 1) : null;
+      if (more > 0 && next && Math.abs((x - px) * (next[1] - y) - (y - py) * (next[0] - x)) > .01) {
+        const r = Math.min(i % legs ? FOLD : BEND * legs, more), [nx, ny] = next;
         p.lineTo(x + (px - x) * r, y + (py - y) * r);
         p.quadraticCurveTo(x, y, x + (nx - x) * r, y + (ny - y) * r);
       } else p.lineTo(x, y);
       px = x; py = y;
     }
-    if (part && cells[end + 1] !== undefined) p.lineTo(px + (cx(cells[end + 1]) - px) * part, py + (cy(cells[end + 1]) - py) * part);
+    if (part && next) p.lineTo(px + (next[0] - px) * part, py + (next[1] - py) * part);
     return p;
   }
 
@@ -121,12 +129,12 @@ export function createView(host, level, g) {
   function ripple(t) {
     const k = Math.min(dpr, 1.5) * cell;
     if (!fx) {
-      fx = h('canvas', { width: Math.ceil(w * k), height: Math.ceil(rows * k), style: 'width:100%;height:100%;left:0;top:0' });
+      fx = h('canvas', { width: Math.ceil(width * k), height: Math.ceil(height * k), style: 'width:100%;height:100%;left:0;top:0' });
       layer.after(fx);
     }
     const c = fx.getContext('2d');
     c.setTransform(k, 0, 0, k, 0, 0);
-    c.clearRect(0, 0, w, rows);
+    c.clearRect(0, 0, width, height);
     c.lineCap = c.lineJoin = 'round';
     const heads = lines.map((L, i) => Math.max(0, (t - 160 * i / lines.length) / (RIPPLE - 160)) * (L.shown + 2.6));
     lines.forEach((L, i) => { if (heads[i] && L.cells.length > 1) bead(c, L, heads[i]); });
@@ -154,15 +162,19 @@ export function createView(host, level, g) {
   }
   function endParty() { party = 0; fx?.remove(); fx = null; }
 
-  const sideways = (cells, i) => Math.abs(cells[i] - (cells[i - 1] ?? cells[i + 1] ?? cells[i])) === 1;
+  const sideways = (line, i) => Math.abs(line[i] - (line[i - 1] ?? line[i + 1] ?? line[i])) === 1;
 
   function paint([x0, y0, x1, y1]) {
-    const seen = cells => cells.some(c => { const x = c % w, y = Math.floor(c / w); return x >= x0 && x < x1 && y >= y0 && y < y1; });
+    const seen = line => line.some(c => { const b = cells[c].box; return b[0] < x1 && b[2] > x0 && b[1] < y1 && b[3] > y0; });
     const scale = cell * dpr;
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    // Whole pixels, or the rim of the repainted patch would show as a faint seam.
+    const left = Math.floor(x0 * scale + .001), top = Math.floor(y0 * scale + .001);
+    const area = [left, top, Math.ceil(x1 * scale - .001) - left, Math.ceil(y1 * scale - .001) - top];
     ctx.save();
-    ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
-    ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath(); ctx.rect(...area); ctx.clip();
+    ctx.clearRect(...area);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.lineCap = ctx.lineJoin = 'round';
 
     const shown = lines.filter(L => L.goal >= 0 && L.cells.length > 1 && seen(L.cells));
@@ -177,7 +189,8 @@ export function createView(host, level, g) {
         const c = L.cells[i];
         if (onBridge.has(c) && sideways(L.cells, i)) continue;
         ctx.globalAlpha = TINT * L.tint * Math.min(1, L.shown + 1 - i);
-        ctx.fillRect(c % w, Math.floor(c / w), 1, 1);
+        if (folds) ctx.fill(cells[c].path ??= quad(cells[c].at));
+        else ctx.fillRect(c % w, Math.floor(c / w), 1, 1);
       }
     }
     ctx.globalAlpha = 1;
@@ -208,16 +221,44 @@ export function createView(host, level, g) {
     ctx.restore();
   }
 
+  // A leaning rectangle, m cells across and n down.
+  function quad([x, y, ux, uy, vx, vy], m = 1, n = 1) {
+    const p = new Path2D();
+    p.moveTo(x, y); p.lineTo(x + ux * m, y + uy * m); p.lineTo(x + ux * m + vx * n, y + uy * m + vy * n); p.lineTo(x + vx * n, y + vy * n);
+    p.closePath();
+    return p;
+  }
+  // Three sides, each lit differently, with a bright crease where they meet.
+  function paintBox(line, edge) {
+    const sides = shape.sides.map(({ name, at, m, n }) => ({ name, at, m, n, path: quad(at, m, n) }));
+    bx.lineJoin = bx.lineCap = 'round';
+    bx.strokeStyle = EDGE; bx.lineWidth = edge * 2;
+    for (const { path } of sides) bx.stroke(path);
+    for (const { name, at: [x, y, ux, uy, vx, vy], m, n, path } of sides) {
+      const fill = bx.createLinearGradient(x + ux * m / 2, y + uy * m / 2, x + ux * m / 2 + vx * n, y + uy * m / 2 + vy * n);
+      SIDES[name].forEach((colour, i) => fill.addColorStop(i, colour));
+      bx.fillStyle = fill; bx.fill(path);
+      bx.strokeStyle = FACE_GRID; bx.lineWidth = line; bx.beginPath();
+      for (let i = 1; i < m; i++) { bx.moveTo(x + ux * i, y + uy * i); bx.lineTo(x + ux * i + vx * n, y + uy * i + vy * n); }
+      for (let i = 1; i < n; i++) { bx.moveTo(x + vx * i, y + vy * i); bx.lineTo(x + vx * i + ux * m, y + vy * i + uy * m); }
+      bx.stroke();
+    }
+    bx.strokeStyle = CREASE; bx.lineWidth = Math.max(line * 1.5, .045); bx.beginPath();
+    for (const [x, y] of shape.arms) { bx.moveTo(...shape.corner); bx.lineTo(x, y); }
+    bx.stroke();
+  }
+
   function paintBase(pad) {
     const s = cell * dpr, line = Math.max(1, Math.round(dpr)) / s, edge = pad / cell;
     bx.setTransform(s, 0, 0, s, pad * dpr, pad * dpr);
-    bx.clearRect(-1, -1, w + 2, rows + 2);
-    const shape = new Path2D();
-    for (let y = 0; y < rows; y++) for (let x = 0; x < w; x++) if (isCell(x, y)) shape.rect(x, y, 1, 1);
+    bx.clearRect(-1, -1, width + 2, height + 2);
+    if (folds) return paintBox(line, edge);
+    const all = new Path2D();
+    for (let y = 0; y < rows; y++) for (let x = 0; x < w; x++) if (isCell(x, y)) all.rect(x, y, 1, 1);
     // Fat round-cornered outlines around every cell merge into one neat border that follows holes.
     bx.lineJoin = 'round';
-    bx.strokeStyle = EDGE; bx.lineWidth = edge * 2; bx.stroke(shape);
-    bx.strokeStyle = bx.fillStyle = BOARD; bx.lineWidth = Math.max(0, edge * 2 - line * 3); bx.stroke(shape); bx.fill(shape);
+    bx.strokeStyle = EDGE; bx.lineWidth = edge * 2; bx.stroke(all);
+    bx.strokeStyle = bx.fillStyle = BOARD; bx.lineWidth = Math.max(0, edge * 2 - line * 3); bx.stroke(all); bx.fill(all);
     for (let y = 0; y <= rows; y++) for (let x = 0; x <= w; x++) {
       const here = isCell(x, y), up = isCell(x, y - 1), back = isCell(x - 1, y);
       if (here || up) { bx.fillStyle = here && up ? GRID : RIM; bx.fillRect(x - line / 2, y - line / 2, 1, line); }
@@ -229,9 +270,9 @@ export function createView(host, level, g) {
 
   // ---- State -> picture ------------------------------------------------------------------------------------
   function fade(L, from) {
-    const cells = L.cells.slice(from, Math.ceil(L.shown) + 1);
-    if (cells.length < 2) return;
-    ghosts.push({ cells, hex: L.hex, alpha: .9, path: route(cells, 0, Math.min(L.shown - from, cells.length - 1)) });
+    const line = L.cells.slice(from, Math.ceil(L.shown) + 1);
+    if (line.length < 2) return;
+    ghosts.push({ cells: line, hex: L.hex, alpha: .9, path: route(line, 0, Math.min(L.shown - from, line.length - 1)) });
   }
 
   function setLine(L, next, drawing) {
@@ -290,16 +331,18 @@ export function createView(host, level, g) {
     if (W <= 0 || H <= 0) return;
     const pad = Math.round(Math.max(5, Math.min(W, H) * .016) * ratio) / ratio;
     // Whole device pixels per cell keep every grid line sharp.
-    const size = Math.max(1, Math.floor(Math.min((W - pad * 2) / w, (H - pad * 2) / rows) * ratio)) / ratio;
+    const size = Math.max(1, Math.floor(Math.min((W - pad * 2) / width, (H - pad * 2) / height) * ratio)) / ratio;
     const snap = v => `${Math.round(v * ratio) / ratio}px`;
-    el.style.left = snap(px('paddingLeft') + (W - size * w) / 2);
-    el.style.top = snap(px('paddingTop') + (H - size * rows) / 2);
+    el.style.left = snap(px('paddingLeft') + (W - size * width) / 2);
+    el.style.top = snap(px('paddingTop') + (H - size * height) / 2);
     if (size === cell && ratio === dpr) return;
     cell = size; dpr = ratio;
     el.style.setProperty('--c', `${cell}px`);
-    el.style.width = `${cell * w}px`; el.style.height = `${cell * rows}px`;
+    // Up to a whole pixel, as a leaning side rarely ends on one and a stretched canvas would blur.
+    const across = Math.ceil(cell * width * dpr - .01) / dpr, down = Math.ceil(cell * height * dpr - .01) / dpr;
+    el.style.width = `${across}px`; el.style.height = `${down}px`;
     for (const [c, p] of [[base, pad], [layer, 0]]) {
-      const bw = cell * w + p * 2, bh = cell * rows + p * 2;
+      const bw = across + p * 2, bh = down + p * 2;
       c.width = Math.round(bw * dpr); c.height = Math.round(bh * dpr);
       c.style.cssText = `left:${-p}px;top:${-p}px;width:${bw}px;height:${bh}px`;
     }
@@ -307,13 +350,17 @@ export function createView(host, level, g) {
     repaint();
   }
   // Straight away rather than next frame, so a resized board never flashes empty.
-  function repaint() { if (cell) paint([0, 0, w, rows]); }
+  function repaint() { if (cell) paint([0, 0, width, height]); }
 
   const box = () => rect ??= el.getBoundingClientRect();
   function cellAt(clientX, clientY) {
     if (!cell) return null;
     const r = box(), dragging = !!game.active, slack = dragging ? Infinity : .4;
     let x = (clientX - r.left) / cell, y = (clientY - r.top) / cell;
+    if (folds) {
+      const near = shape.nearest(x, y);
+      return near.off <= slack ? near.cell : null;
+    }
     if (x < -slack || y < -slack || x > w + slack || y > rows + slack) return null;
     x = Math.min(Math.max(x, 0), w - .001); y = Math.min(Math.max(y, 0), rows - .001);
     const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
@@ -322,6 +369,17 @@ export function createView(host, level, g) {
     // Over a hole: the closest real neighbour.
     const near = [[fx, i - 1, j], [1 - fx, i + 1, j], [fy, i, j - 1], [1 - fy, i, j + 1]].filter(n => isCell(n[1], n[2])).sort((a, b) => a[0] - b[0])[0];
     return near ? near[2] * w + near[1] : null;
+  }
+
+  /** Middle of a cell and the size of one, on the page. */
+  function centre(c) {
+    const r = el.getBoundingClientRect();
+    return [r.left + cx(c) * cell, r.top + cy(c) * cell, cell];
+  }
+  /** Lays a one pixel square over a cell, leaning as the cell does. */
+  function square(c) {
+    const [x, y, ux, uy, vx, vy] = cells[c].at.map(v => v * cell);
+    return `matrix(${ux},${uy},${vx},${vy},${x},${y})`;
   }
 
   function finger(clientX, clientY) {
@@ -355,7 +413,7 @@ export function createView(host, level, g) {
   render(g);
 
   return {
-    el, cellAt, render, pulse, celebrate, finger, resize,
+    el, cellAt, centre, square, render, pulse, celebrate, finger, resize,
     destroy() {
       cancelAnimationFrame(raf);
       watcher.disconnect(); unsubscribe();

@@ -3,6 +3,7 @@ import { h, dialog, settingsDialog } from '../../shared/ui.js';
 import { buzz } from '../../shared/store.js';
 import * as engine from './engine.js';
 import { createView } from './view.js';
+import { shapeOf, sizeOf } from './shape.js';
 import { attachInput } from './input.js';
 import { play } from './sound.js';
 import { maybeTutorial } from './tutorial.js';
@@ -30,7 +31,7 @@ export function createBoard(host, level, { onWin, onChange } = {}) {
 
   const show = () => { view.render(g); onChange?.(g); };
   const input = attachInput(view, {
-    size: level,
+    move: (cell, d) => { const to = engine.beside(level, cell, d); return g.holes.has(to) ? -1 : to; },
     onBegin(cell) {
       if (!engine.begin(g, cell)) return false;
       play('begin'); buzz(6);
@@ -128,17 +129,17 @@ export function startLevel(root, { level, title, onExit, onNext, onPrev, onWin, 
     const value = h('b');
     return { value, el: h('div', { class: 'fl-stat' }, h('span', {}, label), value) };
   };
-  const pairs = level.p.length;
+  const pairs = level.p.length, { width, height } = shapeOf(level);
   const stats = { joined: stat('Joined'), moves: stat('Moves'), filled: stat('Filled') };
   const note = h('p', { class: 'fl-note', role: 'status' });
   const host = h('div', { class: 'fl-board' });
   const undoBtn = button('undo', 'Undo', () => board.undo());
   const restartBtn = button('restart', 'Restart', () => board.restart());
   const hintBtn = button('hint', 'Hint', () => board.hint());
-  const screen = h('section', { class: 'fl-game', style: `--shape:${level.w / level.h}` },
+  const screen = h('section', { class: 'fl-game', style: `--shape:${width / height}` },
     h('header', { class: 'fl-top' },
       h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': exitLabel, onclick: () => onExit(), html: ICONS.back }),
-      h('div', { class: 'fl-title' }, h('h1', {}, title), h('span', {}, `${level.w} × ${level.h}`)),
+      h('div', { class: 'fl-title' }, h('h1', {}, title), h('span', {}, sizeOf(level))),
       h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Settings', onclick: () => settingsDialog(['sound', 'haptics', 'labels']), html: ICONS.settings })),
     h('div', { class: 'fl-stats' }, stats.joined.el, stats.moves.el, stats.filled.el),
     host, note,

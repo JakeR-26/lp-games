@@ -2,6 +2,8 @@
 import { h, settingsDialog } from '../../shared/ui.js';
 import { getPacks, getPack } from './levels.js';
 import { COLOURS } from './palette.js';
+import { shapeOf } from './shape.js';
+import { holesOf } from './engine.js';
 import { load } from '../../shared/store.js';
 import { summary, packResults, nextUnsolved, lastPack, setLastPack } from './progress.js';
 
@@ -34,16 +36,18 @@ function line(done, count) {
 
 /** The level's starting board, as a small picture. */
 function preview(level) {
-  const { w, h: rows } = level, holes = new Set(level.x || []), bridges = new Set(level.b || []);
+  const holes = new Set(holesOf(level)), bridges = new Set(level.b || []), { width, height, cell } = shapeOf(level);
   let s = '';
-  for (let c = 0; c < w * rows; c++) {
-    const x = c % w, y = Math.floor(c / w);
-    if (!holes.has(c)) s += `<rect class="${bridges.has(c) ? 'br' : ''}" x="${x + .04}" y="${y + .04}" width=".92" height=".92" rx=".14"/>`;
+  for (let c = 0; c < level.w * level.h; c++) {
+    if (holes.has(c)) continue;
+    const [x, y, ux, uy, vx, vy] = cell(c).at;
+    s += `<rect class="${bridges.has(c) ? 'br' : ''}" transform="matrix(${ux} ${uy} ${vx} ${vy} ${x} ${y})" x=".04" y=".04" width=".92" height=".92" rx=".14"/>`;
   }
   level.p.forEach((pair, i) => pair.forEach(c => {
-    s += `<circle cx="${c % w + .5}" cy="${Math.floor(c / w) + .5}" r=".33" fill="${COLOURS[i % COLOURS.length].hex}"/>`;
+    const { x, y } = cell(c);
+    s += `<circle cx="${x}" cy="${y}" r=".33" fill="${COLOURS[i % COLOURS.length].hex}"/>`;
   }));
-  return `<svg viewBox="0 0 ${w} ${rows}" aria-hidden="true">${s}</svg>`;
+  return `<svg viewBox="0 0 ${width} ${height}" aria-hidden="true">${s}</svg>`;
 }
 
 const snapshot = () => new Date().toDateString() + JSON.stringify([load('flow:progress', null), load('flow:daily', '')]);
@@ -104,7 +108,7 @@ function packRow(pack, sum, i) {
     class: 'fp-pack', href: `#/pack/${encodeURIComponent(pack.id)}`, style: `--c:${bright(i)}`,
     'aria-label': `${pack.name}, ${size}, ${done} of ${pack.count} solved, ${perfect} perfect`,
   },
-    h('span', { class: `fp-size${size.length > 5 ? ' long' : ''}` }, size),
+    h('span', { class: `fp-size${size.length > 5 || pack.group === 'Cubes' ? ' long' : ''}` }, size),
     h('span', { class: 'fp-name' }, pack.name),
     h('span', { class: 'fp-count' }, perfect > 0 && h('span', { class: 'fp-perfect', html: `${STAR}${perfect}` }), h('span', {}, `${done}/${pack.count}`)),
     line(done, pack.count));

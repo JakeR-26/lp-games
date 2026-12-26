@@ -12,17 +12,25 @@ const HAND = '<svg viewBox="0 0 40 52" aria-hidden="true"><path d="M14 5.5a5 5 0
 
 const markSeen = (...ids) => update(KEY, {}, tips => ({ ...tips, ...Object.fromEntries(ids.map(id => [id, true])) }));
 
-/** The route to demonstrate: short, but long enough to show the idea, and clear of bridges. */
+/** Does a route on a box run over an edge? */
+function folds({ w, box: [left, right] }, cells) {
+  const side = c => c / w < right ? 0 : c % w < left ? 1 : 2;
+  return cells.some(c => side(c) !== side(cells[0]));
+}
+/** The route to demonstrate: short, but long enough to show the idea, and clear of bridges. On a box, over an edge. */
 function demoPair(level) {
   const bridges = new Set(level.b || []);
-  const cost = i => Math.abs(level.s[i].length - 4) + (walk(level, level.p[i][0], level.s[i]).some(c => bridges.has(c)) ? 50 : 0);
+  const cost = i => {
+    const cells = walk(level, level.p[i][0], level.s[i]);
+    return Math.abs(level.s[i].length - 4) + (cells.some(c => bridges.has(c)) || level.box && !folds(level, cells) ? 50 : 0);
+  };
   return level.p.reduce((best, _, i) => cost(i) < cost(best) ? i : best, 0);
 }
 
 export function maybeTutorial({ host, view, g, level }) {
   const seen = load(KEY, {});
   // What is special about this board comes first; a newcomer gets the basic rule in the same line.
-  const id = level.b?.length && !seen.bridge ? 'bridge' : level.x?.length && !seen.hole ? 'hole' : !seen.start ? 'start' : null;
+  const id = level.box && !seen.box ? 'box' : level.b?.length && !seen.bridge ? 'bridge' : level.x?.length && !seen.hole ? 'hole' : !seen.start ? 'start' : null;
   if (!id || isWon(g)) return null;
 
   const marks = h('div', { class: 'tip-marks', 'aria-hidden': 'true' });
@@ -31,12 +39,13 @@ export function maybeTutorial({ host, view, g, level }) {
     h('button', { class: 'tip-close', type: 'button', 'aria-label': 'Close tip', onclick: close, html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>' }));
   const layer = h('div', { class: 'tip-layer' }, marks, bubble);
   const ac = new AbortController();
-  let phase = id, cells = [], colour = 0, count = connectedCount(g), anims = [], timer = 0, frame = 0, watcher = null;
+  let phase = id === 'box' ? 'start' : id, cells = [], colour = 0, count = connectedCount(g), anims = [], timer = 0, frame = 0, watcher = null;
 
-  if (id === 'start') {
+  if (id === 'start' || id === 'box') {
     colour = demoPair(level);
     cells = walk(level, level.p[colour][0], level.s[colour]);
-    text.textContent = `Drag to join the two ${COLOURS[colour % COLOURS.length].name.toLowerCase()} dots.`;
+    const name = COLOURS[colour % COLOURS.length].name.toLowerCase();
+    text.textContent = id === 'box' ? `Lines can run over the edges of the box. Join the two ${name} dots.` : `Drag to join the two ${name} dots.`;
   } else if (id === 'bridge') {
     cells = level.b;
     text.textContent = seen.start ? 'Two lines can cross at a bridge, each going straight on.' : 'Drag to join matching dots. Two lines can cross at a bridge.';
@@ -45,19 +54,14 @@ export function maybeTutorial({ host, view, g, level }) {
     text.textContent = seen.start ? 'Gaps are not part of the board. Go round them.' : 'Drag to join matching dots, going round the gaps.';
   }
 
-  // view.el covers exactly the squares of the board.
-  function geometry() {
-    const r = view.el.getBoundingClientRect();
-    return { c: r.width / g.w, x: r.left, y: r.top };
-  }
-
   function stopMoving() { anims.forEach(a => a.cancel()); anims = []; }
 
   function layout() {
     frame = 0;
-    const { c, x, y } = geometry();
+    // view.el covers exactly the squares of the board.
+    const { left, top, width, height } = view.el.getBoundingClientRect(), [, , c] = view.centre(cells[0]);
     if (!(c > 0)) return;
-    const at = cell => [x + (cell % g.w + 0.5) * c, y + (Math.floor(cell / g.w) + 0.5) * c];
+    const at = cell => view.centre(cell).slice(0, 2);
     stopMoving();
     marks.replaceChildren();
     if (phase === 'start') drawRoute(cells.map(at), c);
@@ -67,7 +71,7 @@ export function maybeTutorial({ host, view, g, level }) {
         return h('i', { class: `tip-${phase}`, style: `width:${c}px;height:${c}px;left:${px - c / 2}px;top:${py - c / 2}px` });
       }));
     }
-    placeBubble({ x: x - 8, y: y - 8, w: c * g.w + 16, h: c * g.h + 16 }, phase === 'fill' ? [] : cells.map(cell => {
+    placeBubble({ x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, phase === 'fill' ? [] : cells.map(cell => {
       const [px, py] = at(cell);
       return { x: px - c / 2, y: py - c / 2, w: c, h: c };
     }));
@@ -148,7 +152,7 @@ export function maybeTutorial({ host, view, g, level }) {
     count = joined;
     if (!more) { if (phase === 'start') quiet(now.paths.some(p => p.length)); else if (phase !== 'fill') quiet(false); return; }
     if (phase !== 'start') { close(); return; }
-    markSeen(id);
+    markSeen(id, 'start');
     phase = 'fill';
     text.textContent = 'Now fill every square to finish.';
     layout();

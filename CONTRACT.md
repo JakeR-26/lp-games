@@ -68,11 +68,12 @@ Rules and level format: header of `flow/js/engine.js`.
 
 | File | Exports |
 |---|---|
-| `levels/packs-a.json`, `packs-b.json` | `[{ id, name, group, size, count }]` in play order (a: square boards, b: bridges and shapes) |
+| `levels/packs-a.json`, `packs-b.json`, `packs-c.json` | `[{ id, name, group, size, count }]` in play order (a: square boards, b: bridges and shapes, c: cubes and boxes) |
 | `levels/<pack id>.json` | array of levels |
 | `levels/daily.json` | `{ start: "2026-12-26", levels: [...] }` at least 370, sizes mixed 6 to 9, repeating after the end |
-| `js/levels.js` | `getPacks(): Promise<pack[]>` (merges both lists), `getPack(id): Promise<level[]>` (lead) |
+| `js/levels.js` | `getPacks(): Promise<pack[]>` (merges the lists), `getPack(id): Promise<level[]>` (lead) |
 | `js/palette.js` | `COLOURS: [{ hex, name, letter }]`, at least 18, first 8 as far apart as possible (owner: sound) |
+| `js/shape.js` | `shapeOf(level)`: where each cell sits on screen, flat or as a box; `sizeOf(level)`: its size in words |
 | `js/view.js` + `css/board.css` | `createView(host, level, g) -> view` |
 | `js/input.js` | `attachInput(view, { onBegin(cell) -> bool, onDrag(cell), onEnd() }) -> { setEnabled(bool), destroy() }` |
 | `js/game.js` + `css/game.css` | `createBoard(host, level, { onWin(result), onChange(g) }) -> { g, view, undo(), restart(), hint(), setEnabled(bool), destroy() }` and `startLevel(root, { pack, index, level, title, onExit(), onNext(), onPrev(), onWin(result) }) -> { destroy() }` where `result = { moves, best: pairs }` |

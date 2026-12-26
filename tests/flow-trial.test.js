@@ -11,7 +11,7 @@ test('only plain square boards of the right size are used', async () => {
   assert.ok(!isPlain(board(5, { x: [6] }), 5));
   assert.ok(!isPlain({ ...board(5), h: 6 }, 5));
   assert.ok(packHasSize({ size: 7 }, 7) && packHasSize({ size: '7x7' }, 7));
-  assert.ok(!packHasSize({ size: '7x8' }, 7) && !packHasSize({ size: 'Mixed' }, 7) && !packHasSize({}, 7));
+  assert.ok(!packHasSize({ size: '7x8' }, 7) && !packHasSize({ size: '7x7x7' }, 7) && !packHasSize({ size: 'Mixed' }, 7) && !packHasSize({}, 7));
   const packs = { a: [board(5), board(5)], bridges: [board(5), board(5, { b: [6] })], big: [board(6)] };
   const asked = [];
   const found = await loadBoards(5, async () => [{ id: 'a', size: 5 }, { id: 'bridges', size: 5 }, { id: 'big', size: 6 }],

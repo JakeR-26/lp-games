@@ -1,15 +1,38 @@
 // Line-joining rules. No DOM here: the page, the level generator and the tests all use this file.
 //
-// Level: { w, h, p: [[startCell, endCell], ...], b?: [bridge cells], x?: [hole cells], s: ["RRDL...", ...] }
+// Level: { w, h, p: [[startCell, endCell], ...], b?: [bridge cells], x?: [hole cells], box?: [left, right, height], s: ["RRDL...", ...] }
 //   Cells are numbered row * w + column. s holds one solution route per pair, walked from its start cell.
 //   A bridge carries one line straight across and another straight up/down. A hole is not part of the board.
+//   A box is three sides seen from one corner, laid out flat: the top at the upper left, the left side below it and the
+//   right side next to that. The empty upper right corner is a hole, and the edge that the layout pulls apart, from the
+//   top to the right side, is joined again by beside().
 
 const DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
+
+/** Cells of the layout that a box does not use. */
+function unused({ w, box: [left, right] }) {
+  return Array.from({ length: right * right }, (_, i) => Math.floor(i / right) * w + left + i % right);
+}
+/** The hole cells of a level. */
+export const holesOf = level => level.box ? unused(level) : level.x || [];
+
+/** The cell next to c in direction U, D, L or R, or -1 at the end of the board. */
+export function beside(level, c, d) {
+  const { w, h, box } = level, x = c % w, y = Math.floor(c / w);
+  if (box) {
+    const [left, right] = box;
+    if (d === 'R' && y < right && x === left - 1) return right * w + w - 1 - y;    // off the top, down the right side
+    if (d === 'U' && y === right && x >= left) return (w - 1 - x) * w + left - 1;  // and back
+  }
+  const nx = x + DIRS[d][0], ny = y + DIRS[d][1];
+  return nx < 0 || ny < 0 || nx >= w || ny >= h ? -1 : ny * w + nx;
+}
+const around = (level, c) => ['U', 'D', 'L', 'R'].map(d => beside(level, c, d)).filter(n => n >= 0);
 
 export function createGame(level) {
   return {
     level, w: level.w, h: level.h, pairs: level.p,
-    bridges: new Set(level.b || []), holes: new Set(level.x || []),
+    bridges: new Set(level.b || []), holes: new Set(holesOf(level)),
     dots: new Map(level.p.flatMap(([a, b], i) => [[a, i], [b, i]])),
     paths: level.p.map(() => []),   // paths[colour] = cells in drawing order, first one is always a dot
     active: null,                   // { colour, base } while a line is being drawn
@@ -20,12 +43,12 @@ export function createGame(level) {
 /** Route from a "RRDL" string. */
 export function walk(level, start, route) {
   const cells = [start];
-  let x = start % level.w, y = Math.floor(start / level.w);
-  for (const d of route) { x += DIRS[d][0]; y += DIRS[d][1]; cells.push(y * level.w + x); }
+  for (const d of route) cells.push(beside(level, cells.at(-1), d));
   return cells;
 }
 
 export function adjacent(g, a, b) {
+  if (g.level.box) return around(g.level, a).includes(b);
   const dx = Math.abs(a % g.w - b % g.w), dy = Math.abs(Math.floor(a / g.w) - Math.floor(b / g.w));
   return dx + dy === 1;
 }
@@ -98,15 +121,29 @@ function cutOthers(g) {
   });
 }
 
+// Steps from every cell of a box to the target, going round over the edges.
+function stepsTo(g, target, tip) {
+  const far = new Map([[target, 0]]);
+  for (const c of far.keys()) if (!far.has(tip)) for (const n of around(g.level, c)) if (!far.has(n) && !g.holes.has(n)) far.set(n, far.get(c) + 1);
+  return far;
+}
+
 /** Drag the active line towards a cell. Fills in cells a fast finger skipped. True if the board changed. */
 export function dragTo(g, cell) {
   if (!g.active) return false;
   const before = JSON.stringify(g.paths), { colour } = g.active;
+  let far;
   if (g.paths[colour].includes(cell)) step(g, cell);
   else {
     for (let guard = g.w + g.h; guard > 0; guard--) {
       const tip = g.paths[colour].at(-1);
       if (tip === cell) break;
+      if (g.level.box) {
+        far ??= stepsTo(g, cell, tip);
+        const closer = around(g.level, tip).filter(c => far.get(c) < far.get(tip));
+        if (!closer.some(c => step(g, c))) break;
+        continue;
+      }
       const dx = cell % g.w - tip % g.w, dy = Math.floor(cell / g.w) - Math.floor(tip / g.w);
       const across = dx ? [tip + Math.sign(dx)] : [], down = dy ? [tip + Math.sign(dy) * g.w] : [];
       const order = Math.abs(dx) >= Math.abs(dy) ? [...across, ...down] : [...down, ...across];
