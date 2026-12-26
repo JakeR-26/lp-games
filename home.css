@@ -1,0 +1,25 @@
+:root { --bg: #f3e3c8; --accent: #b4472a; }
+body { min-height: 100dvh; display: grid; }
+.home { width: min(1040px, 100%); margin: auto; padding: 24px 18px; display: grid; gap: 22px; }
+header h1 { font-size: clamp(2rem, 8vw, 3.2rem); letter-spacing: -.02em; }
+header p { margin: 6px 0 0; color: var(--ink-soft); }
+.games { display: grid; gap: 16px; }
+.game { display: grid; grid-template-rows: 1fr auto; border-radius: 28px; overflow: hidden; text-decoration: none; color: #fff; box-shadow: var(--shadow); }
+.game:active { transform: scale(.985); }
+.scene { display: grid; place-items: end center; min-height: clamp(130px, 24dvh, 280px); padding: 18px 18px 0; }
+.words { display: grid; padding: 14px 22px 18px; }
+.words strong { font-size: 1.5rem; }
+.words span { opacity: .88; }
+.goods { background: #7a4527; }
+.goods .words { background: #5d3219; }
+.shelf { width: min(100%, 340px); height: 100%; display: flex; align-items: flex-end; justify-content: space-around; border-bottom: 14px solid #c98a51; box-shadow: 0 5px 0 #8a5128; }
+.shelf img { width: 27%; max-height: 190px; object-fit: contain; object-position: bottom; }
+.flow { background: #0e1430; }
+.flow .words { background: #1a2350; }
+.flow svg { width: 100%; height: 100%; max-height: 260px; }
+.flow .scene { padding-bottom: 14px; }
+footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+footer p { margin: 0; color: var(--ink-soft); font-size: .92rem; }
+.steps { margin: 0; padding-left: 22px; text-align: left; display: grid; gap: 8px; }
+.code { width: 100%; height: 110px; font: 14px/1.4 ui-monospace, monospace; border: 2px solid var(--line); border-radius: 14px; padding: 10px; background: #fff; color: var(--ink); resize: none; word-break: break-all; }
+@media (min-width: 700px), (orientation: landscape) and (min-width: 560px) { .games { grid-template-columns: 1fr 1fr; } }

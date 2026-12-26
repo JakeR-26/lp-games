@@ -1,0 +1,141 @@
+/* Shelf Sort level map: a small shop at golden hour. */
+body:has(.map) { background: #f8e6c6; }
+.map {
+  --accent: #bf3f1f; --walnut: #57321e; --walnut-deep: #3f2314; --oak: #c98f55; --oak-dark: #a56d38; --cream: #fff6e4;
+  --gold: #f2ab1d; --edge: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.8 6 6.6.8-4.9 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.6 9.4l6.6-.8z' fill='%23f2ab1d' stroke='%23b46d00' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --star-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.8 6 6.6.8-4.9 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.6 9.4l6.6-.8z' fill='%23ead7b8' stroke='%23c2a67c' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.5 11V7.5a4.5 4.5 0 019 0V11' fill='none' stroke='%23795233' stroke-width='2.6'/%3E%3Crect x='4.5' y='10.5' width='15' height='11' rx='2.5' fill='%23795233'/%3E%3C/svg%3E");
+  /* The page background runs under the notch and home bar; the bars add the insets back. */
+  margin: calc(-1 * env(safe-area-inset-top)) calc(-1 * env(safe-area-inset-right)) calc(-1 * env(safe-area-inset-bottom)) calc(-1 * env(safe-area-inset-left));
+  min-height: 100vh; min-height: 100dvh;
+  background: linear-gradient(112deg, #fff3d600 30%, #fff6dfcc 30.2% 44%, #fff3d600 44.2% 50%, #fff6df99 50.2% 57%, #fff3d600 57.2%), linear-gradient(#fbecd0, #f3d3a0);
+}
+.map button { -webkit-user-select: none; user-select: none; }
+.map [hidden] { display: none; }
+
+/* Shop front */
+.map-top { position: sticky; top: 0; z-index: 5; padding-top: env(safe-area-inset-top); background: var(--walnut); color: var(--cream); }
+.map-bar { display: flex; align-items: center; gap: 12px; max-width: 1240px; margin: auto; padding: 8px var(--edge); }
+.map-bar h1 { flex: 1; font-size: clamp(22px, 6.4vw, 30px); font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
+.map-bar .lp-icon-btn { flex: none; background: var(--cream); box-shadow: none; }
+.map-total { display: flex; align-items: center; gap: 5px; margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.map-star { width: 22px; height: 22px; background: var(--star) center / contain; }
+.map-top::after { /* awning */
+  content: ""; position: absolute; inset: 100% 0 auto; height: 24px; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #c94a29 0 24px, #fff1d8 24px 48px);
+  -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% 12px no-repeat, radial-gradient(circle at 12px 0, #000 11.6px, #0000 12px) 0 12px / 24px 12px repeat-x;
+  mask: linear-gradient(#000 0 0) 0 0 / 100% 12px no-repeat, radial-gradient(circle at 12px 0, #000 11.6px, #0000 12px) 0 12px / 24px 12px repeat-x;
+}
+
+.map-body { max-width: 760px; margin: auto; padding: 38px 0 calc(124px + env(safe-area-inset-bottom)); }
+
+/* Directory of aisles: a strip on phones, a board at the side on wide screens */
+.map-directory-title { display: none; }
+.map-directory ul { position: relative; display: flex; gap: 8px; margin: 0; padding: 4px var(--edge) 10px; list-style: none; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.map-directory ul::-webkit-scrollbar { display: none; }
+.map-directory button {
+  display: grid; grid-template: "no name" "bar bar" / auto 1fr; gap: 4px 7px; align-items: center;
+  min-height: 50px; padding: 6px 14px 8px 8px; border: 2px solid #dfc193; border-radius: 12px;
+  background: var(--cream); font-size: 15px; font-weight: 700; white-space: nowrap; text-align: left;
+}
+.map-directory b { grid-area: no; min-width: 24px; padding: 1px 5px; border-radius: 6px; background: var(--walnut); color: var(--cream); text-align: center; font-size: 14px; }
+.map-dir-name { grid-area: name; }
+.map-dir-bar { grid-area: bar; height: 5px; border-radius: 3px; background: #ead7b8; overflow: hidden; }
+.map-dir-bar i { display: block; height: 100%; background: var(--gold); transform-origin: 0 50%; }
+.map-directory .is-shut { background: #fff6e480; color: #6d4a30; }
+.map-directory .is-shut b { background: #8a6546; }
+.map-directory .is-here b { background: var(--accent); }
+.map-directory [aria-current] { border-color: var(--walnut); background: #fff; color: var(--ink); }
+
+/* Hanging sign */
+.map-aisle { padding: 0 var(--edge); }
+.map-sign {
+  position: relative; display: flex; align-items: center; gap: 4px; margin: 14px auto 16px; padding: 7px; max-width: 460px;
+  border-radius: 14px; background: var(--walnut); color: var(--cream); box-shadow: 0 3px 0 var(--walnut-deep), 0 10px 18px rgb(87 50 30 / .22);
+}
+.map-sign::before, .map-sign::after { content: ""; position: absolute; bottom: 100%; left: 20%; width: 3px; height: 14px; background: var(--walnut-deep); }
+.map-sign::after { left: auto; right: 20%; }
+.map-sign-text { flex: 1; text-align: center; }
+.map-sign h2 { font-size: 21px; outline-offset: 4px; }
+.map-sign-no { color: #ffd183; }
+.map-sign-no::after { content: "\a0"; }
+.map-sign-info { margin: 2px 0 0; font-size: 14px; color: #f3dcba; font-variant-numeric: tabular-nums; }
+.map-step { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: #ffffff1c; color: var(--cream); }
+.map-step svg { width: 22px; }
+.map-step:disabled { opacity: .3; cursor: default; }
+.map-top :focus-visible, .map-sign :focus-visible, .map-counter :focus-visible { outline-color: #ffd183; }
+
+/* Shelving. Each cell draws its own piece of plank, so rows join up at any width. */
+.map-shelves {
+  --tin: #d8663a; --tin-dark: #a94420;
+  display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 0 0; overflow: hidden;
+  border: 8px solid var(--oak-dark); border-width: 8px 8px 0; border-radius: 12px 12px 4px 4px;
+  background: #ecc890; box-shadow: 0 12px 26px rgb(87 50 30 / .22);
+}
+.map-shelves[data-tint="1"] { --tin: #c98a1b; --tin-dark: #8f5c07; }
+.map-shelves[data-tint="2"] { --tin: #5f8a4a; --tin-dark: #3f632e; }
+.map-shelves[data-tint="3"] { --tin: #b0506a; --tin-dark: #7f3148; }
+.map-shelves[data-tint="4"] { --tin: #3f8389; --tin-dark: #265c61; }
+.map-level {
+  position: relative; display: grid; grid-template-rows: 1fr 24px; justify-items: center; align-items: end; height: 88px; min-width: 0; padding: 8px 0 0;
+  border: 0; background: linear-gradient(#0000 calc(100% - 24px), var(--oak) 0 calc(100% - 4px), var(--oak-dark) 0);
+}
+.map-level:focus-visible { outline-offset: -4px; border-radius: 10px; }
+.map-good {
+  position: relative; display: grid; place-items: center; width: min(76%, 62px); height: 46px; padding-top: 6px;
+  border-radius: 8px 8px 5px 5px; background: linear-gradient(var(--tin-dark) 7px, #0000 0 calc(100% - 5px), var(--tin-dark) 0), var(--cream);
+  box-shadow: inset 0 0 0 2.5px var(--tin-dark), 3px 0 0 -1px rgb(87 50 30 / .18); color: var(--ink);
+  font-size: 17px; font-weight: 800; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+}
+/* Tins, jars and boxes, so a full aisle looks stocked. */
+.is-done .map-good { background: linear-gradient(var(--tin-dark) 7px, var(--tin) 0 13px, #0000 0 calc(100% - 7px), var(--tin) 0), var(--cream); }
+.is-done:nth-child(3n+2) .map-good { border-radius: 14px 14px 7px 7px; }
+.is-done:nth-child(3n) .map-good { border-radius: 3px; }
+.map-level:active .map-good { transform: translateY(2px); }
+.map-tag { align-self: center; position: relative; top: -2px; width: 46px; height: 16px; border-radius: 4px; background: var(--star-off) 1px 50% / 14.6px no-repeat, var(--star-off) 50% 50% / 14.6px no-repeat, var(--star-off) calc(100% - 1px) 50% / 14.6px no-repeat, var(--cream); }
+.map-tag[data-stars="1"] { background-image: var(--star), var(--star-off), var(--star-off); }
+.map-tag[data-stars="2"] { background-image: var(--star), var(--star), var(--star-off); }
+.map-tag[data-stars="3"] { background-image: var(--star), var(--star), var(--star); }
+.is-shut .map-good { padding: 0; background: #fff6e44d; box-shadow: none; border: 2px dashed #b98a55; color: #6d4527; font-weight: 700; }
+.is-shut .map-tag { background: var(--lock) center / 14px no-repeat; }
+.is-now .map-good { width: min(80%, 66px); height: 50px; padding: 0; border-radius: 12px 12px 6px 6px; background: var(--accent); box-shadow: 0 0 0 3px var(--cream), 0 0 0 6px var(--gold); color: #fff; font-size: 21px; margin-bottom: 5px; animation: map-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes map-pop { from { transform: scale(.6); opacity: 0; } }
+.map-onward { display: block; margin: 20px auto 0; }
+
+/* Counter with the main action, always in reach */
+.map-counter { position: fixed; inset: auto 0 0; z-index: 4; padding: 12px var(--edge) calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(var(--oak) 6px, var(--walnut) 0); padding-top: 18px; }
+.map-play { display: grid; width: 100%; max-width: 460px; min-height: 64px; margin: auto; padding: 8px 20px 10px; border: 0; border-radius: 18px; background: var(--accent); color: #fff; box-shadow: 0 4px 0 #852609, inset 0 2px 0 #ffffff40; place-content: center; text-align: center; }
+.map-play:active { transform: translateY(3px); }
+.map-play-label { font-size: 23px; font-weight: 800; line-height: 1.15; }
+.map-play-note { font-size: 14px; }
+
+@media (max-width: 350px) { .map-good { font-size: 15px; } .is-now .map-good { font-size: 18px; } .map-sign h2 { font-size: 18px; } .map-sign-info { font-size: 13px; } }
+@media (min-width: 700px) {
+  .map-shelves { grid-template-columns: repeat(10, 1fr); }
+  .map-level { height: 116px; }
+  .map-good { height: 62px; font-size: 19px; }
+  .is-now .map-good { height: 74px; }
+}
+@media (min-width: 1000px) {
+  .map-body { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 28px; max-width: 1240px; padding-inline: var(--edge); align-items: start; }
+  .map-aisle { padding: 0; }
+  .map-sign { margin-top: 0; }
+  .map-directory { position: sticky; top: calc(98px + env(safe-area-inset-top)); display: flex; flex-direction: column; max-height: calc(100dvh - 226px); overflow: hidden; border-radius: 16px; background: var(--walnut); color: var(--cream); box-shadow: 0 12px 26px rgb(87 50 30 / .22); }
+  .map-directory-title { display: block; margin: 0; padding: 14px 18px 8px; font-size: 19px; font-weight: 800; }
+  .map-directory ul { display: block; padding: 0 8px 8px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #a56d38 #0000; }
+  .map-directory button { grid-template: "no name bar" / auto 1fr 52px; gap: 10px; width: 100%; min-height: 44px; padding: 4px 10px; border: 0; }
+  .map-directory button, .map-directory .is-shut { background: none; color: inherit; }
+  .map-directory .is-shut { color: #dcbf9d; }
+  .map-directory b, .map-directory .is-shut b { background: #ffffff1c; }
+  .map-directory .is-here b { background: #d9552f; }
+  .map-dir-bar { background: #ffffff2b; }
+  .map-directory [aria-current] { background: var(--cream); color: var(--ink); }
+  .map-directory [aria-current] b { background: var(--walnut); color: var(--cream); }
+  .map-directory .is-here[aria-current] b { background: var(--accent); }
+  .map-directory [aria-current] .map-dir-bar { background: #dcc49e; }
+  .map-directory :focus-visible { outline-color: #ffd183; outline-offset: -3px; }
+}
+/* Use the height there is: iPad upright has room to spare, iPad on its side has little. */
+@media (min-width: 700px) and (min-height: 1050px) { .map-level { height: 142px; } .map-good { height: 80px; font-size: 21px; } .is-now .map-good { height: 94px; font-size: 25px; } }
+@media (min-width: 700px) and (max-height: 880px) { .map-level { height: 98px; } .map-good { height: 54px; } .is-now .map-good { height: 60px; } }

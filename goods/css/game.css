@@ -1,0 +1,61 @@
+/* Play screen: display at the top, board in the middle, boosters at the bottom. Side by side when wide. */
+/* Warmer shop colours, shared by the dialogs on both screens. */
+:root { --accent: #bf3f1f; --bg: #f8e6c6; }
+.gs-playing, .gs-playing body { overflow: hidden; overscroll-behavior: none; }
+.gs-play {
+  position: fixed; inset: 0; background: linear-gradient(#fbecd0, #f3d3a0); display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+.gs-board { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; }
+.gs-tray { min-width: 0; }
+
+.gs-hud { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 720px; margin: 0 auto; }
+.gs-hud .lp-icon-btn { flex: none; }
+.gs-info { flex: 1; min-width: 0; line-height: 1.15; }
+.gs-level { font-size: 19px; font-weight: 800; white-space: nowrap; }
+.gs-sets { color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gs-clock {
+  display: grid; place-items: center; min-width: 78px; height: 44px; padding: 0 14px; border-radius: 999px;
+  background: var(--paper); box-shadow: var(--shadow); line-height: 1;
+}
+.gs-clock[hidden] { display: none; }
+.gs-time { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gs-ice { font-size: 11px; font-weight: 700; }
+.gs-ice:empty { display: none; }
+.gs-clock.is-frozen { background: #dff1fb; color: #14567a; align-content: center; gap: 2px; }
+.gs-clock.is-frozen .gs-time { font-size: 17px; }
+/* Low time is a colour change and nothing more. */
+.gs-clock.is-low { background: #ffe3a6; color: #6b4300; }
+
+.gs-ring { outline: 3px solid var(--ink); outline-offset: 1px; border-radius: 10px; box-shadow: 0 0 0 7px #fff; }
+.gs-board:has(.gs-ring) :focus-visible { outline: none; }
+.gs-board :focus:not(:focus-visible) { outline: none; }
+.gs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.gs-stars { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 4px 0 14px; }
+.gs-stars span { width: 60px; height: 60px; }
+.gs-stars span:nth-child(2) { width: 76px; height: 76px; }
+.gs-stars svg { display: block; width: 100%; height: 100%; fill: var(--line); stroke: var(--line); stroke-width: 1.5; stroke-linejoin: round; }
+.gs-stars .is-on svg { fill: #ffbe2e; stroke: #e39a00; animation: gs-star .45s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.gs-stars span:nth-child(2) svg { animation-delay: .12s; }
+.gs-stars span:nth-child(3) svg { animation-delay: .24s; }
+@keyframes gs-star { from { transform: scale(.2) rotate(-40deg); opacity: 0; } }
+
+.gs-message { min-height: 70vh; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; }
+
+@media (orientation: landscape) and (min-aspect-ratio: 11/10) {
+  .gs-play { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto; gap: 14px; }
+  .gs-hud { width: 104px; height: 100%; flex-flow: row wrap; align-content: start; justify-content: space-between; gap: 12px; }
+  .gs-info { order: 2; flex: 1 0 100%; text-align: center; }
+  .gs-clock { order: 3; width: 100%; }
+  .gs-pause { order: 1; }
+  .gs-tray { height: 100%; min-height: 0; }
+}
+@media (orientation: landscape) and (min-width: 1000px) {
+  .gs-play { gap: 24px; padding-inline: max(20px, env(safe-area-inset-left)); }
+  .gs-hud { width: 140px; }
+  .gs-level { font-size: 24px; }
+  .gs-sets { font-size: 16px; }
+  .gs-time { font-size: 26px; }
+  .gs-clock { height: 56px; }
+}

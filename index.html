@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LP Games</title>
+<meta name="description" content="Puzzle games with no ads. Works offline.">
+<meta name="theme-color" content="#f3e3c8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LP Games">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="stylesheet" href="home.css">
+<script type="module" src="home.js"></script>
+</head>
+<body>
+<main class="home">
+  <header>
+    <h1>Pick a game</h1>
+    <p>No ads. Nothing to buy.</p>
+  </header>
+  <nav class="games" aria-label="Games">
+    <a class="game goods" href="goods/">
+      <span class="scene" aria-hidden="true"><span class="shelf" id="shelf"></span></span>
+      <span class="words"><strong>Shelf Sort</strong><span id="goods-status">Put three the same on a shelf</span></span>
+    </a>
+    <a class="game flow" href="flow/">
+      <span class="scene" aria-hidden="true">
+        <svg viewBox="0 0 200 120" fill="none" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+          <g stroke="#2a3568" stroke-width="1"><path d="M0 40H200M0 80H200M40 0V120M80 0V120M120 0V120M160 0V120"/></g>
+          <path stroke="#ff2100" d="M20 20H100V60"/><path stroke="#00e1ff" d="M20 60H60V100H140"/><path stroke="#fffc00" d="M140 20V60H180V100"/>
+          <g stroke="none"><g fill="#ff2100"><circle cx="20" cy="20" r="14"/><circle cx="100" cy="60" r="14"/></g><g fill="#00e1ff"><circle cx="20" cy="60" r="14"/><circle cx="140" cy="100" r="14"/></g><g fill="#fffc00"><circle cx="140" cy="20" r="14"/><circle cx="180" cy="100" r="14"/></g></g>
+        </svg>
+      </span>
+      <span class="words"><strong>Join the Dots</strong><span id="flow-status">Link the colours, fill the board</span></span>
+    </a>
+  </nav>
+  <footer>
+    <button class="lp-btn" id="install" type="button">Add to home screen</button>
+    <button class="lp-btn" id="move" type="button">Move progress</button>
+    <p id="offline" role="status"></p>
+  </footer>
+</main>
+</body>
+</html>

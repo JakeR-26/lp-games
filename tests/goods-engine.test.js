@@ -38,3 +38,7 @@ test('boosters keep sets whole', () => {
   assert.equal(G.remaining(g), 3);
   assert.ok(g.shelves.every(s => s.layers.length >= 1));
 });
+test('a removed set also counts towards locks', () => {
+  const g = G.createGame(lvl([{ layers: [['a', 'a', 'b']] }, { layers: [['a', 'b', null]] }, { lock: 1, layers: [['b', null, null]] }]));
+  assert.deepEqual(types(G.removeSet(g, 'a')), ['remove', 'unlock']);
+});

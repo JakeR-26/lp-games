@@ -1,0 +1,29 @@
+/* Join the Dots board. --c is the size of one cell, set by view.js. */
+.dots-view {
+  position: absolute; contain: layout; touch-action: none; cursor: pointer;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+/* Lets a finger that lands just off the edge still start a line. */
+.dots-view::before { content: ""; position: absolute; inset: -20px; }
+/* Clips the glow so it can never make the page scroll. */
+.dots-air { position: absolute; inset: -20px; overflow: hidden; pointer-events: none; }
+.dots-view canvas { position: absolute; display: block; pointer-events: none; }
+.dots-dot {
+  position: absolute; width: calc(var(--c) * .7); height: calc(var(--c) * .7);
+  left: calc(var(--c) * (var(--x) + .15)); top: calc(var(--c) * (var(--y) + .15)); pointer-events: none;
+}
+.dots-dot i {
+  position: absolute; inset: 0; border-radius: 50%; transition: transform .16s ease-out;
+  display: grid; place-items: center; font: 800 calc(var(--c) * .36)/1 var(--font, system-ui, sans-serif); color: var(--on);
+  background:
+    radial-gradient(ellipse 30% 20% at 35% 23%, rgb(255 255 255 / .75), rgb(255 255 255 / 0)),
+    radial-gradient(circle at 38% 30%, var(--lit) 0%, var(--hue) 52%, var(--deep) 100%);
+  box-shadow: 0 calc(var(--c) * .03) calc(var(--c) * .08) rgb(3 6 24 / .45);
+}
+.dots-dot.on i { transform: scale(1.12); }
+.dots-dot b { position: absolute; inset: 0; border-radius: 50%; border: calc(var(--c) * .06) solid var(--lit); opacity: 0; }
+.dots-glow {
+  position: absolute; left: 0; top: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+  background: radial-gradient(circle closest-side, var(--hue) 0%, transparent 72%); opacity: 0; transition: opacity .14s; pointer-events: none;
+}
+.dots-glow.on { opacity: .42; }

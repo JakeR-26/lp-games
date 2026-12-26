@@ -1,0 +1,43 @@
+/* Helper tray. Bottom bar by default; put class `side` on the host element for a vertical bar. */
+.bst { display: flex; justify-content: center; gap: 6px; width: 100%; padding: 10px 8px 8px; }
+.bst-btn {
+  position: relative; flex: 1 1 0; min-width: 0; max-width: 92px; height: 64px; padding: 5px 2px 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: 2px solid #d9b88c; border-radius: 16px; background: linear-gradient(#fffaf0, #fbe9cd);
+  box-shadow: 0 4px 0 #b98a57; color: #6b3f22;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.bst-btn[hidden] { display: none; }
+.bst-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b98a57; }
+.bst-btn:focus-visible { outline: 3px solid #b8411f; outline-offset: 2px; }
+.bst-icon { display: grid; }
+.bst-icon svg { width: 30px; height: 30px; }
+.bst-fill { fill: #f3b79c; }
+.bst-label { font-size: 12.5px; line-height: 1.2; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bst-count {
+  position: absolute; top: -8px; right: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px;
+  background: #b8411f; color: #fff; border: 2px solid #fffaf0; font-size: 12.5px; line-height: 18px; font-weight: 800; text-align: center;
+}
+.bst-btn:disabled { background: #f1e3cc; border-color: #dcc7a6; box-shadow: 0 4px 0 #cdb18a; cursor: default; }
+.bst-btn:disabled > .bst-icon, .bst-btn:disabled > .bst-label { opacity: .45; }
+.bst-btn:disabled .bst-count { background: #8d7a66; }
+.bst-bar { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 4px; border-radius: 2px; background: #2b7fae; transform: scaleX(0); transform-origin: left; }
+.bst-btn.frozen { background: linear-gradient(#f2fbff, #c9e9f8); border-color: #7fbfdf; box-shadow: 0 4px 0 #5a9dc0; color: #1b5f87; padding-bottom: 9px; }
+.bst-btn.frozen:active { transform: none; box-shadow: 0 4px 0 #5a9dc0; }
+.bst-btn.frozen .bst-icon svg { width: 26px; height: 26px; }
+
+.side > .bst { flex-direction: column; width: 92px; height: 100%; gap: 12px; padding: 10px 8px; }
+.side > .bst > .bst-btn { flex: 0 1 76px; width: 100%; height: auto; min-height: 44px; }
+
+@media (min-width: 700px) {
+  :not(.side) > .bst { gap: 14px; }
+  :not(.side) > .bst > .bst-btn { max-width: 116px; height: 76px; }
+  .bst-icon svg { width: 34px; height: 34px; }
+  .bst-label { font-size: 14px; }
+}
+/* Phones on their side: little height, so drop to compact buttons. */
+@media (max-height: 460px) {
+  .side > .bst { gap: 9px; padding: 8px 6px; }
+  .side > .bst .bst-icon svg { width: 24px; height: 24px; }
+  .side > .bst .bst-label { font-size: 12px; }
+}

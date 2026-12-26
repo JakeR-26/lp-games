@@ -38,6 +38,17 @@ export function isStuck(g) {
 
 const snapshot = g => JSON.stringify({ shelves: g.shelves, matches: g.matches });
 
+// Every set that leaves the board counts towards the locks, however it was cleared.
+function countSet(g, events) {
+  g.matches++;
+  g.shelves.forEach((s, shelf) => {
+    if (s.lock > 0) {
+      s.lock--;
+      events.push(s.lock ? { type: 'lock', shelf, left: s.lock } : { type: 'unlock', shelf });
+    }
+  });
+}
+
 // Clear matched sets, bring hidden layers forward and open locks until nothing changes.
 function settle(g, events) {
   for (let again = true; again;) {
@@ -48,13 +59,7 @@ function settle(g, events) {
       if (s.w === 3 && f[0] !== null && f[0] === f[1] && f[1] === f[2]) {
         events.push({ type: 'match', shelf: i, item: f[0] });
         s.layers[0] = [null, null, null];
-        g.matches++;
-        g.shelves.forEach((o, j) => {
-          if (o.lock > 0) {
-            o.lock--;
-            events.push(o.lock ? { type: 'lock', shelf: j, left: o.lock } : { type: 'unlock', shelf: j });
-          }
-        });
+        countSet(g, events);
         again = true;
       }
       if (s.layers.length > 1 && front(s).every(v => v === null)) {
@@ -102,7 +107,9 @@ export function removeSet(g, item) {
   for (const p of chosen) g.shelves[p.shelf].layers[p.layer][p.slot] = null;
   // Drop hidden layers that this emptied, so a shelf never reveals a blank layer.
   for (const s of g.shelves) s.layers = s.layers.filter((l, i) => i === 0 || l.some(Boolean));
-  return settle(g, [{ type: 'remove', item, at: chosen }]);
+  const events = [{ type: 'remove', item, at: chosen }];
+  countSet(g, events);
+  return settle(g, events);
 }
 
 /** Mix up every remaining item, keeping which positions are filled. rnd: () => [0,1). */

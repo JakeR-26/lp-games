@@ -1,0 +1,20 @@
+/* First-time tips. The layer lets every touch through; only the close button can be pressed. */
+.tip-layer { position: fixed; inset: 0; z-index: 20; pointer-events: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.tip-marks { position: absolute; inset: 0; transition: opacity .15s; }
+.tip-marks.quiet { opacity: 0; }
+.tip-bead { position: absolute; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgb(16 20 44 / .7); }
+.tip-hand { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+/* The fingertip, not the middle of the hand, sits on the line. */
+.tip-hand svg { position: absolute; left: -19px; top: -5px; width: 40px; height: 52px; filter: drop-shadow(0 3px 5px rgb(3 6 24 / .5)); }
+.tip-bridge, .tip-hole { position: absolute; border-radius: 22%; opacity: .9; animation: tip-pulse 1s ease-in-out 4; }
+.tip-bridge { border: 3px solid var(--accent); }
+.tip-hole { border: 2px dashed var(--accent); }
+.tip-bubble {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; width: max-content; max-width: min(300px, calc(100vw - 12px));
+  min-height: 44px; padding: 4px 0 4px 16px; border-radius: 22px; background: var(--ink); color: var(--bg);
+  font-size: 15px; font-weight: 650; line-height: 1.25; box-shadow: var(--shadow); animation: tip-in .25s ease-out;
+}
+.tip-close { flex: none; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; pointer-events: auto; }
+.tip-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+@keyframes tip-in { from { opacity: 0; } }
+@keyframes tip-pulse { 50% { opacity: .25; } }
