@@ -18,7 +18,7 @@ const curve = (points, n) => {
   const [[a, p], [b, q]] = [points[i - 1], points[i]];
   return p + (q - p) * clamp((n - a) / (b - a), 0, 1);
 };
-const SETS = [[1, 3], [2, 7], [4, 9], [10, 13], [20, 14], [50, 16], [100, 20], [300, 27], [600, 32], [1000, 36]];
+const SETS = [[1, 3], [2, 7], [4, 9], [10, 13], [20, 14], [50, 16], [100, 20], [300, 24], [600, 27], [1000, 30]];
 
 // What makes a level more than sorting. Each twist has a level where it first appears, on its own.
 // After that levels take turns: some have none, most have one or two, and neighbours differ.
@@ -57,35 +57,28 @@ function plan(n, r) {
   const normal = curve([[1, 1], [10, 0.97], [50, 0.9], [200, 0.82], [1000, 0.72]], n) + (5 - pos) * 0.012;
   const want = n < 4 ? 1 : hard ? curve([[10, 0.88], [50, 0.72], [200, 0.55], [1000, 0.45]], n)
     : rest ? curve([[10, 1], [200, 0.95], [1000, 0.9]], n) : normal;
-  const maxLayers = n < 2 ? 1 : n < 4 ? 2 : n < 40 ? 3 : 4;
+  const maxLayers = n < 2 ? 1 : n < 4 ? 2 : n < 40 ? 3 : n < 100 ? 4 : 5;
   return { n, hard, rest, sets, twists: TWISTS[n], want: Math.min(want, 1), maxLayers };
 }
 
 function pickLayout(p, r) {
   const { n, sets } = p, items = sets * 3;
   const has = k => p.twists.includes(k);
-  const disp = !has('chute') ? 0 : n < 40 ? 1 : 1 + Math.floor(r() * (n > 150 ? 3 : 2));
-  const locks = !has('lock') ? 0 : n < 40 ? 1 : 1 + Math.floor(r() * (n > 200 ? 3 : 2));
+  const disp = !has('chute') ? 0 : n < 40 ? 1 : 1 + Math.floor(r() * (n > 150 && !p.twists.some(k => MOVING.includes(k)) ? 3 : 2));
+  const locks = !has('lock') ? 0 : n < 40 ? 1 : 1 + Math.floor(r() * (n > 200 && !has('pair') ? 3 : 2));
   const queue = Array.from({ length: disp }, () => 3 + Math.floor(r() * (n > 100 ? 4 : 2)));
   // Moving rows are strips of one-item shelves, mostly full, with more of them than fit on screen at once.
   const strips = Array.from({ length: has('pair') ? 2 : has('belt') || has('side') ? 1 : 0 }, () => {
-    const extra = 3 + Math.floor(r() * 4), dir = has('side') ? 'v' : 'h';
-    return { extra, dir, show: 8, full: 0.7 + r() * 0.2 };
+    const side = has('side'), len = side ? 9 + Math.floor(r() * 3) : 11 + Math.floor(r() * 4);
+    return { dir: side ? 'v' : 'h', len, goods: Math.round(len * (0.7 + r() * 0.18)) };
   });
-  const stripGoods = has('side') ? Math.round((6 + strips[0].extra) * strips[0].full) : strips.reduce((a, b) => a + Math.round((b.show + b.extra) * b.full), 0);
+  const stripGoods = strips.reduce((a, b) => a + b.goods, 0);
   const rest = items - queue.reduce((a, b) => a + b, 0) - stripGoods;
   const deep = n < 2 ? 0.8 : curve([[2, 1.15], [10, 1.6], [30, 1.8], [100, 2], [400, 2.25], [1000, 2.4]], n) + (r() - 0.5) * 0.5 + (p.hard && n > 20 ? 0.3 : 0);
-  const shelves = clamp(Math.round(rest / (deep * 2.5)), n < 2 ? sets + 1 : 5, (has('side') ? 14 : has('pair') ? 16 : 22) - disp);
+  // Few enough cabinets that goods stay big on a phone. Fuller levels stack more goods behind instead.
+  const most = (has('pair') ? 8 : strips.length ? 10 : 12) - Math.ceil(disp / 2);
+  const shelves = clamp(Math.round(rest / (deep * 2.5)), n < 2 ? sets + 1 : 5, most);
   if (rest < shelves * 1.5) return pickLayout(p, r);
-  if (has('side')) strips[0].show = Math.max(3, Math.ceil((shelves + disp) / 2));
-  let left = stripGoods;
-  strips.forEach((b, i) => {
-    b.len = b.show + b.extra;
-    b.goods = i === strips.length - 1 ? left : Math.round(b.len * b.full);
-    left -= b.goods;
-  });
-  // At least one of the moving shelves starts empty, and never so many that the row looks bare.
-  if (strips.some(b => b.goods >= b.len || b.goods < b.len * 0.55)) return pickLayout(p, r);
   return { disp, locks, queue, shelves, rest, strips };
 }
 
@@ -200,79 +193,19 @@ function addTwists(p, lay, shelves, r) {
   return true;
 }
 
-// Outlines. Rows hold 1 to 3 cells; most boards mirror top to bottom or left to right.
-function outline(cells, cols, r) {
-  const least = Math.max(3, Math.ceil(cells / cols)), most = Math.min(8, Math.ceil(cells / 1.7));
-  const rows = clamp(least + (r() < 0.35 ? 0 : r() < 0.65 ? 1 : 2), least, Math.max(least, most));
-  const counts = Array(rows).fill(cols);
-  let cut = rows * cols - cells;
-  const style = Math.floor(r() * 6);
-  const mid = (rows - 1) / 2;
-  const weight = i => [
-    Math.abs(i - mid),            // diamond
-    -Math.abs(i - mid),           // hourglass
-    -i,                           // narrow at the top
-    i,                            // narrow at the bottom
-    i % 2 ? 1 : 0,                // zigzag
-    r(),                          // anything
-  ][style] + r() * 0.01;
-  const order = counts.map((_, i) => [weight(i), i]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
-  for (let k = 0; cut; k++) { const i = order[k % rows]; if (counts[i] > 1) { counts[i]--; cut--; } }
-  const gap = r() < 0.4, side = r();
-  const out = [];
-  counts.forEach((c, y) => {
-    let xs;
-    if (c === cols) xs = Array.from({ length: c }, (_, i) => i);
-    else if (cols === 3 && c === 2 && gap) xs = [0, 2];                          // hole in the middle
-    else if (side < 0.12) xs = Array.from({ length: c }, (_, i) => i);            // steps on the left
-    else if (side < 0.24) xs = Array.from({ length: c }, (_, i) => cols - c + i); // steps on the right
-    else xs = Array.from({ length: c }, (_, i) => (cols - c) / 2 + i);
-    xs.forEach(x => out.push([x, y]));
-  });
-  return { rows, spots: out };
-}
-
 // Returns { text, order }: order lists the shelves as they are numbered in the level.
-function encode(p, shelves, moves, r) {
-  const b36 = v => v.toString(36), two = v => b36(v).padStart(2, '0'), still = shelves.filter(s => !s.belt), side = p.rows.find(b => b.dir === 'v');
-  const cols = p.n < 2 ? 2 : 3;
-  let rows, spots;
-  if (side) {
-    // One or two columns stand still beside the moving one, which can be on either side.
-    rows = side.show;
-    side.x = r() < 0.5 ? 0 : cols - 1;
-    side.y = 0;
-    const at = side.x ? 0 : 1, deep = cols - 1, need = Math.ceil(still.length / deep), from = Math.floor((rows - need) / 2);
-    if (need > rows) return null;
-    spots = still.map((_, i) => [at + (i % deep), from + Math.floor(i / deep)]);
-  } else {
-    const o = outline(still.length, cols, r), above = p.rows.length === 2 || (p.rows.length === 1 && r() < 0.5) ? 1 : 0;
-    rows = o.rows + p.rows.length;
-    if (rows > 8) return null;
-    spots = o.spots.map(([x, y]) => [x, y + above]);
-    p.rows.forEach((b, i) => { b.x = 0; b.y = above && i === 0 ? 0 : rows - 1; });
-  }
-  // Dispensers sit together, at the bottom or the top.
-  const boxes = still.filter(s => s.w === 3), qs = still.filter(s => s.w === 1), top = qs.length && r() < 0.3;
-  const order = top ? [...qs, ...boxes] : [...boxes, ...qs];
-  const place = new Map(order.map((s, i) => [s, spots[i]]));
-  for (const b of p.rows) b.mine.forEach((s, i) => {
-    // Only the edges of the strip matter to the layout: the page spaces the shelves out itself.
-    place.set(s, b.dir === 'v' ? [b.x, Math.min(i, b.show - 1)] : [i ? cols - 1 : 0, b.y]);
-    order.push(s);
-  });
+function encode(p, shelves, moves) {
+  const b36 = v => v.toString(36), two = v => b36(v).padStart(2, '0');
+  const order = [...shelves.filter(s => !s.belt), ...p.rows.flatMap(b => b.mine)];
   const items = p.sets * 3;
   // A calm player: 1.5 s a move, and a little looking around for each item. Then 2.5 times that,
   // and more again when shelves are not always there or goods are hidden.
   const waiting = 1 + (p.rows.length ? 0.35 : 0) + (p.twists.includes('door') ? 0.15 : 0) + (p.twists.includes('dark') || p.twists.includes('parcel') ? 0.1 : 0);
   const t = Math.max(p.n < 2 ? 60 : 120, Math.round((1.5 * moves + 0.4 * items) * 2.5 * waiting / 5) * 5);
-  const text = [t, cols, rows, ...order.map(s => {
-    const [x, y] = place.get(s);
-    return b36(Math.round(x * 6)) + b36(y) + b36(s.lock) + (s.spot ? 0 : s.w) + s.layers.flat().map(v => LETTERS[v]).join('')
+  const text = [t, ...order.map(s => b36(s.lock) + (s.spot ? 0 : s.w) + s.layers.flat().map(v => LETTERS[v]).join('')
       + (s.key ? '+' + LETTERS[s.key] : '') + (s.door ? '!' + b36(s.door) : '') + (s.dark ? '*' : '')
-      + (s.wraps ? '~' + s.wraps.sort((a, b) => a - b).map(b36).join('') : '');
-  }), ...p.rows.map(b => '=' + (b.back ? b.dir.toUpperCase() : b.dir) + b36(b.x) + b36(b.y) + b36(b.show)
-    + two(b.dir === 'v' ? 24 : 16) + two(order.indexOf(b.mine[0])) + two(b.mine.length))].join(',');
+      + (s.wraps ? '~' + s.wraps.sort((a, b) => a - b).map(b36).join('') : '')),
+  ...p.rows.map(b => '=' + (b.back ? b.dir.toUpperCase() : b.dir) + two(b.dir === 'v' ? 24 : 16) + two(order.indexOf(b.mine[0])) + two(b.mine.length))].join(',');
   return { text, order };
 }
 
@@ -282,8 +215,8 @@ const shapeOf = shelves => {
   return shelves.map(s => s.lock + (s.key ? 'k' : '') + ':' + s.layers.flat().map(v => (v ? names.get(v) ?? (names.set(v, names.size), names.size - 1) : '.')).join(' ')).join('|');
 };
 
-function make(n) {
-  const r = rng(SEED * 1000003 + n * 7919), p = plan(n, r);
+function make(n, again = 0) {
+  const r = rng(SEED * 1000003 + n * 7919 + again * 104729), p = plan(n, r);
   let lay = pickLayout(p, r), best = null;
   let free = Math.round(lay.shelves * curve([[1, 1.2], [10, 1], [50, 0.8], [200, 0.65], [1000, 0.55]], n));
   let spread = curve([[1, 0.4], [50, 0.5], [300, 0.7]], n) * (p.hard && n > 20 ? 2 : 1);
@@ -297,7 +230,6 @@ function make(n) {
     const shelves = fill(p, lay, sz, spread, r);
     if (!shelves) continue;
     const rows = p.rows;
-    if (!encode(p, shelves, 1, r)) { lay = pickLayout(p, r); continue; }
     let rate = winRate(shelves, r, 24);
     if (Math.abs(rate - p.want) < 0.15) rate = (rate * 24 + winRate(shelves, r, 96) * 96) / 120;
     const off = Math.abs(rate - p.want);
@@ -306,15 +238,14 @@ function make(n) {
     if (rate < p.want) { spread *= 0.88; if (attempt % 2) free++; }
     else { spread = Math.min(3, spread * 1.2); if (attempt % 2) free = Math.max(n < 30 ? 3 : 2, free - 1); }
   }
+  if (!best && again < 5) return make(n, again + 1);
   if (!best) throw new Error(`Level ${n}: nothing good enough (${p.twists})`);
   const { shelves } = best;
   p.rows = best.rows;
   const log = solve(shelves, r, 40);
+  if (!log && again < 5) return make(n, again + 1);
   if (!log) throw new Error(`Level ${n}: no solution`);
-  let done = null;
-  for (let i = 0; i < 50 && !done; i++) done = encode(p, shelves, log.length / 2, r);
-  if (!done) throw new Error(`Level ${n}: no room`);
-  const { text, order } = done;
+  const { text, order } = encode(p, shelves, log.length / 2);
   const moves = log.map(v => order.indexOf(shelves[Math.floor(v / 3)]) * 3 + v % 3);
   // The real rules have the last word.
   const g = createGame(decodeLevel(text));

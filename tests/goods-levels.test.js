@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { CODES, decodeLevel, usesOf, getLevel, levelCount } from '../goods/js/levels.js';
 import { createGame, move, canMove } from '../goods/js/engine.js';
+import { arrange, shelfH, CELL, CHUTE, GAP_Y, PAD } from '../goods/js/layout.js';
 import { MOVE_CHARS } from '../tools/goods/solver.js';
 
 const dir = new URL('../goods/levels/', import.meta.url);
@@ -27,9 +28,8 @@ test('1000 levels in chunks of 100, all different, under 1 MB', () => {
 
 test('every level is well formed', () => {
   levels.forEach((l, i) => {
-    const where = `level ${i + 1}`, count = {}, cells = new Set();
+    const where = `level ${i + 1}`, count = {};
     assert.ok(l.t >= 60 && l.t % 5 === 0, `${where}: time`);
-    assert.ok(l.cols >= 2 && l.cols <= 3 && l.rows >= 3 && l.rows <= 8, `${where}: size`);
     // Key shelves may wait for each other, but there must always be one that can be opened next.
     const shut = new Set(l.shelves.filter(s => s.lock));
     const inReach = key => l.shelves.filter(o => !shut.has(o)).flatMap(o => o.layers.flat()).filter(v => v === key).length >= 3;
@@ -38,7 +38,7 @@ test('every level is well formed', () => {
     const belted = (l.belts || []).flatMap(b => b.shelves);
     assert.equal(new Set(belted).size, belted.length, `${where}: a shelf on two moving rows`);
     for (const b of l.belts || []) {
-      assert.ok(b.shelves.length > b.show && b.show >= 3 && b.pace > 0, `${where}: moving row`);
+      assert.ok(b.shelves.length >= 9 && b.pace > 0, `${where}: moving row`);
       assert.ok(i + 1 >= 15 && b.shelves.every(k => l.shelves[k].spot && !l.shelves[k].lock && l.shelves[k].layers.length === 1), `${where}: shelves on a moving row`);
     }
     assert.equal(l.shelves.filter(s => s.spot).length, belted.length, `${where}: a one-item shelf standing still`);
@@ -47,10 +47,6 @@ test('every level is well formed', () => {
     assert.ok(room >= 2, `${where}: ${room} free places`);
     for (const s of l.shelves) {
       assert.ok(s.w === 3 || s.w === 1, `${where}: width`);
-      assert.ok(s.x >= 0 && s.x <= l.cols - 1 && s.y >= 0 && s.y < l.rows && Number.isInteger(s.y), `${where}: place`);
-      const onRow = k => belted.includes(l.shelves.indexOf(k));
-      for (const o of l.shelves) if (o !== s && !(onRow(o) && onRow(s)) && o.y === s.y) assert.ok(Math.abs(o.x - s.x) >= 1, `${where}: overlap`);
-      cells.add(s.y);
       assert.ok(s.layers.length > 0 && s.layers.every(y => y.length === s.w), `${where}: slots`);
       if (s.layers.length > 1) assert.ok(s.layers.every(y => y.some(Boolean)), `${where}: blank layer`);
       if (s.w === 3) assert.ok(!s.layers.some(y => y[0] && y[0] === y[1] && y[1] === y[2]), `${where}: ready-made set`);
@@ -59,9 +55,32 @@ test('every level is well formed', () => {
       for (const k of s.wraps || []) assert.ok(s.layers.flat()[k], `${where}: empty parcel`);
       for (const v of s.layers.flat()) if (v !== null) { assert.ok(CODES.includes(v), `${where}: item`); count[v] = (count[v] || 0) + 1; }
     }
-    assert.equal(cells.size, l.rows, `${where}: empty row`);
     assert.ok(Object.values(count).every(n => n % 3 === 0), `${where}: sets of three`);
     assert.deepEqual(usesOf(l).sort(), Object.keys(count).sort());
+  });
+});
+
+// The space left for the shelves on real screens, with the smallest goods allowed there, in px.
+const SCREENS = { 'iPhone, Safari': [382, 500, 41], 'iPhone, home screen': [382, 600, 47], 'small phone': [312, 420, 34], 'phone on its side': [560, 370, 40],
+  'iPad': [804, 980, 80], 'iPad on its side': [900, 780, 74], desktop: [1150, 860, 80] };
+
+test('shelves fit every screen without touching, and goods stay big', () => {
+  const same = (a, b) => Math.abs(a - b) < 1e-6;
+  for (const [name, [W, H, least]] of Object.entries(SCREENS)) levels.forEach((l, i) => {
+    const where = `level ${i + 1} on ${name}`, p = arrange(l, W, H), line = shelfH(p.room) + GAP_Y;
+    assert.ok(p.slot >= least, `${where}: goods ${p.slot.toFixed(1)}px`);
+    assert.ok(p.width * p.slot <= W + .01 && p.height * p.slot <= H + .01, `${where}: too big`);
+    const boxes = l.shelves.map((s, k) => (s.spot ? null : { x: p.places[k].x, y: p.places[k].row, w: s.w === 1 ? CHUTE : CELL, h: 1 })).filter(Boolean);
+    p.belts.forEach((b, k) => {
+      assert.ok(b.show >= 2 && b.show < l.belts[k].shelves.length, `${where}: ${b.show} moving shelves showing`);
+      boxes.push({ x: b.x, y: b.row, w: b.width, h: b.rows });
+    });
+    boxes.forEach((a, k) => {
+      assert.ok(a.x >= PAD - 1e-6 && a.x + a.w <= p.width - PAD + 1e-6 && a.y >= 0 && same((a.y + a.h) * line, Math.min((a.y + a.h) * line, p.height - 2 * PAD + GAP_Y)), `${where}: outside`);
+      for (const b of boxes.slice(k + 1)) assert.ok(a.x + a.w <= b.x + 1e-6 || b.x + b.w <= a.x + 1e-6 || a.y + a.h <= b.y || b.y + b.h <= a.y, `${where}: overlap`);
+    });
+    // A browser bar sliding in or out must not reshuffle the shelves mid-game.
+    assert.deepEqual(arrange(l, W, H * .9, p).places.map(q => q.row), p.places.map(q => q.row), `${where}: moved about`);
   });
 });
 

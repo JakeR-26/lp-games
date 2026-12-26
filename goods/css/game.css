@@ -10,6 +10,8 @@
 /* The track must be able to shrink, or the board could never get smaller again after a resize. */
 .gs-board { position: relative; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .gs-tray { min-width: 0; }
+/* On a phone every pixel of width makes the goods bigger. */
+@media (max-width: 500px) { .gs-play { gap: 4px; } .gs-board { margin-inline: -5px; } }
 
 .gs-hud { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 720px; margin: 0 auto 5px; }  /* the combo bar hangs into the gap below */
 .gs-hud .lp-icon-btn { flex: none; }

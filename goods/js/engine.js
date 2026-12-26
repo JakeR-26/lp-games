@@ -1,6 +1,6 @@
 // Goods sorting rules. No DOM here: the page, the level generator and the tests all use this file.
 //
-// Level: { t: seconds, cols, rows, shelves: [{ x, y, w: 3|1, lock?: n, layers: [[item|null, ...w], ...] }] }
+// Level: { t: seconds, shelves: [{ w: 3|1, lock?: n, layers: [[item|null, ...w], ...] }] }
 //   layers[0] is the front. Only the front layer can be touched. Items are string ids.
 //   w:3 is a normal shelf. w:1 is a dispenser: a queue you can take from but never put into.
 //   lock:n keeps a shelf shut until n sets have been matched anywhere on the board.

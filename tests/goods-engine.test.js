@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../goods/js/engine.js';
 
-const lvl = shelves => ({ t: 60, cols: 3, rows: 1, shelves: shelves.map((s, x) => ({ x, y: 0, w: 3, ...s })) });
+const lvl = shelves => ({ t: 60, shelves: shelves.map(s => ({ w: 3, ...s })) });
 const at = (shelf, slot) => ({ shelf, slot });
 const types = ev => ev.map(e => e.type);
 

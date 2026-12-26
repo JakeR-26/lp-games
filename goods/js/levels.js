@@ -1,13 +1,13 @@
 // Loads levels on demand, 100 at a time. Works in the browser and, for decodeLevel, in Node too.
 //
-// On disk a level is "t,cols,rows,shelf,shelf,..." and a shelf is x y lock w items, one character each:
-//   x in sixths of a cell and y in whole cells (base 36), lock 0-z (base 36), w 3, 1 or 0 (a one-item shelf on a moving row), then one letter per slot, front first.
+// On disk a level is "t,shelf,shelf,..." and a shelf is lock w items, one character each: lock 0-z (base 36),
+//   w 3, 1 or 0 (a one-item shelf on a moving row), then one letter per slot, front first.
+//   Where shelves go is not saved: layout.js decides that for the screen in use.
 //   A-Z and a-f are positions in CODES, "." is an empty slot.
 // After the items a shelf may have extras, each starting with a sign: +A key item, !5 door (seconds late, base 36),
 //   * dark, ~03 parcels (slot numbers in base 36, counted from the front).
-// A part starting with "=" is a moving row of one-item shelves: =dxynssffcc.
-//   d is h or v (H or V runs backwards), x and y are its first cell, n how many shelves show at once,
-//   ss tenths of a second to move one shelf along, ff its first shelf number and cc how many shelves it has (all base 36).
+// A part starting with "=" is a moving row of one-item shelves: =dssffcc.
+//   d is h or v (H or V runs backwards), ss tenths of a second to move one shelf along, ff its first shelf number and cc how many shelves it has (all base 36).
 
 /** Saved levels refer to items by position here, so never reorder this list. */
 export const CODES = [
@@ -20,13 +20,13 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef';
 const itemOf = ch => (ch === '.' ? null : CODES[LETTERS.indexOf(ch)]);
 
 export function decodeLevel(text) {
-  const [t, cols, rows, ...all] = text.split(',');
+  const [t, ...all] = text.split(',');
   const parts = all.filter(p => p[0] !== '='), b36 = ch => parseInt(ch, 36);
   const shelves = parts.map(p => {
-    const spot = p[3] === '0', w = spot ? 1 : +p[3], lock = parseInt(p[2], 36), layers = [];
+    const spot = p[1] === '0', w = spot ? 1 : +p[1], lock = b36(p[0]), layers = [];
     const end = p.search(/[+!*~]/), goods = end < 0 ? p.length : end, extra = p.slice(goods);
-    for (let i = 4; i < goods; i += w) layers.push([...p.slice(i, i + w)].map(itemOf));
-    const s = { x: parseInt(p[0], 36) / 6, y: parseInt(p[1], 36), w, layers };
+    for (let i = 2; i < goods; i += w) layers.push([...p.slice(i, i + w)].map(itemOf));
+    const s = { w, layers };
     if (spot) s.spot = true;
     if (lock) s.lock = lock;
     const key = /\+(.)/.exec(extra), door = /!(.)/.exec(extra), wraps = /~(\w+)/.exec(extra);
@@ -36,10 +36,10 @@ export function decodeLevel(text) {
     if (wraps) s.wraps = [...wraps[1]].map(b36);
     return s;
   });
-  const level = { t: +t, cols: +cols, rows: +rows, shelves };
+  const level = { t: +t, shelves };
   const belts = all.filter(p => p[0] === '=').map(p => ({
-    down: p[1].toLowerCase() === 'v', back: p[1] < 'a', x: b36(p[2]), y: b36(p[3]), show: b36(p[4]), pace: parseInt(p.slice(5, 7), 36) / 10,
-    shelves: Array.from({ length: parseInt(p.slice(9, 11), 36) }, (_, i) => parseInt(p.slice(7, 9), 36) + i),
+    down: p[1].toLowerCase() === 'v', back: p[1] < 'a', pace: parseInt(p.slice(2, 4), 36) / 10,
+    shelves: Array.from({ length: parseInt(p.slice(6, 8), 36) }, (_, i) => parseInt(p.slice(4, 6), 36) + i),
   }));
   if (belts.length) level.belts = belts;
   return level;

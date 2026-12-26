@@ -1,14 +1,9 @@
 // The Shelf Sort board. The DOM always jumps straight to the engine's state; everything that moves is
 // a short-lived animation on top. So a new move in the middle of an animation is always safe.
 import { h, reducedMotion } from '../../shared/ui.js';
+import { arrange, shelfH, CELL, CHUTE, LIP, GAP_Y, PAD } from './layout.js';
 import { itemURL, itemName } from './items.js';
 
-// Sizes in slot widths. Items are drawn 64 x 80.
-const ITEM_H = 1.25;
-const WALL = .13, TOP = .09, LIP = .25, GAP_X = .14, GAP_Y = .1, PAD = .1;
-const CELL = 3 + 2 * WALL, CHUTE = 1.36, AISLE = .5;   // cabinet widths, and a column with none
-const ROOM = [.34, .52];                    // headroom above the goods, tight to roomy
-const MAX_SLOT = 86;                       // px, so goods never look silly on a big screen
 const LIFTED = 1.14, BACK_SCALE = .88;
 const POP = ['#ffd45e', '#fff3c4', '#ff9d5c', '#ffffff', '#f7b2c4'];
 const EASE = 'cubic-bezier(.2,.8,.3,1)';
@@ -30,10 +25,11 @@ export function createView(host, level, g) {
   const handItem = h('div', { class: 'gv-item' }, picture());
   const hand = h('div', { class: 'gv-hand' }, handItem);
   let game = g;
-  let S = 0, room = ROOM[0], bw = 0, bh = 0;   // slot size, headroom, board size
+  let S = 0, room = 0, bw = 0, bh = 0;   // slot size, headroom, board size
   let rect = null;                             // board's place on the page, read lazily
   let held = null;                             // { pos, id, x, y, since, dx, dy, from }
   let aimed = null, picked = null, hinted = null;
+  let plan = null;                             // where everything goes, from layout.js
   let dead = false;
   const running = new Map();                   // element -> its animation, one each
   const waits = new Set();
@@ -78,53 +74,30 @@ export function createView(host, level, g) {
   host.append(root);
 
   // ---------- layout ----------
-  // Each shelf has a cell to itself; x may be a fraction, for staggered rows. Unused edges are trimmed off.
-  const xs = level.shelves.map(s => s.x), ys = level.shelves.map(s => s.y);
-  const left = Math.min(...xs), top = Math.min(...ys), rows = Math.max(...ys) - top + 1;
-  const staggered = xs.some(x => (x - left) % 1 > .01);
-  // A column holding nothing but chutes only needs a chute's width, and an empty one just a gap.
-  const across = new Set(belts.flatMap(b => (b.down ? [] : b.shelves)).map(i => level.shelves[i]));
-  const colW = staggered ? [] : Array.from({ length: Math.round(Math.max(...xs) - left) + 1 }, (_, c) => {
-    const mine = level.shelves.filter(s => Math.round(s.x - left) === c);
-    return !mine.length ? AISLE : mine.every(s => s.w === 1 && !across.has(s)) ? CHUTE : CELL;
-  });
-  /** Left edge and width of the cell at x, in slot widths. */
-  const cell = x => {
-    if (staggered) return [(x - left) * (CELL + GAP_X), CELL];
-    const c = Math.round(x - left);
-    return [colW.slice(0, c).reduce((sum, w) => sum + w + GAP_X, 0), colW[c]];
-  };
-  const [endX, endW] = cell(Math.max(...xs));
-  const unitsW = endX + endW + 2 * PAD;
-  const shelfH = r => TOP + r + ITEM_H + LIP;
-  const unitsH = r => rows * shelfH(r) + (rows - 1) * GAP_Y + 2 * PAD;
-
   function resize() {
     rect = null;
     const W = root.clientWidth, H = root.clientHeight;
     if (!W || !H) return;
-    const s = Math.min(W / unitsW, H / unitsH(ROOM[0]), MAX_SLOT);
-    const r = Math.max(ROOM[0], Math.min(ROOM[1], (H / s - unitsH(0)) / rows));
-    if (Math.abs(s - S) < .01 && Math.abs(r - room) < .001) return;
+    const next = arrange(level, W, H, game.moves ? plan : null);   // shelves only stay put once play has begun
+    if (Math.abs(next.slot - S) < .01 && Math.abs(next.room - room) < .001) return;
     stopAll();
     const times = beltTime();
-    S = s; room = r; bw = unitsW * S; bh = unitsH(room) * S;
+    plan = next;
+    S = plan.slot; room = plan.room; bw = plan.width * S; bh = plan.height * S;
+    const deep = shelfH(room) * S, y = row => PAD * S + row * (deep + GAP_Y * S);
     board.style.cssText = `--s:${px(S)};--room:${px(room * S)};width:${px(bw)};height:${px(bh)}`;
-    level.shelves.forEach((d, i) => {
-      const v = shelves[i], [x, w] = cell(d.x), units = d.w === 1 ? CHUTE : CELL;
-      v.width = units * S;
-      v.height = shelfH(room) * S;
-      v.x = (PAD + x + (w - units) / 2) * S;
-      v.y = (PAD + (d.y - top) * (shelfH(room) + GAP_Y)) * S;
+    plan.places.forEach((p, i) => {
+      const v = shelves[i];
+      v.width = (v.w === 1 ? CHUTE : CELL) * S; v.height = deep;
+      v.x = p.x * S; v.y = y(p.row);
       v.el.style.cssText = `width:${px(v.width)};height:${px(v.height)};transform:translate(${px(v.x)},${px(v.y)})`;
     });
-    belts.forEach(b => {
-      // A row runs the full width of the board and a column its full height. Shelves share it out evenly, edge to edge.
-      const a = cell(b.x)[0], [z, w] = b.down ? cell(b.x) : [endX, endW], last = b.down ? b.show - 1 : 0;
-      b.x0 = (PAD + a) * S; b.y0 = (PAD + (b.y - top) * (shelfH(room) + GAP_Y)) * S;
-      b.width = (z - a + w) * S;
-      b.height = (shelfH(room) + last * (shelfH(room) + GAP_Y)) * S;
-      b.step = (b.down ? b.height : b.width) / b.show;
+    belts.forEach((b, k) => {
+      const p = plan.belts[k];
+      b.x0 = p.x * S; b.y0 = y(p.row);
+      b.width = p.width * S; b.height = y(p.row + p.rows - 1) + deep - b.y0;
+      // Its shelves share the space out evenly, edge to edge.
+      b.step = (b.down ? b.height : b.width) / p.show;
       for (const i of b.shelves) {
         const v = shelves[i];
         v.width = b.down ? b.width : b.step; v.height = b.down ? b.step : b.height;
