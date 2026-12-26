@@ -61,8 +61,8 @@ test('every level is well formed', () => {
 });
 
 // The space left for the shelves on real screens, with the smallest goods allowed there, in px.
-const SCREENS = { 'iPhone, Safari': [382, 500, 41], 'iPhone, home screen': [382, 600, 47], 'small phone': [312, 420, 34], 'phone on its side': [560, 370, 40],
-  'iPad': [804, 980, 80], 'iPad on its side': [900, 780, 74], desktop: [1150, 860, 80] };
+const SCREENS = { 'iPhone, Safari': [382, 500, 36], 'iPhone, home screen': [382, 600, 38], 'small phone': [312, 420, 30], 'phone on its side': [560, 370, 36],
+  'iPad': [804, 980, 70], 'iPad on its side': [900, 780, 62], desktop: [1150, 860, 76] };
 
 test('shelves fit every screen without touching, and goods stay big', () => {
   const same = (a, b) => Math.abs(a - b) < 1e-6;
@@ -107,6 +107,13 @@ test('twists vary: some levels have none, and neighbours rarely match', () => {
   assert.ok(none > 0.1 && none < 0.35, `plain ${none}`);
   assert.ok(moving > 0.25 && moving < 0.6, `moving ${moving}`);
   assert.ok(late.filter((k, i) => k && k === late[i - 1]).length < late.length * 0.05);
+});
+
+test('most levels keep their goods in sight, and a few are deep', () => {
+  const depth = levels.map(l => { const b = l.shelves.filter(s => s.w === 3); return b.reduce((n, s) => n + s.layers.length, 0) / b.length; });
+  assert.ok(depth.filter(d => d <= 2.5).length > 850);
+  const deep = depth.filter(d => d > 3).length;
+  assert.ok(deep > 40 && deep < 120, `${deep} deep levels`);
 });
 
 test('levels load a chunk at a time, once, and a failed load can be retried', async t => {

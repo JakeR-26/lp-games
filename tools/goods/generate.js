@@ -18,7 +18,7 @@ const curve = (points, n) => {
   const [[a, p], [b, q]] = [points[i - 1], points[i]];
   return p + (q - p) * clamp((n - a) / (b - a), 0, 1);
 };
-const SETS = [[1, 3], [2, 7], [4, 9], [10, 13], [20, 14], [50, 16], [100, 20], [300, 24], [600, 27], [1000, 30]];
+const SETS = [[1, 3], [2, 7], [4, 9], [10, 13], [20, 14], [50, 16], [100, 18], [300, 21], [600, 23], [1000, 25]];
 
 // What makes a level more than sorting. Each twist has a level where it first appears, on its own.
 // After that levels take turns: some have none, most have one or two, and neighbours differ.
@@ -49,6 +49,23 @@ const TWISTS = (() => {
   return all;
 })();
 
+// How a level feels. Most of the goods should be in plain sight, so that players plan rather than dig:
+//   wide has many shelves and little behind them, even sits in between, and deep, now and then, is a few tall stacks.
+//   cells is the most cabinets, layers the most goods one behind another, each the goods per cabinet to aim for.
+const FEELS = {
+  wide: { cells: 15, layers: 2, each: 4.7 },
+  even: { cells: 12, layers: 3, each: 5.9 },
+  deep: { cells: 8, layers: 5, each: 9.5 },
+};
+const FEEL = (() => {
+  const all = [], r = rng(SEED + 9);
+  for (let n = 0; n <= 2000; n++) {
+    const x = r(), settled = n >= 20 && !Object.values(FIRST).includes(n);
+    all.push(!settled ? 'even' : x < 0.12 && !all.slice(-5).includes('deep') ? 'deep' : x < 0.58 ? 'wide' : 'even');
+  }
+  return all;
+})();
+
 /** What level n should be like. The tenth of every ten is hard, the one after it is a rest. */
 function plan(n, r) {
   const pos = n % 10, hard = pos === 0, rest = pos === 1 && n > 10;
@@ -57,12 +74,12 @@ function plan(n, r) {
   const normal = curve([[1, 1], [10, 0.97], [50, 0.9], [200, 0.82], [1000, 0.72]], n) + (5 - pos) * 0.012;
   const want = n < 4 ? 1 : hard ? curve([[10, 0.88], [50, 0.72], [200, 0.55], [1000, 0.45]], n)
     : rest ? curve([[10, 1], [200, 0.95], [1000, 0.9]], n) : normal;
-  const maxLayers = n < 2 ? 1 : n < 4 ? 2 : n < 40 ? 3 : n < 100 ? 4 : 5;
-  return { n, hard, rest, sets, twists: TWISTS[n], want: Math.min(want, 1), maxLayers };
+  const feel = FEEL[n], maxLayers = n < 2 ? 1 : n < 4 ? 2 : FEELS[feel].layers;
+  return { n, hard, rest, feel, most: sets, sets, twists: TWISTS[n], want: Math.min(want, 1), maxLayers };
 }
 
 function pickLayout(p, r) {
-  const { n, sets } = p, items = sets * 3;
+  const { n } = p, feel = FEELS[p.feel];
   const has = k => p.twists.includes(k);
   const disp = !has('chute') ? 0 : n < 40 ? 1 : 1 + Math.floor(r() * (n > 150 && !p.twists.some(k => MOVING.includes(k)) ? 3 : 2));
   const locks = !has('lock') ? 0 : n < 40 ? 1 : 1 + Math.floor(r() * (n > 200 && !has('pair') ? 3 : 2));
@@ -73,11 +90,13 @@ function pickLayout(p, r) {
     return { dir: side ? 'v' : 'h', len, goods: Math.round(len * (0.7 + r() * 0.18)) };
   });
   const stripGoods = strips.reduce((a, b) => a + b.goods, 0);
-  const rest = items - queue.reduce((a, b) => a + b, 0) - stripGoods;
-  const deep = n < 2 ? 0.8 : curve([[2, 1.15], [10, 1.6], [30, 1.8], [100, 2], [400, 2.25], [1000, 2.4]], n) + (r() - 0.5) * 0.5 + (p.hard && n > 20 ? 0.3 : 0);
-  // Few enough cabinets that goods stay big on a phone. Fuller levels stack more goods behind instead.
-  const most = (has('pair') ? 8 : strips.length ? 10 : 12) - Math.ceil(disp / 2);
-  const shelves = clamp(Math.round(rest / (deep * 2.5)), n < 2 ? sets + 1 : 5, most);
+  // Moving rows take up room too, so there are fewer cabinets beside them, but always few enough that goods stay big on a phone.
+  const most = feel.cells - (p.feel === 'deep' ? 0 : has('pair') ? 4 : has('side') ? 3 : strips.length ? 2 : 0) - Math.ceil(disp / 2);
+  const extra = queue.reduce((a, b) => a + b, 0) + stripGoods;
+  p.sets = n < 20 ? p.most : Math.min(p.most, Math.floor((most * feel.each + extra) / 3));
+  const rest = p.sets * 3 - extra;
+  const each = n < 2 ? 2 : n < 20 ? curve([[2, 2.9], [10, 4], [20, 4.4]], n) : feel.each * (0.92 + r() * 0.12) * (p.feel === 'deep' ? 1 : curve([[20, 0.74], [150, 0.97]], n));
+  const shelves = clamp(Math.round(rest / each), n < 2 ? p.sets + 1 : 6, most);
   if (rest < shelves * 1.5) return pickLayout(p, r);
   return { disp, locks, queue, shelves, rest, strips };
 }
@@ -233,7 +252,7 @@ function make(n, again = 0) {
     let rate = winRate(shelves, r, 24);
     if (Math.abs(rate - p.want) < 0.15) rate = (rate * 24 + winRate(shelves, r, 96) * 96) / 120;
     const off = Math.abs(rate - p.want);
-    if (rate >= floor && (!best || off < best.off)) best = { shelves, rate, off, rows };
+    if (rate >= floor && (!best || off < best.off)) best = { shelves, rate, off, rows, sets: p.sets };
     if (off < 0.04) break;
     if (rate < p.want) { spread *= 0.88; if (attempt % 2) free++; }
     else { spread = Math.min(3, spread * 1.2); if (attempt % 2) free = Math.max(n < 30 ? 3 : 2, free - 1); }
@@ -242,6 +261,7 @@ function make(n, again = 0) {
   if (!best) throw new Error(`Level ${n}: nothing good enough (${p.twists})`);
   const { shelves } = best;
   p.rows = best.rows;
+  p.sets = best.sets;
   const log = solve(shelves, r, 40);
   if (!log && again < 5) return make(n, again + 1);
   if (!log) throw new Error(`Level ${n}: no solution`);
@@ -259,7 +279,8 @@ function make(n, again = 0) {
   return {
     n, text, shape: shapeOf(shelves), solution: moves.map(v => MOVE_CHARS[v]).join(''),
     stats: {
-      n, twists: p.twists.join('+'), win: +best.rate.toFixed(2), want: +p.want.toFixed(2), items: p.sets * 3, shelves: shelves.length,
+      n, feel: p.feel, twists: p.twists.join('+'), win: +best.rate.toFixed(2), want: +p.want.toFixed(2), items: p.sets * 3, shelves: shelves.length, still: shelves.filter(s => s.w === 3).length,
+      layers: shelves.filter(s => s.w === 3).reduce((a, s, _, all) => a + s.layers.length / all.length, 0),
       free: shelves.reduce((a, s) => a + (s.w === 3 ? s.layers[0].filter(v => !v).length : 0), 0), moves: log.length / 2, t: +text.split(',')[0],
     },
   };
@@ -292,6 +313,10 @@ if (!isMainThread) {
       const l = stats.filter(s => f(s) && s.n > a && s.n <= a + 200);
       if (l.length) console.log(name, a + 1, 'win', avg(l, 'win'), 'min', Math.min(...l.map(s => s.win)), 'worst miss', Math.max(...l.map(s => Math.abs(s.win - s.want))).toFixed(2), 'items', avg(l, 'items'), 'free', avg(l, 'free'));
     }
+  }
+  for (const name of Object.keys(FEELS)) {
+    const l = stats.filter(s => s.feel === name && s.n >= 20);
+    if (l.length) console.log(name, l.length, 'cabinets', avg(l, 'still'), 'layers', avg(l, 'layers'), 'items', avg(l, 'items'), 'worst miss', Math.max(...l.map(s => Math.abs(s.win - s.want))).toFixed(2));
   }
   const uses = {};
   stats.forEach(s => (s.twists || 'none').split('+').forEach(k => { uses[k] = (uses[k] || 0) + 1; }));
