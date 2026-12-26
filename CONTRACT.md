@@ -1,0 +1,88 @@
+# How this site is put together
+
+Two ad-free puzzle games on one page: **Shelf Sort** (`goods/`, plays like the goods-sorting apps) and
+**Join the Dots** (`flow/`, plays like the line-joining apps). Static files, no build step, no libraries, no
+network calls beyond our own files. Hosted on GitHub Pages at `/lp-games/`, so **every URL is relative**.
+Use our own names and artwork; never the original apps' names, logos, art or sounds.
+
+## Who it is for
+Someone who loves these games and hates their ads. Mostly played on a phone, saved to the home screen like an
+app, also on iPad (both ways up) and desktop with a mouse. No ads, purchases, lives, energy, streak pressure or nags.
+Every booster and hint is free. UK English in all wording, short and plain.
+
+## Rules for every file
+- **Efficient.** Plain ES modules and CSS. Animate only `transform` and `opacity`. No timers or animation frames
+  running while nothing moves. Build DOM once and update it; no full re-render per move. Pointer handlers do
+  no layout reads beyond a cached rect. Aim for well under 25 KB per module; load level data only when needed.
+- Sizes to support: 320x568, 375x667, 390x844, 430x932, 820x1180, 1180x820, 1440x900. No page scroll while
+  playing; the board is as large as fits. Respect safe areas. Touch targets 44px where possible.
+- Pointer Events, `touch-action: none` on boards only. No hover-only features. No text selection or long-press menus on boards.
+- Leaving the page (`visibilitychange`) pauses clocks. Use `reducedMotion()`.
+- `shared/` and both `engine.js` files belong to the lead. If you find a bug there, report it, do not edit.
+- Style: `h()` from `shared/ui.js` for DOM, `load/save/update/settings/buzz` from `shared/store.js` for data.
+  Short comments that say why. Every module is a named export, no globals. A `destroy()` removes every listener.
+- Edit only the files you own. Do not run git. Do not install packages into the repo.
+
+## Shelf Sort (`goods/`)
+Rules and level format: header of `goods/js/engine.js`. Levels are numbered from 1.
+
+| File | Exports |
+|---|---|
+| `levels/index.json` | `{ "count": N, "chunk": 100 }` |
+| `levels/1.json`, `2.json`, ... | arrays of 100 levels each: levels 1-100, 101-200, ... |
+| `js/levels.js` | `levelCount(): Promise<number>`, `getLevel(n): Promise<level>`, `usesOf(level): string[]` (owner: levels) |
+| `js/items/a.js`, `b.js` | `export default { id: '<svg ...>' }` |
+| `js/items.js` | `ITEM_IDS`, `itemURL(id)` (cached data: URL), `itemName(id)` (lead) |
+| `js/view.js` + `css/board.css` | `createView(host, level, g) -> view` |
+| `js/input.js` | `attachInput(view, { canTake(pos), canMove(from,to), onMove(from,to), onLift(pos) }) -> { setEnabled(bool), destroy() }` |
+| `js/game.js` + `css/game.css` | `startLevel(root, n, { onExit(), onNext(n) }) -> { destroy() }` |
+| `js/main.js`, `index.html` | routes `#/` map and `#/level/12` |
+| `js/map.js` + `css/map.css` | `showMap(root, { onPlay(n) }) -> { destroy() }` |
+| `js/progress.js` | `getProgress() -> { top, stars: { [n]: 1..3 } }`, `recordWin(n, stars)`, `skipLevel(n)`, `isOpen(n)` (owner: map) |
+| `js/boosters.js` + `css/boosters.css` | `createBoosters(host, ctx) -> { refresh(), destroy() }`, `findHint(g) -> {from,to}[] or null` |
+| `js/sound.js` | `play(name)` for `lift drop match reveal unlock win lose tick booster nope`, `unlockAudio()` |
+| `js/tutorial.js` + `css/tutorial.css` | `maybeTutorial(n, { host, view, g }) -> { onEvents(events), destroy() } or null` |
+
+`view`: `el`, `hitTest(clientX, clientY) -> {shelf,slot}|null` (forgiving: nearest slot of the shelf under the point,
+preferring a free one when an item is lifted), `itemEl(pos)`, `slotEl(pos)`, `lift(pos)`, `dragTo(clientX, clientY)`,
+`drop(accepted)` (flies back when not accepted), `select(pos|null)`, `hint(from, to)`, `clearHint()`,
+`apply(events, g): Promise` (animates engine events; play stays responsive, never blocks input),
+`sync(g)` (jump to state, for undo/shuffle), `resize()`, `destroy()`.
+
+Boosters `ctx`: `{ getGame(), run(fn), freeze(seconds), addTime(seconds), view, getN() }`. `run(fn)` calls `fn(g)`, which returns
+engine events or `true`, then updates the view, clock and win/lose state. Boosters: Undo (unlimited), Hint, Remove a set,
+Shuffle, Freeze 30 s. Each except Undo has 3 uses per attempt, free, refilled on every attempt.
+
+Clock: `settings.timer` on = countdown from `level.t`, starting on the first move; off = relaxed, no clock.
+Stars: with a clock, 3 when at least 40% of the time is left, 2 at 15%, else 1. Relaxed always gives 3.
+Out of time: "+60 seconds" (free, any number of times), "Try again", "Skip level". Stuck: offers Undo, Shuffle, Try again.
+
+## Join the Dots (`flow/`)
+Rules and level format: header of `flow/js/engine.js`.
+
+| File | Exports |
+|---|---|
+| `levels/packs-a.json`, `packs-b.json` | `[{ id, name, group, size, count }]` in play order (a: square boards, b: bridges and shapes) |
+| `levels/<pack id>.json` | array of levels |
+| `levels/daily.json` | `{ start: "2026-12-26", levels: [...] }` at least 370, sizes mixed 6 to 9, repeating after the end |
+| `js/levels.js` | `getPacks(): Promise<pack[]>` (merges both lists), `getPack(id): Promise<level[]>` (lead) |
+| `js/palette.js` | `COLOURS: [{ hex, name, letter }]`, at least 18, first 8 as far apart as possible (owner: sound) |
+| `js/view.js` + `css/board.css` | `createView(host, level, g) -> view` |
+| `js/input.js` | `attachInput(view, { onBegin(cell) -> bool, onDrag(cell), onEnd() }) -> { setEnabled(bool), destroy() }` |
+| `js/game.js` + `css/game.css` | `createBoard(host, level, { onWin(result), onChange(g) }) -> { g, view, undo(), restart(), hint(), setEnabled(bool), destroy() }` and `startLevel(root, { pack, index, level, title, onExit(), onNext(), onPrev(), onWin(result) }) -> { destroy() }` where `result = { moves, best: pairs }` |
+| `js/main.js`, `index.html` | routes `#/`, `#/pack/<id>`, `#/pack/<id>/<n>`, `#/trial`, `#/daily`, `#/daily/2026-12-26` |
+| `js/packs.js` + `css/packs.css` | `showHome(root, nav)`, `showPack(root, id, nav)`, both `-> { destroy() }`; `nav(hash)` |
+| `js/progress.js` | `getBest(packId, index)`, `recordWin(packId, index, result)`, `packDone(packId) -> { done, perfect }`, `nextUnsolved(packId, count)` (owner: packs) |
+| `js/trial.js` + `css/trial.css` | `showTrial(root, nav) -> { destroy() }` |
+| `js/daily.js` + `css/daily.css` | `showDaily(root, nav)`, `playDaily(root, date, nav)`, both `-> { destroy() }` |
+| `js/sound.js` | `play(name)` for `begin step connect cut win nope tick`, `unlockAudio()` |
+| `js/tutorial.js` + `css/tutorial.css` | `maybeTutorial({ host, view, g, level }) -> { onChange(g), destroy() } or null` |
+
+`view`: `el`, `cellAt(clientX, clientY) -> cell|null` (clamps to the nearest cell while dragging), `render(g)`
+(cheap: touch only lines that changed), `pulse(colour)`, `celebrate()`, `finger(clientX, clientY)|finger(null)` (soft glow
+under the finger while drawing), `resize()`, `destroy()`. With `settings.labels` on, dots show their letter.
+Every level in every pack is open from the start. A "perfect" solve uses exactly as many moves as there are colours.
+
+## Tests
+`npm test` runs `tests/*.test.js` with Node's own runner, no packages. Browser checks are throwaway scripts kept in `/tmp`,
+using Playwright: `NODE_PATH=/opt/node22/lib/node_modules`, `require('playwright')` in a `.cjs` file, `chromium.launch()`.

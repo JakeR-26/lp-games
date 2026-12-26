@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../goods/js/engine.js';
+
+const lvl = shelves => ({ t: 60, cols: 3, rows: 1, shelves: shelves.map((s, x) => ({ x, y: 0, w: 3, ...s })) });
+const at = (shelf, slot) => ({ shelf, slot });
+const types = ev => ev.map(e => e.type);
+
+test('three alike clear, the next layer comes forward, and the level can be won', () => {
+  const g = G.createGame(lvl([{ layers: [['a', 'a', null], ['b', 'b', null]] }, { layers: [['a', 'b', null]] }]));
+  assert.deepEqual(types(G.move(g, at(1, 0), at(0, 2))), ['move', 'match', 'reveal']);
+  assert.deepEqual(types(G.move(g, at(1, 1), at(0, 2))), ['move', 'match', 'win']);
+});
+test('occupied slots, dispensers and locked shelves refuse items', () => {
+  const g = G.createGame(lvl([{ layers: [['a', 'b', null]] }, { w: 1, layers: [['a'], ['a']] }, { lock: 1, layers: [['b', 'b', null]] }]));
+  assert.equal(G.move(g, at(0, 0), at(0, 1)), null);
+  assert.equal(G.move(g, at(0, 0), at(1, 0)), null);
+  assert.equal(G.move(g, at(0, 0), at(2, 2)), null);
+  assert.equal(G.move(g, at(2, 0), at(0, 2)), null);
+});
+test('a match opens a lock', () => {
+  const g = G.createGame(lvl([{ layers: [['a', 'a', null]] }, { layers: [['a', null, null]] }, { lock: 1, layers: [['b', 'b', 'c']] }]));
+  assert.ok(types(G.move(g, at(1, 0), at(0, 2))).includes('unlock'));
+  assert.equal(G.isLocked(g, 2), false);
+});
+test('a full board is stuck; undo goes back', () => {
+  const g = G.createGame(lvl([{ layers: [['a', 'b', null]] }, { w: 1, layers: [['c'], ['d']] }]));
+  assert.ok(types(G.move(g, at(1, 0), at(0, 2))).includes('stuck'));
+  assert.ok(G.undo(g));
+  assert.equal(G.itemAt(g, at(0, 2)), null);
+  assert.equal(G.itemAt(g, at(1, 0)), 'c');
+});
+test('boosters keep sets whole', () => {
+  const g = G.createGame(lvl([{ layers: [['a', 'b', 'a'], ['b', 'a', 'b']] }, { layers: [[null, null, null]] }]));
+  G.shuffle(g, () => 0.3);
+  assert.equal(G.remaining(g), 6);
+  G.removeSet(g, 'a');
+  assert.equal(G.remaining(g), 3);
+  assert.ok(g.shelves.every(s => s.layers.length >= 1));
+});

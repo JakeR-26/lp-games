@@ -1,0 +1,34 @@
+/* Shared look for the hub and both games. Per-game CSS overrides --accent and --bg. */
+:root {
+  --ink: #2b2140; --ink-soft: #6d6285; --paper: #fffaf2; --line: #e8dccb;
+  --accent: #d9482b; --accent-ink: #fff; --bg: #f7ecdc; --good: #1f8a5b;
+  --radius: 18px; --shadow: 0 2px 0 rgb(43 33 64 / .12), 0 8px 24px rgb(43 33 64 / .10);
+  --font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, Nunito, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font: 500 17px/1.4 var(--font); color: var(--ink); background: var(--bg);
+  -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+h1, h2, h3 { line-height: 1.15; margin: 0; text-wrap: balance; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.lp-btn {
+  min-height: 48px; padding: 10px 20px; border: 2px solid var(--line); border-radius: 999px;
+  background: var(--paper); font-weight: 700;
+}
+.lp-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.lp-btn:active { transform: translateY(2px); }
+.lp-btn:disabled { opacity: .45; cursor: default; }
+.lp-icon-btn { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--paper); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.lp-icon-btn svg { width: 22px; height: 22px; }
+.lp-dialog { border: 0; border-radius: 26px; background: var(--paper); color: var(--ink); width: min(360px, calc(100vw - 32px)); padding: 26px 22px 20px; text-align: center; box-shadow: 0 24px 80px rgb(20 10 40 / .35); }
+.lp-dialog::backdrop { background: rgb(30 20 50 / .5); }
+.lp-dialog-body { margin: 12px 0 20px; color: var(--ink-soft); }
+.lp-dialog-actions { display: grid; gap: 10px; }
+.lp-toggle { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 48px; text-align: left; color: var(--ink); }
+.lp-toggle input { width: 24px; height: 24px; accent-color: var(--accent); }
+.lp-toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px; z-index: 50; max-width: calc(100vw - 32px); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
