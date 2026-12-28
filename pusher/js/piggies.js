@@ -1,16 +1,17 @@
 // PIGGIES: a mock-up of a coin pusher with letters to light and tickets to win. Shape: piggies-machine.js.
-import { h, dialog } from '../../shared/ui.js';
+import { h, dialog, reducedMotion } from '../../shared/ui.js';
 import { load, save, update, settings, buzz } from '../../shared/store.js';
 import { tickets, addTickets } from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
 import { PIG, LETTERS, SLOTS, laneAt, launch, knock, PASS_S, STUCK_S } from './piggies-machine.js';
 import { createView } from './view.js';
 import { BEDS } from './start.js';
-import { unlockAudio, clink, win, chime } from './sound.js';
+import { unlockAudio, clink, win, chime, bang, count } from './sound.js';
+import { createFireworks } from './fireworks.js';
 
 // The rules to change first.
 const PAYS = [5, 3, 2, 1, 2, 3, 5];     // tickets for lighting P I G G I E S: the letters at the sides are harder to reach
-const JACKPOT = 50, GROWS = 3;            // what the jackpot starts at, and how many coins make it go up by one
+const JACKPOT = 200, GROWS = 3;            // what the jackpot starts at, and how many coins make it go up by one
 
 const KEY = 'piggies', BED = 1, START = 100, TOP_UP = 50, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .3;
 const root = document.getElementById('app');
@@ -24,9 +25,10 @@ const speaker = h('button', { class: 'lp-icon-btn', type: 'button', onclick: () 
 const menu = h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Your score', html: icon('<path d="M4 7h16M4 12h16M4 17h16"/>'), onclick: openMenu });
 const note = h('div', { class: 'tf-note high' }), prize = h('div', { class: 'tf-prize', 'aria-live': 'polite' });
 const bar = h('div', { class: 'tf-top' }, back, pot, stubs, h('div', { class: 'tf-gap' }), speaker, menu);
-root.append(stage, bar, note, prize);
+const sky = h('canvas', { class: 'tf-sky', 'aria-hidden': 'true' }), fireworks = createFireworks(sky);
+root.append(stage, bar, note, sky, prize);
 
-let physics, world, view, state, frame = 0, last = 0, owed = 0, touched = 0, resting = false, dirty = false, saved = 0, said = null, ready = 0, picked = -1;
+let physics, world, view, state, frame = 0, last = 0, owed = 0, touched = 0, resting = false, dirty = false, saved = 0, said = null, ready = 0, picked = -1, party = null;
 const above = new Map();                 // coins on the way down that have not reached the letters yet
 
 function paintSound() {
@@ -64,13 +66,51 @@ function keep() {
 }
 
 function bump(el) { el.classList.remove('won'); void el.offsetWidth; el.classList.add('won'); }
-function show(big, small, jackpot) {
-  prize.replaceChildren(h('div', { class: jackpot ? 'jackpot' : '' }, h('b', {}, big), h('span', {}, small)));
+function show(big, small) {
+  if (!party) prize.replaceChildren(h('div', {}, h('b', {}, big), h('span', {}, small)));
+}
+
+// The jackpot is won and saved at once. The party only shows it: the sign runs down to nothing while the tickets run up.
+const WAIT_S = 1, TICK_S = .05, COUNT_S = 5, HOLD_S = 2.2;
+/** amount: what the sign runs down from. total: how many tickets to end on. */
+function celebrate(amount, total) {
+  const sum = h('span', { 'aria-hidden': 'true' }, '0 tickets');
+  party = { amount, total, left: amount, sum, time: 0, tick: WAIT_S, rocket: 0, done: Infinity };
+  prize.replaceChildren(h('div', { class: 'jackpot', 'aria-label': `Jackpot! ${amount} tickets` }, h('b', {}, 'Jackpot!'), sum));
+  view.jackpot(amount); paint(); chime(2); buzz([80, 60, 80, 60, 200]);
+}
+function celebrating(dt) {
+  const p = party;
+  p.time += dt;
+  if (p.left && p.time >= p.tick) {
+    p.tick = p.time + TICK_S;
+    p.left = Math.max(0, p.amount - Math.ceil(p.amount * Math.min(1, (p.time - WAIT_S + TICK_S) / COUNT_S)));
+    view.jackpot(p.left); count(1 - p.left / p.amount);
+    p.sum.textContent = `${p.amount - p.left} tickets`; won.textContent = p.total - p.left;
+    if (!p.left) {
+      p.done = p.time + HOLD_S; chime(2); bump(stubs); p.sum.parentNode.classList.add('full');
+      if (!reducedMotion()) for (let i = 0; i < 5; i++) fireworks.launch(bang);
+    }
+  }
+  if (p.left && p.time >= p.rocket && !reducedMotion()) { p.rocket = p.time + .3 + Math.random() * .25; fireworks.launch(bang); }
+  if (p.time >= p.done) endParty();
+}
+function endParty() {
+  if (!party) return;
+  party = null; prize.replaceChildren(); view.jackpot(state.jackpot); paint();
+}
+/** The letters while the jackpot pays: all lit, with a dark one running along. */
+const chase = LETTERS.map(() => true);
+function lights() {
+  if (!party) return state.lit;
+  const dark = reducedMotion() ? -1 : Math.floor(party.time * 9) % LETTERS.length;
+  chase.forEach((_, i) => { chase[i] = i !== dark; });
+  return chase;
 }
 function paint() {
   money.textContent = `\u00a3${(state.pot * 2 / 100).toFixed(2)}`;
   pot.setAttribute('aria-label', `${state.pot} coins`);
-  won.textContent = tickets();
+  won.textContent = party ? party.total - party.left : tickets();
   stubs.setAttribute('aria-label', `${tickets()} tickets`);
   const say = resting ? 'rest' : !state.pot ? 'empty' : state.dropped < 3 ? 'how' : null;
   if (say === said) return;
@@ -80,13 +120,15 @@ function paint() {
   if (say === 'empty') note.replaceChildren(h('button', { class: 'lp-btn primary', type: 'button', onclick: () => { unlockAudio(); wake(); state.pot += TOP_UP; dirty = true; paint(); } }, 'Have another \u00a31 of 2ps, free'));
 }
 
+let rehearse = new URLSearchParams(location.search).has('celebrate');   // piggies.html?celebrate: the first coin sets off the party, with no tickets won
 function insert(slot) {
   if (!state.pot || world.time < ready) return;
   const i = world.throwIn(launch(slot, Math.random));
   if (i < 0) return;
   above.set(i, world.time + STUCK_S); ready = world.time + GAP_S;
   state.pot--; state.dropped++; dirty = true; paint();
-  if (state.dropped % GROWS === 0) view.jackpot(++state.jackpot);
+  if (state.dropped % GROWS === 0) { state.jackpot++; if (!party) view.jackpot(state.jackpot); }
+  if (rehearse) { rehearse = false; celebrate(state.jackpot, tickets() + state.jackpot); }
 }
 /** A coin has come down through a lane. */
 function through(lane) {
@@ -97,9 +139,12 @@ function through(lane) {
   if (!state.lit[n]) { show(LETTERS[n], 'switched off'); chime(0); return; }
   let got = PAYS[n];
   if (state.lit.every(Boolean)) {
-    got += state.jackpot; state.jackpots++; state.lit.fill(false); view.jackpot(state.jackpot = JACKPOT);
-    show('Jackpot!', `${got} tickets`, true); chime(2); buzz(60);
-  } else { show(LETTERS[n], `${got} ticket${got === 1 ? '' : 's'}`); chime(1); buzz(15); }
+    const jackpot = state.jackpot;
+    got += jackpot; state.jackpots++; state.lit.fill(false); state.jackpot = JACKPOT;
+    addTickets(got); state.tickets += got; keep(); celebrate(jackpot, tickets());
+    return;
+  }
+  show(LETTERS[n], `${got} ticket${got === 1 ? '' : 's'}`); chime(1); buzz(15);
   addTickets(got); state.tickets += got; paint(); bump(stubs);
 }
 const sL = Math.sin(M.lean), cL = Math.cos(M.lean);
@@ -121,16 +166,19 @@ async function openMenu() {
     actions: [{ label: 'Keep playing', value: null, primary: true }, { label: 'Start again', value: 'reset' }],
   });
   if (go !== 'reset') return;
+  endParty();
   state = { ...fresh(), pot: START }; build(); keep(); wake(); paint(); view.jackpot(state.jackpot);
 }
 
 const held = () => picked < 0 || !state.pot ? null : { x: SLOTS[picked], y: -6.6, z: -2.9, q: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] };
-const draw = () => view.draw(world, held(), state.lit);
+const draw = () => view.draw(world, held(), lights());
 function tick(now) {
   frame = requestAnimationFrame(tick);
-  owed = Math.min(BUSY, owed + Math.min(.25, (now - last) / 1000)); last = now;
+  const dt = Math.min(.25, (now - last) / 1000);
+  owed = Math.min(BUSY, owed + dt); last = now;
   while (owed >= STEP) { world.step(); if (above.size) watch(); owed -= STEP; }
-  draw();
+  if (party) { touched = now; celebrating(dt); }
+  draw(); fireworks.step(dt);
   if (dirty && now - saved > 8000) keep();
   if (now - touched > IDLE_S * 1000) { resting = true; stop(); keep(); paint(); }
 }
@@ -149,7 +197,7 @@ function wake() {
 function begin() {
   const old = load(KEY, null), have = load('pusher', null)?.pot;
   state = { ...(old?.bed === BED && Array.isArray(old.coins) && old.lit?.length === 7 ? old : fresh()), pot: have >= 0 ? have : START };
-  state.jackpot ??= JACKPOT;
+  state.jackpot = Math.max(JACKPOT, state.jackpot || 0);
   build(); paintSound(); paint(); view.jackpot(state.jackpot);
   let finger = null;
   stage.addEventListener('pointerdown', e => {
@@ -178,14 +226,14 @@ function begin() {
     if (slot < 0 || e.repeat || document.querySelector('dialog[open]')) return;
     unlockAudio(); if (!wake()) insert(slot);
   });
-  new ResizeObserver(() => { view.resize(bar.offsetHeight, 6); draw(); }).observe(stage);
+  new ResizeObserver(() => { fireworks.resize(); view.resize(bar.offsetHeight, 6); draw(); }).observe(stage);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); keep(); } else run(); });
   addEventListener('pagehide', keep);
   stage.addEventListener('webglcontextlost', e => { e.preventDefault(); stop(); keep(); });
   stage.addEventListener('webglcontextrestored', () => location.reload());
   touched = performance.now();
   view.resize(bar.offsetHeight, 6); run();
-  if (new URLSearchParams(location.search).has('debug')) window.tf = { get world() { return world; }, get state() { return state; }, view, stop, insert, watch, through, draw };
+  if (new URLSearchParams(location.search).has('debug')) window.tf = { get world() { return world; }, get state() { return state; }, view, stop, insert, watch, through, draw, get party() { return party; } };
 }
 
 const sorry = text => root.replaceChildren(h('p', { class: 'tf-message' }, text));

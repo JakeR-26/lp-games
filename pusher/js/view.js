@@ -157,7 +157,6 @@ function topAndSlots(M, quad, box) {
     quad([l, b.y, b.z], [l, d.y, d.z], [r, d.y, d.z], [r, b.y, b.z], CREAM);
   }
   quad([-W, low[0], low[1] - .1], [W, low[0], low[1] - .1], [W, high[0], high[1] - 1], [-W, high[0], high[1] - 1], TEAL);
-  quad([-W, high[0], high[1] - 1], [W, high[0], high[1] - 1], [W, high[0], high[1] + SIGN], [-W, high[0], high[1] + SIGN], RED, 3, PIG_PART.sign);
   quad([-G, high[0], high[1] + SIGN], [G, high[0], high[1] + SIGN], [G, high[0] + 1, high[1] + 22], [-G, high[0] + 1, high[1] + 22], DARK);
   // A sloping front with three slots.
   const { y, z, dy, dz } = CONSOLE, at = (t, up) => [y + dy * t + up * .4, z + dz * t + up];
@@ -171,6 +170,11 @@ function topAndSlots(M, quad, box) {
 /** The sloping front the slots are in: its top edge, and how it runs down towards the player. */
 const PLATE = 2.9;                                     // half the width of a slot's plate
 const CONSOLE = { y: -3.6, z: -2.4, dy: -5.4, dz: -2.4 };
+function signMesh(M) {
+  const { v, quad } = mesher(), W = M.halfW, [y, z] = M.top.high;
+  quad([-W, y, z - 1], [W, y, z - 1], [W, y, z + SIGN], [-W, y, z + SIGN], RED, 3, [0, 0, 1, 1]);
+  return new Float32Array(v);
+}
 function machineMesh(M) {
   const PARTS = M.top ? PIG_PART : PART;
   const { v, quad, box } = mesher(), W = M.halfW, G = W + M.gutterW, F = -M.frontY, B = M.back, end = topOf(M);
@@ -280,7 +284,7 @@ export function createView(canvas, M = CLASSIC) {
     attr(0, 3, 12, 0); attr(1, 3, 12, 3); attr(2, 4, 12, 6); attr(3, 2, 12, 10);
     return { a, n: data.length / 12 };
   };
-  const machine = solid(machineMesh(M)), shelf = solid(shelfMesh(M)), clear = M.top && solid(clearMesh(M)), letters = M.top && solid(letterMesh(M));
+  const machine = solid(machineMesh(M)), shelf = solid(shelfMesh(M)), clear = M.top && solid(clearMesh(M)), letters = M.top && solid(letterMesh(M)), sign = M.top && solid(signMesh(M));
   gl.bindVertexArray(null);
 
   const texture = (unit, put) => {
@@ -294,6 +298,7 @@ export function createView(canvas, M = CLASSIC) {
   const face = coinTexture();
   texture(0, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, face.width, face.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, face.data));
   texture(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, M.top ? pigArt([...'PIGGIES']) : machineArt()));
+  if (M.top) texture(3, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pigSign(0)));
   gl.activeTexture(gl.TEXTURE2);
   const depth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depth);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
@@ -391,6 +396,7 @@ export function createView(canvas, M = CLASSIC) {
     gl.useProgram(box.p); gl.uniform1f(box.u.uSlide, 0);
     gl.bindVertexArray(letters.a);
     for (let i = 0; i < 7; i++) gl.drawArrays(gl.TRIANGLES, (i * 2 + (lit?.[i] ? 1 : 0)) * 6, 6);
+    gl.uniform1i(box.u.uArt, 3); gl.bindVertexArray(sign.a); gl.drawArrays(gl.TRIANGLES, 0, sign.n); gl.uniform1i(box.u.uArt, 1);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.bindVertexArray(clear.a); gl.drawArrays(gl.TRIANGLES, 0, clear.n);
     gl.depthMask(true); gl.disable(gl.BLEND);
@@ -408,7 +414,7 @@ export function createView(canvas, M = CLASSIC) {
   }
   /** Show what the jackpot stands at. */
   function jackpot(n) {
-    gl.activeTexture(gl.TEXTURE1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, pigSign(n)); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.activeTexture(gl.TEXTURE3); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, pigSign(n)); gl.generateMipmap(gl.TEXTURE_2D);
   }
   return { resize, aim, slotAt, jackpot, draw, gl };
 }

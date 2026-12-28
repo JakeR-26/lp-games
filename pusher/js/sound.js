@@ -76,3 +76,21 @@ export function chime(kind) {
   });
   clearTimeout(idle); idle = setTimeout(rest, IDLE_MS);
 }
+/** One firework bursting: a thump and a crackle. */
+export function bang(x) {
+  if (!ctx || !settings.get('sound')) return;
+  last = 0; start(pick(clinks), .12, .5, x);
+  if (ctx.state !== 'running') return;
+  const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + .25);
+  g.gain.setValueAtTime(.4, t); g.gain.exponentialRampToValueAtTime(.001, t + .4);
+  o.connect(g).connect(out); o.start(t); o.stop(t + .42);
+}
+/** The jackpot counting: done runs from 0 to 1 and the note climbs with it. */
+export function count(done) {
+  if (ctx?.state !== 'running' || !settings.get('sound')) return;
+  const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'triangle'; o.frequency.value = 520 * 2 ** (done * 1.5);
+  g.gain.setValueAtTime(.11, t); g.gain.exponentialRampToValueAtTime(.001, t + .07);
+  o.connect(g).connect(out); o.start(t); o.stop(t + .08);
+}

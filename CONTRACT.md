@@ -43,6 +43,7 @@ Rules and level format: header of `goods/js/engine.js`. Levels are numbered from
 | `js/progress.js` | `getProgress() -> { top, stars: { [n]: 1..3 } }`, `recordWin(n, stars)`, `skipLevel(n)`, `isOpen(n)` (owner: map) |
 | `js/boosters.js` + `css/boosters.css` | `createBoosters(host, ctx) -> { refresh(), destroy() }`, `findHint(g) -> {from,to}[] or null` |
 | `piggies.html`, `js/piggies.js` | PIGGIES, a mock-up of the first proper machine: three slots, seven letters to light, tickets and a jackpot that grows. Rules and prizes are at the top of `js/piggies.js` |
+| `js/fireworks.js` | Fireworks for a jackpot. `piggies.html?celebrate` sets off the whole celebration with the first coin, winning nothing |
 | `js/piggies-machine.js` | Its shape, for the physics, the picture and the rules: `PIG`, the `LANES`, and `launch(slot)`, the throw from a slot onto the clear tray |
 | `js/sound.js` | `play(name)` for `lift drop match reveal unlock win lose tick booster nope`, `unlockAudio()` |
 | `js/tutorial.js` + `css/tutorial.css` | `maybeTutorial(n, { host, view, g }) -> { onEvents(events), destroy() } or null` |
