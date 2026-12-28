@@ -1,6 +1,6 @@
 // The character creator. Every choice shows at once on the character and is saved as it is made.
 // Locked clothes can be tried on: they show on the character but are only saved once they are unlocked.
-import { h } from '../../shared/ui.js';
+import { h, reducedMotion } from '../../shared/ui.js';
 import { buzz } from '../../shared/store.js';
 import { person } from './person.js';
 import { SLOTS, TABS, getLook, isOpen, randomLook, saveLook, tickets, unlock } from './wardrobe.js';
@@ -57,7 +57,7 @@ export function showCreator(root, { go }) {
   /** Redraws the little pictures. `except` is the row just used: its own pictures have not changed. */
   function pictures(except) {
     for (const g of tab.groups) if (g.box && g.slot !== except)
-      for (const label of options.querySelectorAll(`[data-slot="${g.slot}"] label`)) label.lastElementChild.innerHTML = person({ ...look, [g.slot]: label.firstElementChild.value }, g.box);
+      for (const label of options.querySelectorAll(`[data-slot="${g.slot}"] label`)) label.lastElementChild.innerHTML = person({ ...look, ...Object.fromEntries((g.without ?? []).map(s => [s, 'none'])), [g.slot]: label.firstElementChild.value }, g.box);
   }
   function pick(slot, id) {
     if (!isOpen(slot, id)) { tryOn(slot, id); return; }
@@ -69,7 +69,7 @@ export function showCreator(root, { go }) {
   }
   function fill() {
     options.replaceChildren(...tab.groups.map(g => h('fieldset', { 'data-slot': g.slot, class: g.box ? 'ar-styles' : 'ar-colours' }, h('legend', {}, g.name),
-      h('div', {}, SLOTS[g.slot].map(x => { const open = isOpen(g.slot, x.id); return h('label', { title: x.name },
+      h('div', {}, SLOTS[g.slot].map(x => { const open = isOpen(g.slot, x.id); return h('label', { title: x.name, class: g.box === 'side' && 'whole' },
         h('input', { type: 'radio', name: `ar-${g.slot}`, value: x.id, checked: look[g.slot] === x.id, 'aria-label': open ? x.name : `${x.name}, locked, ${count(x.tickets)}`,
           onchange: () => pick(g.slot, x.id) }),
         !open && h('em', { html: `${LOCK}${x.tickets}` }),
@@ -78,12 +78,12 @@ export function showCreator(root, { go }) {
   }
 
   const tabs = h('fieldset', { class: 'ar-tabs' }, h('legend', { class: 'ar-hidden' }, 'What to change'), TABS.map(t => h('label', {},
-    h('input', { type: 'radio', name: 'ar-tab', checked: t === tab, onchange: () => { if (trying) { takeOff(); me.innerHTML = person(look); } tab = t; fill(); options.scrollTop = 0; } }), h('span', {}, t.name))));
+    h('input', { type: 'radio', name: 'ar-tab', checked: t === tab, onchange: e => { e.target.parentElement.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); if (trying) { takeOff(); me.innerHTML = person(look); } tab = t; fill(); options.scrollTop = 0; } }), h('span', {}, t.name))));
   const page = h('main', { class: 'ar-creator' },
     h('header', {}, h('h1', {}, 'Your character'), purse, h('button', { class: 'lp-btn primary ar-done', type: 'button', onclick: () => { saveLook(look); go('#/'); } }, 'Done')),
     h('div', { class: 'ar-stage' }, me,
       h('div', { class: 'ar-tools' }, h('button', { class: 'lp-btn ar-small', type: 'button', html: `${DICE}Surprise me`, onclick: () => { change(randomLook()); fill(); } }), undo)),
-    h('div', { class: 'ar-panel' }, tabs, options, bar));
+    h('div', { class: 'ar-panel ar-choices' }, tabs, options, bar));
   root.append(page);
   me.innerHTML = person(look); paintPurse();
   me.addEventListener('click', () => { hop(me); wave(me); });

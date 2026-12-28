@@ -2,7 +2,7 @@
 import { h, settingsDialog } from '../../shared/ui.js';
 import { load } from '../../shared/store.js';
 import { person } from './person.js';
-import { getLook, hasLook, tickets } from './wardrobe.js';
+import { getLook, tickets } from './wardrobe.js';
 import { TICKET, count } from './creator.js';
 import { blinking, hop, wave } from './moves.js';
 
@@ -61,14 +61,15 @@ export function showMenu(root, { go }) {
   const page = h('main', { class: 'ar-menu' },
     h('header', {},
       h('a', { class: 'lp-icon-btn ar-back', href: '../', 'aria-label': 'All games', html: BACK }),
-      pot >= 0 && h('p', { class: 'ar-pot' }, h('b', {}, `\u00a3${(pot * 2 / 100).toFixed(2)}`), ' in 2ps'),
+      pot >= 0 && h('p', { class: 'ar-pot' }, h('b', {}, `\u00a3${(pot * 2 / 100).toFixed(2)}`), h('span', {}, ' in 2ps')),
       tickets() > 0 && h('p', { class: 'ar-pot ar-purse', 'aria-label': count(tickets()), html: `${TICKET}<b>${tickets()}</b>` }),
       h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Settings', html: SLIDERS, onclick: () => settingsDialog(['sound', 'haptics']) })),
     h('h1', { 'aria-label': 'Arcade', html: SIGN }),
     scene,
     h('nav', {},
       MODES.map(m => h('a', { class: 'lp-btn primary ar-play', href: m.href }, m.name)),
-      h('button', { class: 'lp-btn', type: 'button', onclick: () => go('#/character') }, hasLook() ? 'Change your character' : 'Make your character')));
+      h('div', {}, h('button', { class: 'lp-btn', type: 'button', onclick: () => go('#/character') }, 'Character'),
+        h('button', { class: 'lp-btn', type: 'button', onclick: () => go('#/shop') }, 'Ticket shop'))));
   root.append(page);
   const stop = blinking(me), hello = setTimeout(() => wave(me), 500);
   return { destroy() { stop(); clearTimeout(hello); page.remove(); } };
