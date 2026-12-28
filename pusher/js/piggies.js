@@ -5,7 +5,7 @@ import { h, dialog, reducedMotion } from '../../shared/ui.js';
 import { load, save, update, settings, buzz } from '../../shared/store.js';
 import { tickets, addTickets } from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
-import { PIG, LETTERS, LANES, SLOTS, laneAt, launch, knock, PASS_S, STUCK_S } from './piggies-machine.js';
+import { PIG, LETTERS, LANES, SLOTS, wayDown, launch, knock, STUCK_S } from './piggies-machine.js';
 import { createView } from './view.js';
 import { CABINET, BADGE, BUNDLE } from './piggies-cabinet.js';
 import { BADGES, BUNDLES, MOODS, badge, ticketPaper } from './piggies-art.js';
@@ -225,12 +225,10 @@ function through(lane) {
   tune([0, 4, 7].map(k => 440 * 2 ** ((on * 2 + k) / 12)));
   if (on === LETTERS.length - 1) show('One to go!', `for ${state.jackpot} tickets`);
 }
-const sL = Math.sin(M.lean), cL = Math.cos(M.lean);
 function watch() {
   for (const [i, late] of above) {
-    const p = i * 4, y = world.pos[p + 1] - M.back, z = world.pos[p + 2] - M.lipZ, off = z * sL - y * cL, s = y * sL + z * cL;
-    if (off < .5 && s < PASS_S && y > 0) { above.delete(i); through(laneAt(world.pos[p])); }
-    else if ((z < 0 && world.lin[p + 2] < 0) || (off > 2 && s < 2 && y < 0 && world.pos[p + 1] > 0)) above.delete(i);   // bounced out over the front of the glass
+    const lane = wayDown(world, i);
+    if (lane) { above.delete(i); if (lane !== 'out') through(lane); }
     else if (world.time > late) { knock(world, i, Math.random); above.set(i, world.time + STUCK_S); }
   }
 }

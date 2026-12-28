@@ -10,8 +10,16 @@ const FROM = 1.7, TO = 4.3, WALL = .08;                // lane walls: up the boa
 
 /** The lanes from left to right. letter is 0 to 6, or -1 for a way past. */
 export const LANES = Array.from({ length: 9 }, (_, i) => ({ from: i * LANE - M.halfW, to: (i + 1) * LANE - M.halfW, letter: i > 0 && i < 8 ? i - 1 : -1 }));
-export const laneAt = across => LANES.find(l => across < l.to) ?? LANES[LANES.length - 1];
-export const PASS_S = FROM + .5;   // a coin has gone through a lane when its middle gets this low
+const laneAt = across => LANES.find(l => across < l.to) ?? LANES[LANES.length - 1];
+const PASS_S = FROM + .5;          // a coin has gone through a lane when its middle gets this low
+const sL = Math.sin(M.lean), cL = Math.cos(M.lean);
+/** Where coin i has got to: the lane it has just come down through, 'out' if it fell in front of the glass, or null while it is on its way. */
+export function wayDown(w, i) {
+  const p = i * 4, y = w.pos[p + 1] - M.back, z = w.pos[p + 2] - M.lipZ, off = z * sL - y * cL, up = y * sL + z * cL;
+  if (w.lin[p + 2] >= 0) return null;                    // still rising from its slot, in front of the glass
+  if (off < .5 && up < PASS_S && y > 0) return laneAt(w.pos[p]);
+  return z < 0 || (off > 2 && up < 2 && y < 0) ? 'out' : null;
+}
 
 const pegs = LANES.slice(1).map(l => ({ x: l.from, s: FROM, to: TO, r: WALL }));
 // Four rows of pegs, a lane apart. Bumps on the side walls turn coins back in, or nearly half of an outer slot's coins

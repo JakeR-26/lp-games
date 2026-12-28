@@ -1,24 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createWorld, M } from '../pusher/js/physics.js';
+import { createWorld } from '../pusher/js/physics.js';
 import { BEDS } from '../pusher/js/start.js';
-import { PIG, LANES, PASS_S, laneAt, launch } from '../pusher/js/piggies-machine.js';
+import { PIG, LANES, wayDown, launch } from '../pusher/js/piggies-machine.js';
 
 const physics = await WebAssembly.compile(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url)));
 const seeded = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 test('every coin comes down, the letters get even shares, some coins miss, and the side slots reach their own side', () => {
-  const random = seeded(7), sL = Math.sin(M.lean), cL = Math.cos(M.lean), hits = [0, 1, 2].map(() => LANES.map(() => 0));
+  const random = seeded(7), hits = [0, 1, 2].map(() => LANES.map(() => 0));
   for (let n = 0; n < 900; n++) {
     const w = createWorld(physics, random, PIG), i = w.throwIn(launch(n % 3, random));
     let lane = null;
     for (let k = 0; k < 240 * 8 && !lane; k++) {
       w.step();
-      const y = w.pos[i * 4 + 1] - M.back, z = w.pos[i * 4 + 2] - M.lipZ;
-      if (z * sL - y * cL < .5 && y * sL + z * cL < PASS_S) lane = laneAt(w.pos[i * 4]);
+      lane = wayDown(w, i);
     }
-    assert.ok(lane, `coin ${n} from slot ${n % 3} never reached the lanes`);
+    assert.ok(lane && lane !== 'out', `coin ${n} from slot ${n % 3} never reached the lanes`);
     hits[n % 3][LANES.indexOf(lane)]++;
   }
   const share = LANES.map((_, i) => (hits[0][i] + hits[1][i] + hits[2][i]) / 900), sum = a => a.reduce((x, y) => x + y);
@@ -47,7 +46,6 @@ test('wide prizes ride on the pile, never sink through it, and get pushed off th
 });
 
 test('coins never jam at the top, however fast they are put in', () => {
-  const sL = Math.sin(M.lean), cL = Math.cos(M.lean);
   for (const slot of [0, 1, 2, 3]) {                     // 3 is all of them, mixed
     const random = seeded(slot + 20), w = createWorld(physics, random, PIG), above = new Map();
     let n = 0;
@@ -55,8 +53,8 @@ test('coins never jam at the top, however fast they are put in', () => {
       if (k % 29 === 0 && n < 150) { const i = w.throwIn(launch(slot < 3 ? slot : random() * 3 | 0, random)); assert.ok(i >= 0); above.set(i, k); n++; }
       w.step();
       for (const [i, from] of above) {
-        const y = w.pos[i * 4 + 1] - M.back, z = w.pos[i * 4 + 2] - M.lipZ;
-        if (z * sL - y * cL < .5 && y * sL + z * cL < PASS_S && y > 0) above.delete(i);
+        const lane = wayDown(w, i);
+        if (lane) { above.delete(i); assert.notEqual(lane, 'out'); }
         else assert.ok(k - from < 240 * 5, `slot ${slot}: a coin was still at the top after 5 seconds`);
       }
     }
