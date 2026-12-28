@@ -1,7 +1,6 @@
 // Routes: #/ is the start page, #/easy every easy level, #/easy/12 one level, #/easy/streak a streak.
 import { h } from '../../shared/ui.js';
 import '../../shared/pwa.js';
-import '../../shared/no-pinch.js';
 import { unlockAudio } from '../../flow/js/sound.js';
 import { difficulty, orderOf } from './levels.js';
 import { openWorld } from './map.js';

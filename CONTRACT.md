@@ -104,7 +104,7 @@ never named. `DIFFICULTIES` in `js/levels.js` decides this. Guesses are unlimite
 | `js/map.js` | `openWorld(json)`, `drawCountry(world, id, look, w, h, top)`, `thumbnail(world, id, size)`: path data, no DOM |
 | `js/progress.js` | levels: `solvedIn(difficulty) -> { [country]: 1..3 }`, `recordWin`, `nextUnsolved(difficulty, after)`, `starsFor(wrong, hints)`; streaks: `streakOf(difficulty) -> { best, run, left }`, `streakCountry`, `streakRight`, `streakWrong`; start page: `choices()`, `choose(change)` |
 | `js/flat.js`, `js/globe.js` | `createFlat` / `createGlobe(host, { world, id, look, top }) -> { el, resize(w, h), show(look), zoom(factor), settle(), destroy() }`: SVG map, canvas globe turned by dragging |
-| `js/pinch.js` | `attachPinch(el, { onZoom(factor), onEnd() }) -> stop()`: fingers, trackpad or wheel. Zoom is centred on the country and never goes out past the difficulty's own view. `shared/no-pinch.js` stops the page itself being pinched |
+| `js/pinch.js` | `attachPinch(el, { onZoom(factor), onEnd() }) -> stop()`: fingers, trackpad or wheel. Zoom is centred on the country and never goes out past the difficulty's own view. `shared/no-pinch.js`, loaded by every page, stops the page itself being pinched |
 | `js/sphere.js` | the globe's sums, no DOM |
 | `js/modes.js` | `levelMode(level, n)`, `streakMode(level)`: which country, and what follows a right or wrong answer |
 | `js/start.js`, `js/list.js`, `js/game.js`, `js/main.js` | start page (map or globe, difficulty, levels or streak), every level, one country, routes `#/`, `#/easy`, `#/easy/12`, `#/easy/streak` |
