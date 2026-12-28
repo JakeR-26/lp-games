@@ -143,7 +143,17 @@ so the "nothing running while nothing moves" rule becomes: the motor rests after
 | `js/sound.js` | Clinks from how hard coins hit |
 | `js/start.js` | Starting piles, made by `node tools/pusher-start.js`. Make them again after changing `M` |
 
-`pusher/?debug` puts the parts on `window.tf`.
+`pusher/machine.html?debug` puts the parts on `window.tf`.
+
+`pusher/index.html` is the menu, and `pusher/machine.html` is the game itself, so the menu never loads the machine. They share only saved data:
+the menu reads `pot` from `pusher`; the character is `look` in `arcade`, where tickets and owned items can go later.
+
+| File (`pusher/arcade/`) | What it does |
+|---|---|
+| `wardrobe.js` | `SLOTS` (every choice), `TABS` (how the creator groups them), `getLook()`, `saveLook(look)`, `randomLook()`. Ids are saved on phones: never rename one |
+| `person.js` | `person(look, box) -> SVG text`, no DOM. `box` crops it to the head, face, body or legs. Use it wherever the character appears |
+| `moves.js` | `hop(el)`, `wave(el)`, `blinking(el) -> stop()` |
+| `menu.js`, `creator.js`, `main.js` | the two screens and their routes, `#/` and `#/character`. `MODES` in `menu.js` lists the ways to play |
 
 ## Tests
 `npm test` runs `tests/*.test.js` with Node's own runner, no packages. Browser checks are throwaway scripts kept in `/tmp`,
