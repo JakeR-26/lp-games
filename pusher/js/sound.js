@@ -94,3 +94,24 @@ export function count(done) {
   g.gain.setValueAtTime(.11, t); g.gain.exponentialRampToValueAtTime(.001, t + .07);
   o.connect(g).connect(out); o.start(t); o.stop(t + .08);
 }
+/** One ticket coming out of the printer. */
+export function tick() {
+  if (ctx?.state !== 'running' || !settings.get('sound')) return;
+  const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'square'; o.frequency.setValueAtTime(1900, t); o.frequency.exponentialRampToValueAtTime(700, t + .03);
+  g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.001, t + .04);
+  o.connect(g).connect(out); o.start(t); o.stop(t + .05);
+}
+/** A run of notes: up when a letter lights, higher the more are lit. */
+export function tune(notes, gap = .07, loud = .18) {
+  if (ctx?.state !== 'running' || !settings.get('sound')) return;
+  notes.forEach((f, i) => {
+    const t = ctx.currentTime + i * gap, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .3);
+    o.connect(g).connect(out); o.start(t); o.stop(t + .32);
+  });
+  clearTimeout(idle); idle = setTimeout(rest, IDLE_MS);
+}
+/** Coins showering in: a rising whoosh of notes. */
+export const shower = () => tune([523, 659, 784, 1047, 1319, 1568, 2093, 1568, 2093], .06, .14);

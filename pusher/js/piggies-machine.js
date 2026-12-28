@@ -31,6 +31,8 @@ const tray = way(33), hood = way(102), end = 7, lip = 2.4;
 const past = (p, d, k) => [p.y + d[0] * k, p.z + d[1] * k];
 export const PIG = {
   ...M, boardLen: LEN, pegs, slots: SLOTS, lanes: LANES, laneS: [FROM, TO],
+  // The sloping front the slots are in: its top edge, how it runs down towards the player, and half the width of it and of a slot's plate.
+  console: { y: -3.6, z: -2.4, dy: -5.4, dz: -2.4, halfW: M.halfW + M.gutterW + 2.6, plate: 2.9 },
   // The clear parts, as [y, z], for the picture.
   top: { low: [T.y, T.z], high: past(T, tray, end), lipLow: [H.y, H.z], lipHigh: past(H, hood, lip) },
   slabs: [

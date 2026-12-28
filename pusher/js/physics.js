@@ -57,6 +57,7 @@ export function createWorld(module, random = Math.random, m = M) {
   const floats = (at, n) => new Float32Array(buf, at, n);
   // Four numbers a coin: place, rotation, the way it faces, speed and spin.
   const pos = floats(C.pos(), MAX * 4), rot = floats(C.rot(), MAX * 4), nor = floats(C.nor(), MAX * 4);
+  const size = floats(C.size(), MAX * 4);           // radius and half thickness first
   const lin = floats(C.lin(), MAX * 4), ang = floats(C.ang(), MAX * 4);
   const order = new Int16Array(buf, C.order(), MAX), live = new Uint8Array(buf, C.live(), MAX);
   const hits = floats(C.hits(), 128), gone = new Int16Array(buf, C.gone(), 64);
@@ -69,14 +70,15 @@ export function createWorld(module, random = Math.random, m = M) {
   let ticks = 0;
 
   const w = {
-    pos, rot, nor, lin, ang, order, live, M: m, time: 0, running: true, onWin: null, onLost: null, onHit: null,
+    pos, rot, nor, lin, ang, size, order, live, M: m, time: 0, running: true, onWin: null, onLost: null, onHit: null,
     get count() { return C.count(); },
     get shelfY() { return shelfAt(w.time); },
     contacts: () => ({ n: C.contactCount(), gap: C.gap, key: C.key }),
-    add(x, y, z, q = [0, 0, 0, 1]) {
+    /** r and h are its radius and half its thickness: a coin's unless it is a prize. */
+    add(x, y, z, q = [0, 0, 0, 1], r = 1, h = HALF) {
       const i = C.free();
       if (i < 0) return i;
-      pos.set([x, y, z, 0], i * 4); rot.set(q, i * 4);
+      pos.set([x, y, z, 0], i * 4); rot.set(q, i * 4); size[i * 4] = r; size[i * 4 + 1] = h;
       C.add(i);
       return i;
     },

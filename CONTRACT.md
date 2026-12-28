@@ -42,7 +42,9 @@ Rules and level format: header of `goods/js/engine.js`. Levels are numbered from
 | `js/map.js` + `css/map.css` | `showMap(root, { onPlay(n) }) -> { destroy() }` |
 | `js/progress.js` | `getProgress() -> { top, stars: { [n]: 1..3 } }`, `recordWin(n, stars)`, `skipLevel(n)`, `isOpen(n)` (owner: map) |
 | `js/boosters.js` + `css/boosters.css` | `createBoosters(host, ctx) -> { refresh(), destroy() }`, `findHint(g) -> {from,to}[] or null` |
-| `piggies.html`, `js/piggies.js` | PIGGIES, a mock-up of the first proper machine: three slots, seven letters to light, tickets and a jackpot that grows. Rules and prizes are at the top of `js/piggies.js` |
+| `piggies.html`, `js/piggies.js` | PIGGIES: three slots, seven letters to light, tickets, a jackpot that grows, and prizes in the pile. Rules and prizes are at the top of `js/piggies.js` |
+| `js/piggies-cabinet.js`, `js/piggies-art.js` | Its look: the cabinet's shapes and lights, handed to `createView`, and every picture on it. `BADGES` are saved on phones by their place in the list: only add to the end |
+| `js/printer.js` | The strip of paper tickets that prints out and is torn off |
 | `js/fireworks.js` | Fireworks for a jackpot. `piggies.html?celebrate` sets off the whole celebration with the first coin, winning nothing |
 | `js/piggies-machine.js` | Its shape, for the physics, the picture and the rules: `PIG`, the `LANES`, and `launch(slot)`, the throw from a slot onto the clear tray |
 | `js/sound.js` | `play(name)` for `lift drop match reveal unlock win lose tick booster nope`, `unlockAudio()` |
@@ -143,7 +145,7 @@ so the "nothing running while nothing moves" rule becomes: the motor rests after
 | File | What it does |
 |---|---|
 | `machine.html` | The game's page. Its Menu button goes to `./` |
-| `physics.c` | Rigid coins at real 2p proportions, about 500 at once. Compiled to `js/physics.wasm` by `node tools/pusher-build.js` (needs clang); commit both |
+| `physics.c` | Rigid coins at real 2p proportions, about 500 at once, and a few wider prizes. Compiled to `js/physics.wasm` by `node tools/pusher-build.js` (needs clang); commit both |
 | `js/physics.js` | `M` holds every size of the machine, for the physics and the picture; `createWorld` wraps the compiled part |
 | `js/view.js`, `js/art.js` | The picture: machine, coins, shadows, and the drawn coin faces and signs |
 | `js/main.js` | The pot, aiming and dropping, saving, the 90 second rest |

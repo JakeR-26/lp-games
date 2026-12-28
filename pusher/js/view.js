@@ -1,12 +1,12 @@
 // Draws the machine with WebGL 2: one draw call for every coin, one for the machine, one for the moving shelf,
 // and the same again from the light's point of view for shadows.
 import { M as CLASSIC, HALF, MAX, onBoard } from './physics.js';
-import { coinTexture, machineArt, pigArt, pigSign, PART, PIG_PART } from './art.js';
+import { coinTexture, machineArt, PART } from './art.js';
 
 const LIGHT = norm([-.34, -.42, 1]);
 const SHADOW = 2048;
-function norm(v) { const l = Math.hypot(...v); return v.map(x => x / l); }
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export function norm(v) { const l = Math.hypot(...v); return v.map(x => x / l); }
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 const LOOK = `
@@ -48,7 +48,7 @@ void main() {
 const COIN_F = `#version 300 es
 precision highp float;
 in vec3 vPos, vNor, vX, vY; in vec2 vUv; in vec4 vSh; in float vAge; flat in float vSide;
-uniform sampler2D uFace; out vec4 o; ${LOOK}
+uniform sampler2D uFace; uniform float uRich; out vec4 o; ${LOOK}
 void main() {
   vec3 t = texture(uFace, vUv).xyz;
   vec3 n = normalize(vNor);
@@ -65,26 +65,68 @@ void main() {
   float g = pow(max(dot(n, h), 0.), mix(90., 16., age)) * mix(2.6, .5, age);
   vec3 c = room(r, rough) * mix(f0, vec3(1.), fr * .35) * (.42 + .58 * lit);
   c += f0 * max(dot(n, uSun), 0.) * lit * (.62 + g);
+  c = max(mix(vec3(dot(c, vec3(.3, .6, .1))), c, 1. + uRich), 0.) * mix(vec3(1.), vec3(1.55, 1.08, 1.12), uRich);
   o = vec4(finish(c), 1.);
 }`;
 const BOX_V = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aCol; layout(location=3) in vec2 aUv;
-uniform mat4 uView, uShadow; uniform float uSlide;
+uniform mat4 uView, uShadow; uniform vec3 uAt; uniform vec4 uTurn;   // where a moving part is, and how it is turned: all noughts is not at all
 out vec3 vPos, vNor; out vec4 vCol, vSh; out vec2 vUv;
+vec3 turn(vec3 v) { return v + 2. * cross(uTurn.xyz, cross(uTurn.xyz, v) + uTurn.w * v); }
 void main() {
-  vPos = aPos + vec3(0., uSlide, 0.); vNor = aNor; vCol = aCol; vUv = aUv;
-  vSh = uShadow * vec4(vPos + aNor * .05, 1.);
+  vPos = turn(aPos) + uAt; vNor = turn(aNor); vCol = aCol; vUv = aUv;
+  vSh = uShadow * vec4(vPos + vNor * .05, 1.);
   gl_Position = uView * vec4(vPos, 1.);
 }`;
 const BOX_F = `#version 300 es
 precision highp float;
 in vec3 vPos, vNor; in vec4 vCol, vSh; in vec2 vUv;
-uniform sampler2D uArt; uniform float uFront; out vec4 o; ${LOOK}
+uniform sampler2D uArt; uniform float uFront, uTime, uPace; out vec4 o; ${LOOK}
+/** How bright bulb number i is: every third one, moving along. */
+float chase(float i) { return i < 0. ? 1. : smoothstep(.0, .25, 1. - abs(fract(i / 3. - uTime * uPace) * 3. - 1.)); }
+/** The kinds only the cabinets with lights use. */
+vec4 bright(float kind, vec3 n, vec3 v) {
+  float edge = 1. - abs(dot(n, v));
+  if (kind < 4.5) {                                      // clear plastic
+    float streak = smoothstep(.35, .5, fract((vPos.x + vPos.z * .7) * .09)) * smoothstep(.75, .6, fract((vPos.x + vPos.z * .7) * .09));
+    return vec4(.80, .93, 1., .07 + .10 * streak + .4 * edge * edge * edge);
+  }
+  if (kind < 5.5) {                                      // bulb
+    float b = chase(vUv.x), face = max(dot(n, v), 0.);
+    vec3 c = mix(vec3(.62, .22, .10), mix(vec3(1., .72, .20), vec3(1., .98, .82), face * face), b);
+    return vec4(c + pow(max(dot(reflect(-v, n), uSun), 0.), 20.) * .6, 1.);
+  }
+  if (kind < 6.5) {                                      // the light round a bulb, a letter or a slot
+    float d = max(0., 1. - length(vUv)), a = d * d;
+    if (vCol.g > .5) return vec4(1., .85, .45, a * (.10 + .34 * pow(.5 + .5 * sin(uTime * 3. - vCol.r * 1.1), 3.)));
+    return vec4(1., .66, .25, a * (vCol.r < 0. ? .30 : .62) * chase(vCol.r));
+  }
+  if (kind < 7.5) {                                      // glossy paint
+    float lit = sun(vSh) * max(dot(n, uSun), 0.);
+    vec3 c = vCol.rgb * (.62 + .75 * lit) + room(reflect(-v, n), .12) * (.05 + .55 * edge * edge * edge);
+    return vec4(finish(c * 1.35), 1.);
+  }
+  if (kind < 8.5) {                                      // a strip of light
+    float t = .5 + .5 * sin((vPos.x + vPos.y + vPos.z) * .28 - uTime * 2.2);
+    return vec4(mix(vec3(.25, .95, 1.), vec3(1., .92, .35), t) * (.86 + .14 * max(dot(n, v), 0.)), 1.);
+  }
+  if (kind < 9.5) {                                      // a bright print behind gloss
+    vec4 t = texture(uArt, vUv);
+    float lit = vPos.y < uFront ? 1. : sun(vSh) * smoothstep(-.1, .6, dot(n, uSun));   // the front has its own light
+    return vec4(t.rgb * (.70 + .34 * lit) + room(reflect(-v, n), .2) * .035, t.a);
+  }
+  vec2 g = vPos.xz * .11, cell = floor(g); float h = fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.5), q = fract(h * 57.3);   // lights far off across the arcade
+  vec3 far = mix(vec3(.05, .015, .12), vec3(.17, .03, .24), smoothstep(-30., 50., vPos.z));
+  float dot_ = smoothstep(.10 + .22 * q, .05 + .20 * q, length(fract(g) - .5 - .2 * (vec2(h, q) - .5)));
+  return vec4(far + dot_ * step(.35, h) * .22 * (h < .6 ? vec3(1., .3, .6) : h < .8 ? vec3(.3, .8, 1.) : vec3(1., .7, .3)), 1.);
+}
 void main() {
   vec3 n = normalize(vNor), v = normalize(uEye - vPos);
+  vec3 base = vCol.rgb; float kind = vCol.a;             // 0 paint, 1 metal, 2 picture, 3 lit picture, and see bright()
+  if (kind > 3.5) { o = bright(kind, n, v); return; }
+  if (uPace > 0. && kind > 2.5) { o = vec4(texture(uArt, vUv).rgb, 1.); return; }
   float lit = sun(vSh) * max(dot(n, uSun), 0.);
-  vec3 base = vCol.rgb; float kind = vCol.a;             // 0 paint, 1 metal, 2 picture, 3 lit picture
-  if (kind > 1.5 && kind < 3.5) { base = texture(uArt, vUv).rgb; base *= base; }
+  if (kind > 1.5) { base = texture(uArt, vUv).rgb; base *= base; }
   vec3 c;
   if (kind > .5 && kind < 1.5) {
     float grain = fract(sin(floor(vPos.x * 38.) * 12.99) * 43758.5) - .5;
@@ -96,7 +138,6 @@ void main() {
   }
   if (vPos.y > uFront) c *= smoothstep(-5.5, .3, vPos.z) * .92 + .08;   // the drop below the edge is dark
   o = vec4(finish(c), 1.);
-  if (kind > 3.5) o = vec4(finish(room(reflect(-v, n), .3) + .25), .10 + .5 * pow(1. - abs(dot(n, v)), 3.));   // clear plastic
 }`;
 const NONE_F = `#version 300 es
 precision mediump float; void main() {}`;
@@ -130,7 +171,7 @@ function coinMesh() {
 
 const SIGN = 6.4;      // height of the sign
 const RED = [.30, .035, .055], CREAM = [.80, .62, .36], DARK = [.035, .03, .045], STEEL = [.36, .37, .41], CHROME = [.95, .95, 1], TEAL = [.03, .13, .15];
-function mesher() {
+export function mesher() {
   const v = [];
   // Corners go round anticlockwise as seen from the front.
   const quad = (a, b, c, d, col, kind = 0, part = null) => {
@@ -144,40 +185,14 @@ function mesher() {
     quad([x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], col, kind);
     quad([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], col, kind);
   };
-  return { v, quad, box };
-}
-/** The PIGGIES machine's own parts: lane walls, what is under the clear tray, the sign, and the slots at the front. */
-function topAndSlots(M, quad, box) {
-  const W = M.halfW, G = W + M.gutterW + 2.6, { low, high } = M.top, F = -M.frontY - .6;
-  for (const p of M.pegs) if (p.to) {
-    const a = onBoard(p.s), b = onBoard(p.to), c = onBoard(p.s, M.glass + .1), d = onBoard(p.to, M.glass + .1), l = p.x - p.r, r = p.x + p.r;
-    quad([l, c.y, c.z], [r, c.y, c.z], [r, d.y, d.z], [l, d.y, d.z], CREAM);
-    quad([l, a.y, a.z], [l, c.y, c.z], [l, d.y, d.z], [l, b.y, b.z], CREAM);
-    quad([r, c.y, c.z], [r, a.y, a.z], [r, b.y, b.z], [r, d.y, d.z], CREAM);
-    quad([l, b.y, b.z], [l, d.y, d.z], [r, d.y, d.z], [r, b.y, b.z], CREAM);
-  }
-  quad([-W, low[0], low[1] - .1], [W, low[0], low[1] - .1], [W, high[0], high[1] - 1], [-W, high[0], high[1] - 1], TEAL);
-  quad([-G, high[0], high[1] + SIGN], [G, high[0], high[1] + SIGN], [G, high[0] + 1, high[1] + 22], [-G, high[0] + 1, high[1] + 22], DARK);
-  // A sloping front with three slots.
-  const { y, z, dy, dz } = CONSOLE, at = (t, up) => [y + dy * t + up * .4, z + dz * t + up];
-  quad([-G, ...at(1, 0)], [G, ...at(1, 0)], [G, ...at(0, 0)], [-G, ...at(0, 0)], RED);
-  quad([-G, ...at(1, 0).map((v, i) => v - i * 14)], [G, ...at(1, 0).map((v, i) => v - i * 14)], [G, ...at(1, 0)], [-G, ...at(1, 0)], DARK);
-  for (const x of M.slots) {
-    const plate = (w, a, b, up, col, kind) => quad([x - w, ...at(b, up)], [x + w, ...at(b, up)], [x + w, ...at(a, up)], [x - w, ...at(a, up)], col, kind);
-    plate(PLATE, .1, .9, .04, CREAM, 0); plate(PLATE - .25, .14, .86, .06, CHROME, 1); plate(1.3, .46, .54, .08, [0, 0, 0], 0);
-  }
-}
-/** The sloping front the slots are in: its top edge, and how it runs down towards the player. */
-const PLATE = 2.9;                                     // half the width of a slot's plate
-const CONSOLE = { y: -3.6, z: -2.4, dy: -5.4, dz: -2.4 };
-function signMesh(M) {
-  const { v, quad } = mesher(), W = M.halfW, [y, z] = M.top.high;
-  quad([-W, y, z - 1], [W, y, z - 1], [W, y, z + SIGN], [-W, y, z + SIGN], RED, 3, [0, 0, 1, 1]);
-  return new Float32Array(v);
+  const tri = (a, b, c, kind, uv) => {
+    const n = norm(cross(b.map((x, i) => x - a[i]), c.map((x, i) => x - a[i])));
+    [a, b, c].forEach((p, i) => v.push(...p, ...n, 0, 0, 0, kind, ...uv[i]));
+  };
+  return { v, quad, box, tri };
 }
 function machineMesh(M) {
-  const PARTS = M.top ? PIG_PART : PART;
-  const { v, quad, box } = mesher(), W = M.halfW, G = W + M.gutterW, F = -M.frontY, B = M.back, end = topOf(M);
+  const { v, quad, box } = mesher(), W = M.halfW, G = W + M.gutterW, F = -M.frontY, B = M.back, end = onBoard(M.boardLen);
   const Y = M.rampY, Z = M.rampZ;
   quad([-W, Y, 0], [W, Y, 0], [W, B, 0], [-W, B, 0], STEEL, 1);
   quad([-W, 0, Z], [W, 0, Z], [W, Y, 0], [-W, Y, 0], STEEL, 1);
@@ -201,22 +216,17 @@ function machineMesh(M) {
   }
   quad([-W, B, 0], [W, B, 0], [W, B, M.lipZ - .1], [-W, B, M.lipZ - .1], DARK);
   quad([-W, B - .02, M.lipZ - .1], [W, B - .02, M.lipZ - .1], [W, B, M.lipZ], [-W, B, M.lipZ], CHROME, 1);
-  quad([-W, B, M.lipZ], [W, B, M.lipZ], [W, end.y, end.z], [-W, end.y, end.z], DARK, 2, PARTS.board);
-  if (M.top) {
-    topAndSlots(M, quad, box);
-  } else {
-    // where coins go in
-    const a = onBoard(M.boardLen - .05, .9), b = onBoard(M.boardLen + .5, .9), c = onBoard(M.boardLen - .05);
-    quad([-W, a.y, a.z], [W, a.y, a.z], [W, b.y, b.z], [-W, b.y, b.z], CHROME, 1);
-    quad([-W, c.y, c.z], [W, c.y, c.z], [W, a.y, a.z], [-W, a.y, a.z], DARK);
-    quad([-W, b.y, b.z], [W, b.y, b.z], [W, b.y, b.z + SIGN], [-W, b.y, b.z + SIGN], RED, 3, PART.sign);
-    quad([-G - 2.6, b.y, b.z + SIGN], [G + 2.6, b.y, b.z + SIGN], [G + 2.6, b.y + 1, b.z + 22], [-G - 2.6, b.y + 1, b.z + 22], DARK);
-  }
+  quad([-W, B, M.lipZ], [W, B, M.lipZ], [W, end.y, end.z], [-W, end.y, end.z], DARK, 2, PART.board);
+  // where coins go in
+  const a = onBoard(M.boardLen - .05, .9), b = onBoard(M.boardLen + .5, .9), c = onBoard(M.boardLen - .05);
+  quad([-W, a.y, a.z], [W, a.y, a.z], [W, b.y, b.z], [-W, b.y, b.z], CHROME, 1);
+  quad([-W, c.y, c.z], [W, c.y, c.z], [W, a.y, a.z], [-W, a.y, a.z], DARK);
+  quad([-W, b.y, b.z], [W, b.y, b.z], [W, b.y, b.z + SIGN], [-W, b.y, b.z + SIGN], RED, 3, PART.sign);
+  quad([-G - 2.6, b.y, b.z + SIGN], [G + 2.6, b.y, b.z + SIGN], [G + 2.6, b.y + 1, b.z + 22], [-G - 2.6, b.y + 1, b.z + 22], DARK);
   // The panel in front, that won coins drop behind.
   box(-G, G, F - .6, F, -22, -2.4, RED, 0, CREAM);
   for (const p of M.pegs) {
-    if (p.to) continue;
-    const P = onBoard(p.s), Q = onBoard(p.s, M.glass + .1), r = p.r ?? M.pegR, up = [0, Math.sin(M.lean), Math.cos(M.lean)], cap = [];
+    const P = onBoard(p.s), Q = onBoard(p.s, M.glass + .1), r = M.pegR, up = [0, Math.sin(M.lean), Math.cos(M.lean)], cap = [];
     for (let i = 0; i < 10; i++) {
       const at = k => { const t = k / 10 * 2 * Math.PI, u = r * Math.sin(t); return [p.x + r * Math.cos(t), up[1] * u, up[2] * u]; };
       const A = at(i), C = at(i + 1), on = (o, q) => [q[0], q[1] + o.y, q[2] + o.z];
@@ -229,24 +239,10 @@ function machineMesh(M) {
 }
 /** The highest, furthest back part of the machine that is not the sign. */
 const topOf = M => M.top ? { y: M.top.high[0], z: M.top.high[1] } : onBoard(M.boardLen);
-/** The clear tray at the top and the lip that turns coins down behind the glass. */
-function clearMesh(M) {
-  const { v, quad } = mesher(), W = M.halfW, { low, high, lipLow, lipHigh } = M.top;
-  quad([-W, ...low], [W, ...low], [W, ...high], [-W, ...high], CHROME, 4);
-  quad([-W, ...lipLow], [W, ...lipLow], [W, ...lipHigh], [-W, ...lipHigh], CHROME, 4);
-  return new Float32Array(v);
-}
-/** Each letter behind its lane, unlit then lit. */
-function letterMesh(M) {
-  const { v, quad } = mesher(), a = onBoard(M.laneS[0], .012), b = onBoard(M.laneS[1], .012);
-  for (const l of M.lanes) if (l.letter >= 0) for (const lit of [0, 1])
-    quad([l.from, a.y, a.z], [l.to, a.y, a.z], [l.to, b.y, b.z], [l.from, b.y, b.z], DARK, lit ? 3 : 2, PIG_PART.letter(l.letter, lit));
-  return new Float32Array(v);
-}
 function shelfMesh(M) {
   const { v, quad } = mesher(), W = M.halfW - .02, Z = M.shelfZ;
   quad([-W, 0, Z], [W, 0, Z], [W, 11, Z], [-W, 11, Z], STEEL, 1);
-  quad([-W, 0, .03], [W, 0, .03], [W, 0, Z - .07], [-W, 0, Z - .07], RED, 2, (M.top ? PIG_PART : PART).shelf);
+  quad([-W, 0, .03], [W, 0, .03], [W, 0, Z - .07], [-W, 0, Z - .07], RED, 2, PART.shelf);
   quad([-W, -.01, Z - .09], [W, -.01, Z - .09], [W, -.01, Z], [-W, -.01, Z], CHROME, 1);
   return new Float32Array(v);
 }
@@ -264,7 +260,8 @@ function lightMatrix(M) {
   return m;
 }
 
-export function createView(canvas, M = CLASSIC) {
+/** look is a cabinet with its own shapes, pictures and lights (see piggies-cabinet.js); without one it is the plain machine. */
+export function createView(canvas, M = CLASSIC, look = null) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const coin = program(gl, COIN_V, COIN_F), box = program(gl, BOX_V, BOX_F);
@@ -284,7 +281,14 @@ export function createView(canvas, M = CLASSIC) {
     attr(0, 3, 12, 0); attr(1, 3, 12, 3); attr(2, 4, 12, 6); attr(3, 2, 12, 10);
     return { a, n: data.length / 12 };
   };
-  const machine = solid(machineMesh(M)), shelf = solid(shelfMesh(M)), clear = M.top && solid(clearMesh(M)), letters = M.top && solid(letterMesh(M)), sign = M.top && solid(signMesh(M));
+  const make = part => solid(new Float32Array(part));
+  const machine = look ? make(look.machine(M)) : solid(machineMesh(M)), shelf = look ? make(look.shelf(M)) : solid(shelfMesh(M));
+  let sign, letters, clear, pig, halo, lights, toys;
+  if (look) {
+    const h = look.halos(M), t = look.toys();
+    sign = make(look.sign(M)); letters = make(look.letters(M)); clear = make(look.clear(M)); pig = make(look.pig(M));
+    halo = make(h.v); lights = h.bulbs; toys = { ...make(t.v), parts: t.parts };
+  }
   gl.bindVertexArray(null);
 
   const texture = (unit, put) => {
@@ -297,8 +301,8 @@ export function createView(canvas, M = CLASSIC) {
   };
   const face = coinTexture();
   texture(0, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, face.width, face.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, face.data));
-  texture(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, M.top ? pigArt([...'PIGGIES']) : machineArt()));
-  if (M.top) texture(3, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pigSign(0)));
+  texture(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, look ? look.art() : machineArt()));
+  if (look) for (const [unit, art] of [[3, look.signArt(0)], [4, look.toyArt()]]) texture(unit, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, art));
   gl.activeTexture(gl.TEXTURE2);
   const depth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depth);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
@@ -317,7 +321,8 @@ export function createView(canvas, M = CLASSIC) {
     gl.useProgram(prog.p); gl.uniform1i(prog.u[tex], tex === 'uFace' ? 0 : 1); gl.uniform1i(prog.u.uShade, 2);
     gl.uniform3fv(prog.u.uSun, LIGHT); gl.uniformMatrix4fv(prog.u.uShadow, false, toShade);
   }
-  gl.useProgram(box.p); gl.uniform1f(box.u.uFront, M.top ? -M.frontY - .1 : -1e3);
+  gl.useProgram(coin.p); gl.uniform1f(coin.u.uRich, look ? .45 : 0);      // brighter copper under all those lights
+  gl.useProgram(box.p); gl.uniform1f(box.u.uFront, look ? -M.frontY - .1 : -1e3); gl.uniform1f(box.u.uPace, 0);
   gl.enable(gl.DEPTH_TEST);
 
   /** Fit the machine between the bars at the top and bottom of the screen. */
@@ -335,9 +340,9 @@ export function createView(canvas, M = CLASSIC) {
     const at = p => { const d = p.map((x, i) => x - eye[i]), z = dot(d, f); return [dot(d, r) / z, dot(d, u) / z]; };
     const end = topOf(M), top = M.top ? end : onBoard(M.boardLen + .5);
     // On wide screens the bars sit either side of the sign, so show all of it. Tall ones have the room already.
-    const sign = k > .3; if (sign) padTop = 6;
+    const sign = k > .6; if (sign) padTop = 6;
     let maxX = 0, lo = 1e9, hi = -1e9;
-    const low = M.top ? [0, CONSOLE.y + CONSOLE.dy, CONSOLE.z + CONSOLE.dz] : [0, -M.frontY, -3.2];
+    const C = M.console, low = C ? [0, C.y + C.dy, C.z + C.dz] : [0, -M.frontY, -3.2];
     for (const p of [[M.halfW + 1.15, 0, 0], [M.halfW + .3, top.y, top.z], [0, top.y, top.z + (sign || M.top ? SIGN : 1.2)], low]) {
       const [x, y] = at(p); maxX = Math.max(maxX, x); lo = Math.min(lo, y); hi = Math.max(hi, y);
     }
@@ -363,21 +368,36 @@ export function createView(canvas, M = CLASSIC) {
     return nx * z / cam.sx;
   }
 
-  function draw(w, held, lit) {
+  /** show is for a cabinet: { time, pace, lit, mood, toys: [[place, part], ...], glow }. */
+  function draw(w, held, show) {
     let n = 0;
     const put = (x, y, z, a, b, c, d, id) => {
       const o = n++ * 8;
       inst[o] = x; inst[o + 1] = y; inst[o + 2] = z; inst[o + 3] = a; inst[o + 4] = b; inst[o + 5] = c; inst[o + 6] = d;
-      inst[o + 7] = (id * 0.61803) % 1 * .95;
+      inst[o + 7] = (id * 0.61803) % 1 * (look ? .6 : .95);
     };
-    for (let k = 0; k < w.count; k++) { const i = w.order[k]; const p = i * 4; put(w.pos[p], w.pos[p + 1], w.pos[p + 2], w.rot[p], w.rot[p + 1], w.rot[p + 2], w.rot[p + 3], i); }
+    for (let k = 0; k < w.count; k++) {
+      const i = w.order[k], p = i * 4;
+      if (w.size[p] === 1) put(w.pos[p], w.pos[p + 1], w.pos[p + 2], w.rot[p], w.rot[p + 1], w.rot[p + 2], w.rot[p + 3], i);
+    }
     if (held) put(held.x, held.y, held.z, ...held.q, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, instB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n * 8);
 
+    const place = (b, y) => { gl.uniform3f(b.u.uAt, 0, y, 0); gl.uniform4f(b.u.uTurn, 0, 0, 0, 0); };
     const scene = (c, b, m) => {
       gl.useProgram(b.p); gl.uniformMatrix4fv(b.u.uView, false, m);
-      gl.uniform1f(b.u.uSlide, 0); gl.bindVertexArray(machine.a); gl.drawArrays(gl.TRIANGLES, 0, machine.n);
-      gl.uniform1f(b.u.uSlide, w.shelfY); gl.bindVertexArray(shelf.a); gl.drawArrays(gl.TRIANGLES, 0, shelf.n);
+      place(b, 0); gl.bindVertexArray(machine.a); gl.drawArrays(gl.TRIANGLES, 0, machine.n);
+      place(b, w.shelfY); gl.bindVertexArray(shelf.a); gl.drawArrays(gl.TRIANGLES, 0, shelf.n);
+      if (show?.toys.length) {
+        if (b === box) gl.uniform1i(b.u.uArt, 4);
+        gl.bindVertexArray(toys.a);
+        for (const [i, part] of show.toys) {
+          const p = i * 4;
+          gl.uniform3f(b.u.uAt, w.pos[p], w.pos[p + 1], w.pos[p + 2]); gl.uniform4f(b.u.uTurn, w.rot[p], w.rot[p + 1], w.rot[p + 2], w.rot[p + 3]);
+          gl.drawArrays(gl.TRIANGLES, ...toys.parts[part]);
+        }
+        if (b === box) gl.uniform1i(b.u.uArt, 1);
+      }
       gl.useProgram(c.p); gl.uniformMatrix4fv(c.u.uView, false, m);
       gl.bindVertexArray(coins); gl.drawElementsInstanced(gl.TRIANGLES, cm.ix.length, gl.UNSIGNED_SHORT, 0, n);
     };
@@ -391,30 +411,43 @@ export function createView(canvas, M = CLASSIC) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(.05, .035, .05, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     for (const q of [box, coin]) { gl.useProgram(q.p); gl.uniform3fv(q.u.uEye, eye); }
+    if (look) { gl.useProgram(box.p); gl.uniform1f(box.u.uTime, show.time); gl.uniform1f(box.u.uPace, show.pace); }
     scene(coin, box, view);
-    if (!clear) return;
-    gl.useProgram(box.p); gl.uniform1f(box.u.uSlide, 0);
+    if (!look) return;
+    gl.useProgram(box.p); place(box, 0);
     gl.bindVertexArray(letters.a);
-    for (let i = 0; i < 7; i++) gl.drawArrays(gl.TRIANGLES, (i * 2 + (lit?.[i] ? 1 : 0)) * 6, 6);
-    gl.uniform1i(box.u.uArt, 3); gl.bindVertexArray(sign.a); gl.drawArrays(gl.TRIANGLES, 0, sign.n); gl.uniform1i(box.u.uArt, 1);
+    for (let i = 0; i < 7; i++) gl.drawArrays(gl.TRIANGLES, (i * 2 + (show.lit[i] ? 1 : 0)) * 6, 6);
+    gl.uniform1i(box.u.uArt, 3); gl.bindVertexArray(sign.a); gl.drawArrays(gl.TRIANGLES, 0, sign.n);
+    // See-through things last: the pig, the clear tray, then the light round the lamps.
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    const s = Math.sin(show.time * 1.7) * .035;
+    gl.uniform1i(box.u.uArt, 4); gl.uniform3f(box.u.uAt, Math.sin(show.time * .9) * .15, 0, Math.abs(Math.sin(show.time * (show.mood > 1 ? 7 : 1.8))) * (show.mood > 1 ? .5 : .12) + s);
+    gl.bindVertexArray(pig.a); gl.drawArrays(gl.TRIANGLES, show.mood * 6, 6);
+    gl.uniform1i(box.u.uArt, 1); place(box, 0);
     gl.bindVertexArray(clear.a); gl.drawArrays(gl.TRIANGLES, 0, clear.n);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.bindVertexArray(halo.a);
+    gl.drawArrays(gl.TRIANGLES, 0, lights * 6);
+    for (let i = 0; i < 7; i++) if (show.lit[i]) gl.drawArrays(gl.TRIANGLES, (lights + i) * 6, 6);
+    gl.drawArrays(gl.TRIANGLES, (lights + 7) * 6, M.slots.length * 6);
+    if (show.glow >= 0) for (let k = 0; k < 3; k++) gl.drawArrays(gl.TRIANGLES, (lights + 7 + show.glow) * 6, 6);
     gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  /** Where a point of the machine is on the screen. */
+  function toScreen(p) {
+    const d = p.map((v, i) => v - eye[i]), z = dot(d, cam.f);
+    return [rect.left + (dot(d, cam.r) * cam.sx / z + 1) / 2 * rect.width, rect.top + (1 - dot(d, cam.u) * cam.sy / z - cam.oy) / 2 * rect.height];
   }
   /** Which of the machine's slots is under this point of the screen? -1 for none. A little to each side counts, for fingers. */
   function slotAt(clientX, clientY) {
-    const on = (x, t) => {
-      const d = [x, CONSOLE.y + CONSOLE.dy * t, CONSOLE.z + CONSOLE.dz * t].map((v, i) => v - eye[i]), z = dot(d, cam.f);
-      return [rect.left + (dot(d, cam.r) * cam.sx / z + 1) / 2 * rect.width, rect.top + (1 - dot(d, cam.u) * cam.sy / z - cam.oy) / 2 * rect.height];
-    };
+    const C = M.console, on = (x, t) => toScreen([x, C.y + C.dy * t, C.z + C.dz * t]);
     return M.slots.findIndex(s => {
-      const [l, top] = on(s - PLATE, .1), [r, low] = on(s + PLATE, .9);
+      const [l, top] = on(s - C.plate, .1), [r, low] = on(s + C.plate, .9);
       return clientX > l - 8 && clientX < r + 8 && clientY > top - 8 && clientY < low + 8;
     });
   }
   /** Show what the jackpot stands at. */
   function jackpot(n) {
-    gl.activeTexture(gl.TEXTURE3); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, pigSign(n)); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.activeTexture(gl.TEXTURE3); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, look.signArt(n)); gl.generateMipmap(gl.TEXTURE_2D);
   }
-  return { resize, aim, slotAt, jackpot, draw, gl };
+  return { resize, aim, toScreen, slotAt, jackpot, draw, gl };
 }

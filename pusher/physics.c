@@ -1,4 +1,4 @@
-// Rigid-body physics for one kind of thing: thin round coins in a coin pusher.
+// Rigid-body physics for thin round things in a coin pusher: coins, and a few larger prizes.
 // Compiled to js/physics.wasm by `node tools/pusher-build.js`; js/physics.js is the only file that talks to it.
 //
 // Units: one coin radius (12.95 mm). x is right, y is away from the player, z is up. y = 0 is the edge coins are won over.
@@ -20,10 +20,8 @@ typedef struct { float x, y, z; } P;
 #define G 290.f                  // under half of real gravity: at true speed, coins this small on a screen look yanked down
 #define BOUNCE .36f
 #define BOUNCE_FROM 5.f
-#define RC (1 - HALF)            // radius of the flat part
-#define LENS .965f               // where two flat faces stop holding each other up
-#define IT (1 / (.25f + HALF * HALF / 3))   // inverse inertia across the axis, and along it; mass is 1
-#define IA 2.f
+#define LENS .035f               // how far in from the rim two flat faces stop holding each other up
+#define BIG 1.05f                // anything with a larger radius is a prize, and is not kept in the floor squares
 #define TURNS 5
 #define SLOP .003f
 #define PUSH 9.f
@@ -43,6 +41,8 @@ static struct { float x, from, to, r; } pegs[64];     // across, up the board, a
 static struct { float y, z, uy, uz, len, ny, nz, mu; } slabs[8];
 static float pos[MAX][4], rot[MAX][4], nor[MAX][4];
 static V lin[MAX], ang[MAX];
+// Radius, half thickness, and inverse inertia across the axis and along it. Everything has mass 1: a plastic prize weighs about what a coin does.
+static struct Size { float r, h, it, ia; } size[MAX];
 static short order[MAX]; static int count;
 static unsigned char live[MAX];
 static float hits[64][2]; static int nhits;          // speed and place of each knock
@@ -61,6 +61,7 @@ OUT(slabs) void *p_slabs(void) { return slabs; }
 OUT(pos) void *p_pos(void) { return pos; }
 OUT(rot) void *p_rot(void) { return rot; }
 OUT(nor) void *p_nor(void) { return nor; }
+OUT(size) void *p_size(void) { return size; }
 OUT(lin) void *p_lin(void) { return lin; }
 OUT(ang) void *p_ang(void) { return ang; }
 OUT(order) void *p_order(void) { return order; }
@@ -102,9 +103,10 @@ static void face(int i) {
   float x = rot[i][0], y = rot[i][1], z = rot[i][2], w = rot[i][3];
   nor[i][0] = 2 * (x * z + w * y); nor[i][1] = 2 * (y * z - w * x); nor[i][2] = 1 - 2 * (x * x + y * y);
 }
-/** Its place and rotation must already be written at the slot that free() gave. */
+/** Its place, rotation, radius and half thickness must already be written at the slot that free() gave. */
 OUT(free) int freeSlot(void) { if (count >= MAX) return -1; int i = 0; while (live[i]) i++; return i; }
-OUT(add) void addCoin(int i) { live[i] = 1; order[count++] = i; lin[i] = ang[i] = wasm_f32x4_splat(0); face(i); }
+OUT(add) void addCoin(int i) { live[i] = 1; order[count++] = i; lin[i] = ang[i] = wasm_f32x4_splat(0); face(i);
+  float r = size[i].r, h = size[i].h; size[i].it = 1 / (r * r / 4 + h * h / 3); size[i].ia = 2 / (r * r); }
 OUT(clear) void clear(void) { count = n = nold = 0; for (int i = 0; i < MAX; i++) live[i] = 0; }
 static void removeAt(int k) { live[order[k]] = 0; for (count--; k < count; k++) order[k] = order[k + 1]; }
 
@@ -113,7 +115,7 @@ static float margin, shelfY, shelfV;
 
 static inline float arm(V *out, V *spin, int i, P r, P d) {
   P c = cross(r, d), nn = p3(nor[i]);
-  float k = dot(c, nn), g = (IA - IT) * k;
+  float IT = size[i].it, IA = size[i].ia, k = dot(c, nn), g = (IA - IT) * k;
   *out = vec(c); *spin = vec((P){ IT * c.x + g * nn.x, IT * c.y + g * nn.y, IT * c.z + g * nn.z });
   return IT * dot(c, c) + g * k;
 }
@@ -160,53 +162,58 @@ static void hit(int a, int b, int id, P p, P d, float s, float belt, float mu) {
 static void coins(int a, int b) {
   P pa = p3(pos[a]), pb = p3(pos[b]), d = sub(pa, pb), na = p3(nor[a]), nb = p3(nor[b]);
   float dd = dot(d, d);
+  const float Ra = size[a].r, Rb = size[b].r, Ha = size[a].h, Hb = size[b].h, H = Ha + Hb, Ca = Ra - Ha, Cb = Rb - Hb;   // C: radius of the flat part
   P dv = unvec(VSUB(lin[a], lin[b])), dw = unvec(VSUB(ang[a], ang[b]));
   margin = .012f + STEP * len(dv) + STEP * .5f * (mag(dw.x) + mag(dw.y));
-  if (dd > (2 + margin) * (2 + margin)) return;
+  if (dd > (Ra + Rb + margin) * (Ra + Rb + margin)) return;
   float dt = dot(na, nb), sB = dt < 0 ? -1 : 1;
   if (dt * sB > .9965f) {
     // Nearly parallel: lying on each other, or side by side.
     P x = on(na, nb, sB); x = by(x, 1 / len(x));
     float h = dot(d, x);
     if (h < 0) { x = by(x, -1); h = -h; }
-    if (h > 2 * HALF + .09f + margin) return;
+    if (h > H + .09f + margin) return;
     P e = on(d, x, -h); float L = len(e);
     if (L > 1e-4f) e = by(e, 1 / L); else { e = (P){ x.z, 0, -x.x }; float l = len(e); e = l > 0 ? by(e, 1 / l) : (P){ 1, 0, 0 }; }
-    if (L - 2 > h - 2 * HALF) { hit(a, b, b, on(on(pb, e, L / 2), x, h / 2), e, L - 2, 0, M.mu); return; }
-    if (L >= 2 * LENS) return;
+    if (L - Ra - Rb > h - H) { hit(a, b, b, on(on(pb, e, (L + Rb - Ra) / 2), x, h / 2), e, L - Ra - Rb, 0, M.mu); return; }
+    float la = Ra - LENS, lb = Rb - LENS;
+    if (L >= la + lb) return;
     P f = cross(x, e);
-    float side = root(LENS * LENS - L * L / 4), sa = dot(na, x), sb = dot(nb, x);
+    // Where the two rims cross, or the widest part of the smaller one when its middle is covered.
+    float mid = L > .001f ? (L * L + lb * lb - la * la) / (2 * L) : 0, wide = lb;
+    if (la > lb && mid < 0) mid = 0; else if (la < lb && (mid > L || L <= .001f)) { mid = L; wide = la; }
+    float cut = wide == lb ? mid : 0, side = root(high(0, wide * wide - cut * cut)), sa = dot(na, x), sb = dot(nb, x);
     for (int k = 0; k < 4; k++) {
-      P p = on(on(pb, e, k == 0 ? L - LENS : k == 1 ? LENS : L / 2), f, k < 2 ? 0 : k == 2 ? side : -side);
+      P p = on(on(pb, e, k == 0 ? high(L - la, -lb) : k == 1 ? low(lb, L + la) : mid), f, k < 2 ? 0 : k == 2 ? side : -side);
       // Height of a's lower face and b's upper face here.
-      float ta = dot(na, sub(pa, p)) / sa - HALF, tb = dot(nb, sub(pb, p)) / sb + HALF;
+      float ta = dot(na, sub(pa, p)) / sa - Ha, tb = dot(nb, sub(pb, p)) / sb + Hb;
       hit(a, b, b, on(p, x, (ta + tb) / 2), x, ta - tb, 0, M.mu);
     }
     return;
   }
   // At an angle. A rim of one on the face of the other, if either fits; otherwise rim against rim.
   float sin = root(1 - dt * dt), hb = dot(d, nb), ha = -dot(d, na), kb = hb < 0 ? -1 : 1, ka = ha < 0 ? -1 : 1;
-  if (hb * kb - RC * sin - 2 * HALF > margin || ha * ka - RC * sin - 2 * HALF > margin) return;
-  P p1 = on(pa, by(on(nb, na, -dt), -kb / sin), RC);        // lowest rim point of a towards b's face
-  hb = hb * kb - RC * sin;
-  P o = on(sub(p1, pb), nb, -hb * kb); int in1 = dot(o, o) <= RC * RC;
-  P p2 = on(pb, by(on(na, nb, -dt), -ka / sin), RC);
-  ha = ha * ka - RC * sin;
-  o = on(sub(p2, pa), na, -ha * ka); int in2 = dot(o, o) <= RC * RC;
+  if (hb * kb - Ca * sin - H > margin || ha * ka - Cb * sin - H > margin) return;
+  P p1 = on(pa, by(on(nb, na, -dt), -kb / sin), Ca);        // lowest rim point of a towards b's face
+  hb = hb * kb - Ca * sin;
+  P o = on(sub(p1, pb), nb, -hb * kb); int in1 = dot(o, o) <= Cb * Cb;
+  P p2 = on(pb, by(on(na, nb, -dt), -ka / sin), Cb);
+  ha = ha * ka - Cb * sin;
+  o = on(sub(p2, pa), na, -ha * ka); int in2 = dot(o, o) <= Ca * Ca;
   int use = in1 && (!in2 || hb >= ha) ? 1 : in2 ? 2 : 0;
   if (!use) {
     P x = pa, X = pb;
     for (int k = 0; k < 9; k++) {
-      P q = sub(x, pb); q = on(q, nb, -dot(q, nb)); float l = len(q); X = on(pb, q, l > RC ? RC / l : 1);
-      q = sub(X, pa); q = on(q, na, -dot(q, na)); l = len(q); x = on(pa, q, l > RC ? RC / l : 1);
+      P q = sub(x, pb); q = on(q, nb, -dot(q, nb)); float l = len(q); X = on(pb, q, l > Cb ? Cb / l : 1);
+      q = sub(X, pa); q = on(q, na, -dot(q, na)); l = len(q); x = on(pa, q, l > Ca ? Ca / l : 1);
     }
     P e = sub(x, X); float l = len(e);
-    if (l > 2 * HALF + margin) return;
-    if (l > .01f) { hit(a, b, b, by(add(x, X), .5f), by(e, 1 / l), l - 2 * HALF, 0, M.mu); return; }
+    if (l > H + margin) return;
+    if (l > .01f) { hit(a, b, b, by(add(x, X), .5f), by(e, 1 / l), l - H, 0, M.mu); return; }
     use = hb >= ha ? 1 : 2;                                  // the rims have crossed: back out the shorter way
   }
-  if (use == 1) hit(a, b, b, on(p1, nb, -kb * HALF), by(nb, kb), hb - 2 * HALF, 0, M.mu);
-  else hit(a, b, b, on(p2, na, -ka * HALF), by(na, -ka), ha - 2 * HALF, 0, M.mu);
+  if (use == 1) hit(a, b, b, on(p1, nb, -kb * Ha), by(nb, kb), hb - H, 0, M.mu);
+  else hit(a, b, b, on(p2, na, -ka * Hb), by(na, -ka), ha - H, 0, M.mu);
 }
 
 // Parts of the machine. The number is also what last step's pushes are remembered under.
@@ -233,10 +240,10 @@ static inline int inside(int part, P p) {
 }
 /** Coin against a flat surface. */
 static void plane(int a, int part, P d, float off, float belt, float mu) {
-  P c = p3(pos[a]), na = p3(nor[a]); float h = dot(c, d) - off;
-  if (h > 1 + margin || h < (part >= SLAB ? -.3f : -1.2f)) return;
+  P c = p3(pos[a]), na = p3(nor[a]); const float R = size[a].r, H = size[a].h, RC = R - H; float h = dot(c, d) - off;
+  if (h > R + margin || h < (part >= SLAB ? -.3f : -1.2f)) return;
   P u = sub(by(na, dot(na, d)), d); float sin = len(u);
-  if (h - RC * sin - HALF > margin) return;
+  if (h - RC * sin - H > margin) return;
   if (sin < .015f) {                                         // flat: use fixed directions so the touching points do not wander
     u = mag(d.z) > .5f ? (P){ 0, 1, 0 } : (P){ 0, 0, 1 };
     u = on(u, na, -dot(u, na)); sin = len(u);
@@ -245,15 +252,16 @@ static void plane(int a, int part, P d, float off, float belt, float mu) {
   for (int k = 0; k < 4; k++) {
     P p = k == 0 ? add(c, u) : k == 1 ? sub(c, u) : k == 2 ? add(c, t) : sub(c, t);
     float e = dot(p, d) - off;
-    if (e - HALF < margin && inside(part, p)) hit(a, -1, part, on(p, d, -e), d, e - HALF, belt, mu);
+    if (e - H < margin && inside(part, p)) hit(a, -1, part, on(p, d, -e), d, e - H, belt, mu);
   }
 }
 /** Coin against a straight edge through q along l; o points out of the solid behind it. */
 static void edge(int a, int part, P q, P l, P o, float from, float to, float belt, float mu) {
+  const float R = size[a].r, H = size[a].h, RC = R - H;
   P c = p3(pos[a]), na = p3(nor[a]), d = sub(c, q); float along = dot(d, l);
-  if (along < from - 1.1f || along > to + 1.1f) return;
+  if (along < from - R - .1f || along > to + R + .1f) return;
   P e = on(d, l, -along);                                    // edge -> coin centre
-  if (dot(e, e) > (1 + margin) * (1 + margin)) return;
+  if (dot(e, e) > (R + margin) * (R + margin)) return;
   float no = dot(na, o), nl = dot(na, l);
   if (mag(no) > .3f && mag(nl) < .5f) {
     // The edge runs across the coin's face: touch at both ends of the line it makes.
@@ -264,7 +272,7 @@ static void edge(int a, int part, P q, P l, P o, float from, float to, float bel
       for (int k = -1; k <= 1; k += 2) {
         P x = on(q, l, high(from, low(to, k * half / gl + along))); float h = dot(sub(c, x), m);
         // Further through than the coin is thick means the coin is under the edge, not on it.
-        if (h > -HALF) hit(a, -1, part, x, m, h - HALF, belt, mu);
+        if (h > -H) hit(a, -1, part, x, m, h - H, belt, mu);
       }
       return;
     }
@@ -276,26 +284,27 @@ static void edge(int a, int part, P q, P l, P o, float from, float to, float bel
   if (t < from || t > to) return;
   P y = on(q, l, t), v = sub(x, y); r = len(v);
   if (r < 1e-4f || dot(v, o) < 0) return;
-  hit(a, -1, part, y, by(v, 1 / r), r - HALF, belt, mu);
+  hit(a, -1, part, y, by(v, 1 / r), r - H, belt, mu);
 }
 
 static void machine(int a, int jolt) {
   P v = unvec(lin[a]), w = unvec(ang[a]), c = p3(pos[a]);
   margin = .03f + STEP * (len(v) + 2 + .7f * (mag(w.x) + mag(w.y)));
-  float reach = 1 + margin, W = M.halfW, s = c.x < 0 ? -1 : 1, X = mag(c.x);
+  const int big = size[a].r > BIG;
+  float reach = size[a].r + margin, W = M.halfW, s = c.x < 0 ? -1 : 1, X = mag(c.x);
   const P RIGHT = { 1, 0, 0 }, FRONT = { 0, -1, 0 };
   if (c.z < reach) {
     if (c.z > -.5f) plane(a, BED, (P){ 0, 0, 1 }, 0, 0, M.muBed);
     if (c.z > -.5f && c.y < M.rampY + reach) plane(a, RAMP, (P){ 0, M.rampS, M.rampC }, M.rampZ * M.rampC, 0, M.muBed);
     if (c.y < reach) {
       edge(a, BED_EDGE, (P){ 0, 0, M.rampZ }, RIGHT, (P){ 0, -R2, R2 }, -W, W, 0, M.muBed);
-      if (c.z < 0) plane(a, PANEL, (P){ 0, 1, 0 }, -M.frontY, 0, M.mu);
+      if (c.z < 0 && !big) plane(a, PANEL, (P){ 0, 1, 0 }, -M.frontY, 0, M.mu);
       if (c.z < .2f) plane(a, BED_FRONT, FRONT, 0, 0, M.mu);
     }
     if (c.y < M.gutterY + reach && X > W - reach) {
       edge(a, BED_SIDE, (P){ s * W, 0, 0 }, (P){ 0, 1, 0 }, (P){ s * R2, 0, R2 }, 0, M.gutterY, 0, M.muBed);
       if (c.z < .2f && c.y > -.5f) plane(a, BED_FLANK, (P){ s, 0, 0 }, W, 0, M.mu);
-      plane(a, GUTTER, (P){ -s, 0, 0 }, -(W + M.gutterW), 0, M.mu);
+      if (!big) plane(a, GUTTER, (P){ -s, 0, 0 }, -(W + M.gutterW), 0, M.mu);
     }
   }
   if (c.y > shelfY - reach && c.z < M.shelfZ + reach) {
@@ -376,6 +385,7 @@ OUT(step) void step(float shelfFrom, float shelfTo, int jolt) {
   for (int k = 0; k < count; k++) {
     int a = order[k]; float *p = pos[a];
     machine(a, jolt);
+    if (size[a].r > BIG) continue;
     // Only coins in the same square of the floor or the ones next to it can touch. Each joins its square after
     // looking round, so every pair comes up once.
     int cx = (int)(p[0] + GX) >> 1, cy = (int)(p[1] + 8) >> 1;
@@ -387,13 +397,22 @@ OUT(step) void step(float shelfFrom, float shelfTo, int jolt) {
     }
     next[a] = cell[at]; cell[at] = a;
   }
+  // Prizes are too wide for the squares, and few enough to try against everything.
+  for (int k = 0; k < count; k++) {
+    int a = order[k]; if (size[a].r <= BIG) continue;
+    for (int o = 0; o < count; o++) {
+      int b = order[o]; if (b == a || (size[b].r > BIG && o < k)) continue;
+      float dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1], dz = pos[a][2] - pos[b][2], far = size[a].r + size[b].r + .3f;
+      if (dx * dx + dy * dy + dz * dz < far * far) { if (a < b) coins(a, b); else coins(b, a); }
+    }
+  }
   for (int i = n - 1; i >= 0; i--) first[cur[i].key] = i;
   for (int i = 0; i < n; i++) for (int r = 0; r < 3; r++) if (con[i].j[r] != 0) push(&con[i], r, con[i].j[r]);
   for (int k = 0; k < TURNS; k++) solve(1);
 
   for (int k = 0; k < count; k++) {
     int i = order[k];
-    P v = unvec(lin[i]), w = unvec(ang[i]), nn = p3(nor[i]);
+    P v = unvec(lin[i]), w = unvec(ang[i]), nn = p3(nor[i]); const float IT = size[i].it, IA = size[i].ia;
     pos[i][0] += v.x * STEP; pos[i][1] += v.y * STEP; pos[i][2] += v.z * STEP;
     float spin = len(w); if (spin > 90) w = by(w, 90 / spin);
     // Turn it, keeping its angular momentum: this is what makes a coin on its edge wobble round as it settles.
