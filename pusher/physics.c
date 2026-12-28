@@ -18,7 +18,7 @@ typedef struct { float x, y, z; } P;
 #define STEP (1.f / HZ)
 #define HALF .0784f              // half a 2p's thickness: 1.015 mm
 #define G 290.f                  // under half of real gravity: at true speed, coins this small on a screen look yanked down
-#define BOUNCE .42f
+#define BOUNCE .36f
 #define BOUNCE_FROM 5.f
 #define RC (1 - HALF)            // radius of the flat part
 #define LENS .965f               // where two flat faces stop holding each other up
@@ -139,7 +139,7 @@ static void hit(int a, int b, int id, P p, P d, float s, float belt, float mu) {
     float x = old[o].x - p.x, y = old[o].y - p.y, z = old[o].z - p.z, e = x * x + y * y + z * z;
     if (e < best) { best = e; from = &old[o]; }
   }
-  if (from) { jn = from->jn; f = (P){ from->fx, from->fy, from->fz }; from->x = 1e9f; }
+  if (from && from->jn > 0) { jn = from->jn; f = (P){ from->fx, from->fy, from->fz }; from->x = 1e9f; }   // nothing pressing means no friction either
   P u;                                               // two directions across the contact
   if (mag(d.z) < .7f) { float l = 1 / root(d.x * d.x + d.y * d.y); u = (P){ d.y * l, -d.x * l, 0 }; }
   else { float l = 1 / root(d.y * d.y + d.z * d.z); u = (P){ 0, d.z * l, -d.y * l }; }
@@ -316,9 +316,9 @@ static void machine(int a, int jolt) {
       // The glass has two sides: coins bouncing on the shelf can knock against the outside of it.
       if (c.z * M.sL - c.y * M.cL < off + M.glass) plane(a, GLASS, (P){ 0, M.cL, -M.sL }, -(off + M.glass), 0, M.muBoard);
       else plane(a, GLASS, (P){ 0, -M.cL, M.sL }, off + M.glass, 0, M.muBoard);
-      // A coin can balance on a peg, or two can lean on each other between pegs. A small jolt frees them.
+      // A coin can balance on a peg. A small nudge tips it off.
       if (jolt && up > 1.5f && len((P){ v.x, v.y, v.z + G * STEP }) < .4f)
-        lin[a] = VADD(lin[a], vec((P){ (chance() - .5f) * 18, 13 * M.sL, 13 * M.cL }));
+        lin[a] = VADD(lin[a], vec((P){ chance() < .5f ? -6 : 6, 3 * M.sL, 3 * M.cL }));
       P na = p3(nor[a]);
       for (int k = 0; k < (int)M.pegs; k++) {
         float dx = c.x - pegs[k].x, ds = up - pegs[k].y;
@@ -336,7 +336,7 @@ static void solve(int soft) {
   for (int i = 0; i < n; i++) {
     struct Contact *c = &con[i];
     float was = c->j[0], s = c->sep;
-    if (was == 0 && s > 0 && relative(c, 0) + s / STEP > 0) continue;   // not touching
+    if (was == 0 && c->j[1] == 0 && c->j[2] == 0 && s > 0 && relative(c, 0) + s / STEP > 0) continue;   // not touching
     // Friction first, so the final word goes to not overlapping.
     float lim = c->mu * was;
     if (lim > 0 || c->j[1] != 0 || c->j[2] != 0) {
@@ -403,13 +403,15 @@ OUT(step) void step(float shelfFrom, float shelfTo, int jolt) {
 
   for (int i = 0; i < n; i++) {
     struct Contact *c = &con[i];
-    if (c->vn < -BOUNCE_FROM && c->top > 0) {
+    // A knock is over in one step. Remembering its push would shove the coin again on the next.
+    int knock = c->vn < -BOUNCE_FROM && c->top > 0;
+    if (knock) {
       float was = c->j[0], now = high(0, was - c->k[0] * (relative(c, 0) + BOUNCE * c->vn));
       c->j[0] = now; push(c, 0, now - was);
       if (nhits < 64) { hits[nhits][0] = -c->vn; hits[nhits++][1] = cur[i].x; }
     }
     P f = unvec(VADD(VMUL(c->r[1].d, wasm_f32x4_splat(c->j[1])), VMUL(c->r[2].d, wasm_f32x4_splat(c->j[2]))));
-    cur[i].jn = c->j[0]; cur[i].fx = f.x; cur[i].fy = f.y; cur[i].fz = f.z;
+    cur[i].jn = knock ? 0 : c->j[0]; cur[i].fx = f.x; cur[i].fy = f.y; cur[i].fz = f.z;
   }
   for (int k = count - 1; k >= 0; k--) if (pos[order[k]][2] < -5 && ngone < 64) { gone[ngone++] = order[k]; removeAt(k); }
 }

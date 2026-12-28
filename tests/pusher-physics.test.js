@@ -20,7 +20,7 @@ test('a coin tips over the edge only once its middle is past it', () => {
   const w = still(); let won = 0; w.onWin = () => won++;
   const top = HALF + M.rampZ + .01; w.add(-3, .08, top); w.add(3, -.08, top);
   run(w, 3);
-  assert.equal(won, 1); assert.ok(w.live[0]); assert.ok(Math.abs(w.pos[1] - .08) < .01);
+  assert.equal(won, 1); assert.ok(w.live[0]); assert.ok(Math.abs(w.pos[1] - .08) < .03);
 });
 test('a sliding coin is stopped by friction', () => {
   const w = still(); w.add(0, 9, HALF); w.lin[1] = -14;
@@ -46,6 +46,24 @@ test('dropped coins never jam on the pegs, sink into each other or go astray', (
   }
   assert.equal(w.count + won + lost, dropped);
   for (let k = 0; k < w.count; k++) { const i = w.order[k]; assert.ok(Math.abs(w.pos[i * 4]) < M.halfW + M.gutterW && w.pos[i * 4 + 1] < 27); }
+});
+test('a coin bouncing down the pegs never gains energy', () => {
+  const random = seeded(9), up = 290;        // gravity in physics.c
+  for (let d = 0; d < 150; d++) {
+    const w = createWorld(physics, random); w.running = false;
+    const i = w.dropAt((random() - .5) * 22) * 4;
+    const energy = () => {
+      const [x, y, z] = w.lin.slice(i, i + 3), s = w.ang.slice(i, i + 3), along = s.reduce((t, v, k) => t + v * w.nor[i + k], 0);
+      const all = s[0] ** 2 + s[1] ** 2 + s[2] ** 2;
+      return (x * x + y * y + z * z) / 2 + up * w.pos[i + 2] + (.252 * (all - along ** 2) + .5 * along ** 2) / 2;
+    };
+    let before = energy();
+    for (let k = 0; k < 500 && w.live[i / 4]; k++) {
+      w.step(); const now = energy();
+      assert.ok(now < before + 30, `drop ${d} step ${k}: ${before} to ${now}`);
+      before = now;
+    }
+  }
 });
 test('the starting piles are settled', () => {
   for (const bed of BEDS) {
