@@ -124,6 +124,21 @@ Every pack asks for all 197 countries, best known first. Guessing a country with
 | `js/progress.js` | `record(pack, n, guesses)`, `results(pack, count)`, `unfinished(pack, n)`, `keepUnfinished(pack, n, guesses)` |
 | `js/menu.js`, `js/main.js` | screens and routes `#/`, `#/tour`, `#/tour/12` |
 
+## Tuppenny Falls (`pusher/`)
+A 2p coin pusher, still being tried out: not linked from the home page and not in the offline list (`tools/build-sw.js`), so a
+reload always gets the newest version. Add it to both when it goes on the home page. It draws with WebGL 2 and moves all the time,
+so the "nothing running while nothing moves" rule becomes: the motor rests after 90 seconds untouched and whenever the page is hidden.
+
+| File | What it does |
+|---|---|
+| `js/physics.js` | Rigid coins at real 2p proportions. `M` holds every size of the machine; the picture is built from it too |
+| `js/view.js`, `js/art.js` | The picture: machine, coins, shadows, and the drawn coin faces and signs |
+| `js/main.js` | The pot, aiming and dropping, saving, the 90 second rest |
+| `js/sound.js` | Clinks from how hard coins hit |
+| `js/start.js` | Starting piles, made by `node tools/pusher-start.js`. Make them again after changing `M` |
+
+`pusher/?debug` puts the parts on `window.tf`.
+
 ## Tests
 `npm test` runs `tests/*.test.js` with Node's own runner, no packages. Browser checks are throwaway scripts kept in `/tmp`,
 using Playwright: `NODE_PATH=/opt/node22/lib/node_modules`, `require('playwright')` in a `.cjs` file, `chromium.launch()`.
