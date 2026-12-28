@@ -60,5 +60,5 @@ test('distances and directions', () => {
   near('FR', 'IT', 900, 'south-east');
   near('GB', 'US', 6900, 'west');
   near('NZ', 'CL', 9400, 'east');                  // across the Pacific, not round the world
-  near('FJ', 'WS', 1150, 'east');
+  near('FJ', 'WS', 1150, 'north-east');          // over the date line
 });

@@ -13,7 +13,7 @@ import { BACK, COG, BULB, ARROW } from './icons.js';
 const nameOf = id => countryById(id).name;
 const inText = id => nameOf(id).replace(/^The /, 'the ');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : (word.endsWith('s') ? 'es' : 's')}`;
-const percent = v => v > 0 && v < .01 ? 'under 1%' : `${Math.round(v * 100)}%`;
+const percent = v => `${Math.round(v * 100)}%`;
 
 /**
  * rules: { title, answer, clues, limit, map (show distances), guesses (made earlier) }
@@ -45,7 +45,8 @@ export function startRound(root, rules, on) {
   async function add(id, isClue) {
     const [a, b] = await Promise.all([getFlag(answer), getFlag(id)]);
     if (dead) return null;
-    const mask = matchMask(b.map, a.map), item = { id, mask, share: share(mask, a.map), isClue };
+    const mask = matchMask(b.map, a.map), part = share(mask, a.map);
+    const item = { id, mask, share: part < .005 ? 0 : part, isClue };      // a few stray specks are not a match
     const how = map && !isClue && id !== answer ? between(id, answer) : null;
     item.text = `${nameOf(id)}: ${item.share ? `${percent(item.share)} of the flag matches` : 'nothing matches'}`;
     if (how) item.text += `. Go ${how.km.toLocaleString('en-GB')} km ${how.way}`;
