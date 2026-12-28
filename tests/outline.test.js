@@ -9,6 +9,7 @@ const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
 import { between, facing, inSight, pieceOf, radiusFor, trace } from '../outline/js/sphere.js';
 const { nextUnsolved, recordWin, solvedIn, starsFor, streakCountry, streakOf, streakRight, streakWrong } = await import('../outline/js/progress.js');
+const { levelMode, streakMode } = await import('../outline/js/modes.js');
 const world = openWorld(JSON.parse(readFileSync(new URL('../outline/world.json', import.meta.url), 'utf8')));
 
 test('every difficulty has every country once, in its own order', () => {
@@ -25,9 +26,8 @@ test('every country can be seen at every difficulty, on a phone and on a wide sc
     assert.ok(!/NaN|Infinity/.test(pic.target + pic.land), what);
     assert.ok(pic.share <= 0.95, `${what} fits`);
     if (d.id === 'hard') assert.ok(!pic.land && !pic.lens && pic.share > 0.8, what);
-    if (d.id === 'medium') assert.ok(pic.share > 0.5, what);
-    // Easy shows other land, and a close-up when the country itself is a dot.
-    if (d.id === 'easy') { assert.ok(pic.land, `${what} has land around it`); assert.ok(pic.share < 0.7, what); }
+    // Easy and medium show other land, and a close-up when the country itself is a dot.
+    if (d.borders) { assert.ok(pic.land, `${what} has land around it`); assert.ok(pic.share < (['RU', 'CA'].includes(id) ? 0.91 : 0.7), what); }
   }
 });
 
@@ -100,10 +100,31 @@ test('zooming goes closer to the country, but never further out than the difficu
 });
 
 test('easy always shows a whole region, so a small country is not lost in a blank map', () => {
-  const easy = DIFFICULTIES[0];
   for (const { id, name } of COUNTRIES) {
-    const { width, height } = measure(world, id), pic = drawCountry(world, id, easy, 390, 480, 60);
-    const across = Math.max(width / 390, height / 420) / pic.share * 390;     // km from side to side
-    assert.ok(across > 3199, `${name}: ${Math.round(across)} km`);
+    const pic = drawCountry(world, id, DIFFICULTIES[0], 390, 480, 60);
+    const { width, height } = measure(world, id);
+    if (Math.max(width, height) > 1000) continue;      // measured flat and straight on, small countries are the same size
+    const across = Math.max(width / 390, height / 420) / pic.share * 390;
+    assert.ok(across > 4300, `${name}: ${Math.round(across)} km`);
   }
+});
+
+test('the map is an ordinary flat one: north is up, wherever it is centred', () => {
+  // The border between Canada and the United States runs along 49 degrees north, so it is level on every picture.
+  for (const id of ['US', 'CA', 'MX', 'IS']) {
+    const { land, target } = drawCountry(world, id, { ...DIFFICULTIES[0], fill: 0.05, across: 9000 }, 1000, 1000);
+    const longest = `${land}${target}`.split('M').flatMap(ring => {
+      const points = ring.replace(/[Zh].*/, '').split('L').map(p => p.split(' ').map(Number));
+      return points.slice(1).map((p, i) => Math.abs(p[1] - points[i][1]) < 0.3 ? Math.abs(p[0] - points[i][0]) : 0);
+    });
+    assert.ok(Math.max(...longest) > 40, id);
+  }
+});
+
+test('medium is easy without the hint button, and hard has none either', () => {
+  const [easy, medium, hard] = DIFFICULTIES;
+  for (const { id } of COUNTRIES) assert.equal(drawCountry(world, id, medium, 390, 480, 60).target, drawCountry(world, id, easy, 390, 480, 60).target);
+  assert.deepEqual(medium.globe, easy.globe);
+  assert.deepEqual([easy, medium, hard].map(d => levelMode(d, 1).hint), ['words', null, null]);
+  assert.deepEqual([easy, medium, hard].map(d => streakMode(d).hint), ['flag', null, null]);
 });

@@ -93,9 +93,11 @@ under the finger while drawing), `resize()`, `destroy()`. With `settings.labels`
 Every level in every pack is open from the start. A "perfect" solve uses exactly as many moves as there are colours.
 
 ## Name the Country (`outline/`)
-One country is picked out on a map; type its name. All 197 countries are in all three difficulties, and only the map changes:
-easy is zoomed out with the borders around it, medium is zoomed in with borders, hard is the outline alone. Neighbours are
-never named. `DIFFICULTIES` in `js/levels.js` decides this. Guesses are unlimited; each wrong guess or hint costs a star, down to one.
+One country is picked out on a map or globe; type its name. All 197 countries are in all three difficulties. Easy shows the whole
+region with its borders and has a hint button (levels: continent, then first letter; streak: the flag). Medium is the same view with
+no hints. Hard is the outline alone, zoomed in, no hints. Neighbours are never named. `DIFFICULTIES` in `js/levels.js` decides this.
+In levels, guesses are unlimited; each wrong guess or hint costs a star, down to one. The map is an ordinary flat world map
+(Mercator) with north always up, for every country; only the globe is curved.
 
 | File | Exports |
 |---|---|

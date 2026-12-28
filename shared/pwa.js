@@ -7,8 +7,19 @@ navigator.storage?.persist?.().catch(() => {});
 export const ready = !('serviceWorker' in navigator) ? Promise.resolve(false)
   : navigator.serviceWorker.register(new URL('sw.js', base), { scope: base.pathname, updateViaCache: 'none' })
     .then(reg => {
-      // A new version only takes over on the home page, so a game is never swapped halfway through.
-      const swap = worker => { if (worker && navigator.serviceWorker.controller && location.pathname === base.pathname) worker.postMessage('take-over'); };
+      // A new version only takes over where nothing can be lost: on the home page, or on Name the Country's start page.
+      const start = () => location.pathname === `${base.pathname}outline/` && /^#?\/?$/.test(location.hash) && !document.querySelector('dialog[open]');
+      const swap = worker => {
+        if (!worker || !navigator.serviceWorker.controller) return;
+        if (location.pathname === base.pathname) worker.postMessage('take-over');
+        else if (start()) {
+          navigator.serviceWorker.addEventListener('controllerchange', () => { if (start()) location.reload(); }, { once: true });
+          worker.postMessage('take-over');
+        }
+      };
+      // An app kept open for days never loads a page again, so look for a new version whenever it comes back into view.
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().then(() => swap(reg.waiting), () => {}); });
+      addEventListener('hashchange', () => swap(reg.waiting));
       swap(reg.waiting);
       reg.addEventListener('updatefound', () => {
         const next = reg.installing;

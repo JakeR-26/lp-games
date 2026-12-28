@@ -2,11 +2,11 @@
 import { nextUnsolved, recordWin, starsFor, streakCountry, streakOf, streakRight, streakWrong } from './progress.js';
 import { orderOf } from './levels.js';
 
-/** Levels: as many guesses as you like, with hints and stars. */
+/** Levels: as many guesses as you like, with stars. On easy the hints are the continent, then the first letter. */
 export function levelMode(level, n) {
   const id = orderOf(level.id)[n - 1];
   return {
-    id, title: `${level.name} ${n}`, note: '', hints: true, onlyOneGuess: false, exit: `#/${level.id}`,
+    id, title: `${level.name} ${n}`, note: '', hint: level.hints ? 'words' : null, onlyOneGuess: false, exit: `#/${level.id}`,
     giveUp: { button: 'Show answer', title: 'Show the answer?', body: 'This level will stay unsolved, so you can try it again later.' },
     right(wrong, hints) {
       const stars = starsFor(wrong, hints);
@@ -24,11 +24,11 @@ export function levelMode(level, n) {
   };
 }
 
-/** Streak: random countries, one guess each, until one is wrong. */
+/** Streak: random countries, one guess each, until one is wrong. On easy the hint is the flag, and it costs nothing. */
 export function streakMode(level) {
   const id = streakCountry(level.id), { run, best } = streakOf(level.id), here = `#/${level.id}/streak`;
   return {
-    id, title: `Streak ${run}`, note: `Longest ${best}`, hints: false, onlyOneGuess: true, exit: '#/',
+    id, title: `Streak ${run}`, note: `Longest ${best}`, hint: level.hints ? 'flag' : null, onlyOneGuess: true, exit: '#/',
     giveUp: { button: 'Give up', title: 'Give up?', body: run ? `This ends your streak of ${run}.` : 'You will see the answer and can start again.' },
     right() {
       const now = streakRight(level.id);

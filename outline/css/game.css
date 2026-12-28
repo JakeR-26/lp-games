@@ -28,6 +28,9 @@
 .ol-top .lp-icon-btn:disabled { opacity: .5; cursor: default; }
 .ol-show { height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--paper); box-shadow: var(--shadow); font-size: 15px; font-weight: 700; }
 
+/* The hint in a streak: opposite the close-up circle, clear of the country in the middle. */
+.ol-flag { position: absolute; right: 12px; bottom: 12px; width: min(30%, 170px); border-radius: 6px; box-shadow: 0 0 0 3px #fff, 0 3px 10px rgb(13 70 80 / .35); pointer-events: none; }
+
 /* What is known so far. The line keeps its height so the map never moves. */
 .ol-say { min-width: 0; margin: 0; height: 34px; padding: 6px 16px; background: var(--deep); color: #fff; font-size: 15px; line-height: 24px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ol-panel { min-width: 0; background: var(--deep); padding: 0 max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); --ink-soft: #5c777d; }
