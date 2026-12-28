@@ -3,9 +3,10 @@ import { COUNTRIES } from '../../shared/countries.js';
 
 // What the map gives away. borders: whether other land is drawn. fill: how much of the map the country takes up.
 // others: keep zooming out until at least this many other countries can be seen.
+// across: the least the map shows from side to side, in km, so a small country still has its whole region around it.
 // globe: the same for the globe, with the smallest and largest it may be, as its radius over the shorter side of the space.
 export const DIFFICULTIES = [
-  { id: 'easy', name: 'Easy', about: 'Zoomed out, with the borders around it', borders: true, fill: 0.36, others: 3, globe: { fill: 0.36, min: 0.47, max: 0.47 } },
+  { id: 'easy', name: 'Easy', about: 'Zoomed out, with the borders around it', borders: true, fill: 0.24, others: 6, across: 3200, globe: { fill: 0.36, min: 0.47, max: 0.47 } },
   { id: 'medium', name: 'Medium', about: 'Zoomed in, with the borders around it', borders: true, fill: 0.74, others: 0, globe: { fill: 0.6, min: 0.72, max: 2.6 } },
   { id: 'hard', name: 'Hard', about: 'Just the outline, zoomed in', borders: false, fill: 0.9, others: 0, globe: { fill: 0.84, min: 0.47, max: Infinity } },
 ];

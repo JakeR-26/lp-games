@@ -3,7 +3,7 @@
 const rad = Math.PI / 180, Q = 1e5, EARTH = 6371;
 const WIDEST = 78 * rad;       // the most of the globe a picture may reach from its centre to a corner
 const FAR = 150 * rad;         // land beyond this wraps round the edge of the projection
-const FARTHEST = 3000;         // km from the centre to the nearest edge, when zooming out to find other countries
+const FARTHEST = 3500;         // km from the centre to the nearest edge, when zooming out to find other countries
 
 /** Unpacks the map file. Lines are only unpacked when a picture needs them. */
 export function openWorld({ places, lines }) {
@@ -112,7 +112,7 @@ function layOut(world, id) {
 
 /**
  * The picture for one country in a w by h space.
- * look: { borders, fill, others }, see levels.js. top: pixels at the top that buttons cover.
+ * look: { borders, fill, others, across }, see levels.js. top: pixels at the top that buttons cover.
  * zoom: how much closer than the look itself, from 1 up to `closest` in the result.
  * Returns { land, target, specks, lens }: path data; specks when the islands are too small to see without a heavier
  * line; lens when the country is a dot on this map: a ring round it at cx, cy and a close-up d in a circle at x, y.
@@ -135,6 +135,7 @@ export function drawCountry(world, id, look, w, h, top = 0, zoom = 1) {
       for (let i = 0; i < r.length; i += 2) if (Math.abs(r[i] - c.x) < x && r[i + 1] - c.y > -up && r[i + 1] - c.y < down) return true;
       return false;
     };
+    if (look.across) view.scale = Math.min(view.scale, Math.min(w, clear) / look.across);
     if (look.others) {
       const least = Math.min(w, clear) / 2 / FARTHEST;
       const enough = () => new Set(near.filter(n => !n.mine && n.other[0] !== '-' && Math.max(n.box[2] - n.box[0], n.box[3] - n.box[1]) * view.scale > 16 && inside(n.rings[0], view.scale, 24)).map(n => n.other)).size >= look.others;

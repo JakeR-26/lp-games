@@ -98,3 +98,12 @@ test('zooming goes closer to the country, but never further out than the difficu
     assert.ok(Math.abs(at(1e6).share - 1.6) < 1e-9);
   }
 });
+
+test('easy always shows a whole region, so a small country is not lost in a blank map', () => {
+  const easy = DIFFICULTIES[0];
+  for (const { id, name } of COUNTRIES) {
+    const { width, height } = measure(world, id), pic = drawCountry(world, id, easy, 390, 480, 60);
+    const across = Math.max(width / 390, height / 420) / pic.share * 390;     // km from side to side
+    assert.ok(across > 3199, `${name}: ${Math.round(across)} km`);
+  }
+});
