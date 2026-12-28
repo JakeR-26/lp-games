@@ -4,6 +4,7 @@ import { h, dialog, toast } from './shared/ui.js';
 import { makeCode, readCode, restore } from './shared/backup.js';
 import { itemURL } from './goods/js/items.js';
 import { getProgress } from './goods/js/progress.js';
+import { solvedIn } from './outline/js/progress.js';
 import { load } from './shared/store.js';
 
 const $ = id => document.getElementById(id);
@@ -13,6 +14,8 @@ function showProgress() {
   const { top } = getProgress();
   if (top > 1) $('goods-status').textContent = `You are on level ${top}`;
   if (load('flow:progress', null)) $('flow-status').textContent = 'Carry on where you left off';
+  const named = new Set(['easy', 'medium', 'hard'].flatMap(d => Object.keys(solvedIn(d)))).size;
+  if (named) $('outline-status').textContent = `${named} of 197 countries named`;
 }
 showProgress();
 addEventListener('pageshow', showProgress);

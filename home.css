@@ -6,7 +6,7 @@ header p { margin: 6px 0 0; color: var(--ink-soft); }
 .games { display: grid; gap: 16px; }
 .game { display: grid; grid-template-rows: 1fr auto; border-radius: 28px; overflow: hidden; text-decoration: none; color: #fff; box-shadow: var(--shadow); }
 .game:active { transform: scale(.985); }
-.scene { display: grid; place-items: end center; min-height: clamp(130px, 24dvh, 280px); padding: 18px 18px 0; }
+.scene { display: grid; place-items: end center; min-height: clamp(110px, 19dvh, 260px); padding: 18px 18px 0; }
 .words { display: grid; padding: 14px 22px 18px; }
 .words strong { font-size: 1.5rem; }
 .words span { opacity: .88; }
@@ -18,6 +18,10 @@ header p { margin: 6px 0 0; color: var(--ink-soft); }
 .flow .words { background: #1a2350; }
 .flow svg { width: 100%; height: 100%; max-height: 260px; }
 .flow .scene { padding-bottom: 14px; }
+.outline { background: #a9d3d6; }
+.outline .words { background: #0d4650; }
+.outline .scene { padding: 0; position: relative; }
+.outline svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 footer p { margin: 0; color: var(--ink-soft); font-size: .92rem; }
 .steps { margin: 0; padding-left: 22px; text-align: left; display: grid; gap: 8px; }
