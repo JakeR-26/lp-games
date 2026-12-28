@@ -28,9 +28,9 @@ const sL = Math.sin(M.lean), cL = Math.cos(M.lean);
 /** A place on the sloping board: up the slope, and out from it. */
 export const onBoard = (s, off = 0) => ({ y: M.back + s * sL - off * cL, z: M.lipZ + s * cL + off * sL });
 // Neighbours are more than two coins apart, so coins cannot lean on each other between them and jam.
-export const PEGS = [];
+M.pegs = [];
 for (let row = 0; row < 3; row++) {
-  for (let x = row % 2 ? -4.9 : -7.35; x < 8; x += 4.9) PEGS.push({ x, s: 2.6 + row * 2.3 });
+  for (let x = row % 2 ? -4.9 : -7.35; x < 8; x += 4.9) M.pegs.push({ x, s: 2.6 + row * 2.3 });
 }
 
 /** A coin held in the slot, facing out from the board. */
@@ -51,7 +51,8 @@ export const loadPhysics = async url => {
   return WebAssembly.compile(await answer.arrayBuffer());
 };
 
-export function createWorld(module, random = Math.random) {
+/** m is the machine: M above, or one made from it (see piggies-machine.js). */
+export function createWorld(module, random = Math.random, m = M) {
   const C = new WebAssembly.Instance(module).exports, buf = C.memory.buffer;
   const floats = (at, n) => new Float32Array(buf, at, n);
   // Four numbers a coin: place, rotation, the way it faces, speed and spin.
@@ -60,13 +61,15 @@ export function createWorld(module, random = Math.random) {
   const order = new Int16Array(buf, C.order(), MAX), live = new Uint8Array(buf, C.live(), MAX);
   const hits = floats(C.hits(), 128), gone = new Int16Array(buf, C.gone(), 64);
   const ramp = Math.atan2(M.rampZ, M.rampY);
-  floats(C.config(), 20).set([M.halfW, M.gutterY, M.gutterW, M.frontY, M.back, M.shelfZ, M.lipZ, sL, cL, M.glass, M.glassFrom, M.pegR, M.mu, M.muBed, M.muBoard, PEGS.length, M.rampY, M.rampZ, Math.sin(ramp), Math.cos(ramp)]);
-  floats(C.pegs(), PEGS.length * 3).set(PEGS.flatMap(p => [p.x, p.s, 0]));
+  floats(C.config(), 24).set([M.halfW, M.gutterY, M.gutterW, M.frontY, M.back, M.shelfZ, M.lipZ, sL, cL, M.glass, M.glassFrom, M.pegR, M.mu, M.muBed, M.muBoard, m.pegs.length, M.rampY, M.rampZ, Math.sin(ramp), Math.cos(ramp),
+    m.top ? m.boardLen : 1e3, m.slabs?.length ?? 0]);
+  floats(C.pegs(), m.pegs.length * 4).set(m.pegs.flatMap(p => [p.x, p.s, p.to ?? p.s, p.r ?? M.pegR]));
+  if (m.slabs) floats(C.slabs(), m.slabs.length * 8).set(m.slabs.flatMap(b => [...b.at, ...b.along, b.len, ...b.face, b.mu ?? M.muBoard]));
   C.reseed(random() * 2 ** 32);
   let ticks = 0;
 
   const w = {
-    pos, rot, nor, lin, ang, order, live, M, time: 0, running: true, onWin: null, onLost: null, onHit: null,
+    pos, rot, nor, lin, ang, order, live, M: m, time: 0, running: true, onWin: null, onLost: null, onHit: null,
     get count() { return C.count(); },
     get shelfY() { return shelfAt(w.time); },
     contacts: () => ({ n: C.contactCount(), gap: C.gap, key: C.key }),
@@ -92,6 +95,12 @@ export function createWorld(module, random = Math.random) {
       if (i < 0) return i;
       lin.set([(random() - .5) * .8, -4 * sL, -4 * cL], i * 4);
       ang.set([nor[i * 4] * r, nor[i * 4 + 1] * r, nor[i * 4 + 2] * r], i * 4);
+      return i;
+    },
+    /** Put a coin in already moving: { x, y, z, q, v, w }. */
+    throwIn(c) {
+      const i = w.add(c.x, c.y, c.z, c.q);
+      if (i >= 0) { lin.set(c.v, i * 4); ang.set(c.w, i * 4); }
       return i;
     },
     /** Let loaded coins find what is holding them up before anything moves, or a deep pile slumps as it starts. */

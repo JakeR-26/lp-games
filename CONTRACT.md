@@ -42,6 +42,8 @@ Rules and level format: header of `goods/js/engine.js`. Levels are numbered from
 | `js/map.js` + `css/map.css` | `showMap(root, { onPlay(n) }) -> { destroy() }` |
 | `js/progress.js` | `getProgress() -> { top, stars: { [n]: 1..3 } }`, `recordWin(n, stars)`, `skipLevel(n)`, `isOpen(n)` (owner: map) |
 | `js/boosters.js` + `css/boosters.css` | `createBoosters(host, ctx) -> { refresh(), destroy() }`, `findHint(g) -> {from,to}[] or null` |
+| `piggies.html`, `js/piggies.js` | PIGGIES, a mock-up of the first proper machine: three slots, seven letters to light, tickets. Rules and prizes are at the top of `js/piggies.js` |
+| `js/piggies-machine.js` | Its shape, for the physics, the picture and the rules: `PIG`, the `LANES`, and `launch(slot)`, the throw from a slot onto the clear tray |
 | `js/sound.js` | `play(name)` for `lift drop match reveal unlock win lose tick booster nope`, `unlockAudio()` |
 | `js/tutorial.js` + `css/tutorial.css` | `maybeTutorial(n, { host, view, g }) -> { onEvents(events), destroy() } or null` |
 
@@ -145,11 +147,11 @@ so the "nothing running while nothing moves" rule becomes: the motor rests after
 | `js/sound.js` | Clinks from how hard coins hit |
 | `js/start.js` | Starting piles, made by `node tools/pusher-start.js`. Make them again after changing `M` or `physics.c`, and raise `BED` in `js/main.js` so old saved piles are swapped |
 
-`pusher/machine.html?debug` puts the parts on `window.tf`.
+`pusher/machine.html?debug` (or `piggies.html?debug`) puts the parts on `window.tf`.
 
 `pusher/index.html` is the menu, and `pusher/machine.html` is the game itself, so the menu never loads the machine. They share only saved data:
 the menu reads `pot` from `pusher`; the character is `look` in `arcade`, `tickets` the balance and `owned` what has been unlocked. Games give tickets with `addTickets(n)`.
-Until one does, `pusher/?tickets=300` sets the balance for testing.
+PIGGIES does, and shares the pot. `pusher/?tickets=300` sets the balance for testing.
 
 | File (`pusher/arcade/`) | What it does |
 |---|---|

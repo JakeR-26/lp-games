@@ -130,6 +130,7 @@ function wake() {
 function begin() {
   const old = load(KEY, null);
   state = old && Array.isArray(old.coins) && old.pot >= 0 ? old : fresh();
+  if (old?.pot >= 0) state.pot = old.pot;              // the pot is shared with the other machine, which may have been played first
   if (state.bed !== BED) Object.assign(state, pile());   // saved on a machine of another size: keep the pot, change the pile
   build(); paintSound(); paint();
   const lim = world.M.halfW - 1.03;

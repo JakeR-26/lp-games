@@ -15,7 +15,8 @@ if (isMainThread) {
 } else {
   let seed = workerData;
   const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
-  const w = createWorld(new WebAssembly.Module(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url))), random);
+  const module = new WebAssembly.Module(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url)));
+  const w = createWorld(module, random);
   const run = steps => { for (let i = 0; i < steps; i++) w.step(); };
   // Rain coins over the bed and the shelf, then play until the pile has the shape playing gives it.
   for (let k = 0; k < 30; k++) {
@@ -29,9 +30,24 @@ if (isMainThread) {
     run(80);
     if (d % 70 === 69) console.log(workerData, d + 1, 'drops:', w.count, 'coins,', won, 'won,', lost, 'lost');
   }
-  run(1.5 * M.period * 240);                       // let anything about to fall do so
-  while (Math.abs((w.time + M.period / 2) % M.period - M.period / 2) > .01) w.step();
   const r = x => Math.round(x * 1000) / 1000;
-  parentPort.postMessage(Array.from(w.order.slice(0, w.count)).filter(i => w.pos[i * 4 + 2] > 0)
-    .flatMap(i => [...w.pos.slice(i * 4, i * 4 + 3), ...w.rot.slice(i * 4, i * 4 + 4)].map(r)));
+  const keep = w => {
+    for (let i = 0; i < 3 * M.period * 240; i++) w.step();     // let anything about to fall do so
+    while (Math.abs((w.time + M.period / 2) % M.period - M.period / 2) > .01) w.step();
+    return Array.from(w.order.slice(0, w.count)).filter(i => w.pos[i * 4 + 2] > 0)
+      .map(i => [...w.pos.slice(i * 4, i * 4 + 3), ...w.rot.slice(i * 4, i * 4 + 4)].map(r));
+  };
+  // Load it as the game does until that no longer makes any coins fall, or a new game would start by giving coins away.
+  let bed = keep(w);
+  for (let round = 0; round < 12; round++) {
+    const again = createWorld(module, random);
+    for (const c of bed) { const l = Math.hypot(...c.slice(3)); again.add(c[0], c[1], c[2], c.slice(3).map(v => v / l)); }
+    again.settle();
+    let fell = 0; again.onWin = again.onLost = () => fell++;
+    const next = keep(again);
+    console.log(workerData, 'loaded:', fell, 'fell');
+    if (!fell) break;
+    bed = next;
+  }
+  parentPort.postMessage(bed.flat());
 }

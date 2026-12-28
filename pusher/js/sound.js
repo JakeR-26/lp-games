@@ -64,3 +64,15 @@ export function clink(speed, x) {
   start(pick(clinks), Math.min(.5, (speed / 70) ** 1.5 * .8), .94 + Math.random() * .12, x);
 }
 export function win(x) { if (ctx) { last = 0; start(pick(tray), .55, .95 + Math.random() * .1, x); } }
+/** 0: a letter switched off. 1: a letter lit. 2: the jackpot. */
+export function chime(kind) {
+  if (ctx?.state !== 'running' || !settings.get('sound')) return;
+  const notes = [[392, 330], [784, 1175], [784, 988, 1175, 1568, 1175, 1568, 1976]][kind];
+  notes.forEach((f, i) => {
+    const t = ctx.currentTime + i * .09, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(kind ? .2 : .12, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .35);
+    o.connect(g).connect(out); o.start(t); o.stop(t + .36);
+  });
+  clearTimeout(idle); idle = setTimeout(rest, IDLE_MS);
+}

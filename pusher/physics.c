@@ -37,8 +37,10 @@ typedef struct { float x, y, z; } P;
 #define R2 .70710678f
 
 // Set by physics.js before anything moves.
-static struct { float halfW, gutterY, gutterW, frontY, back, shelfZ, lipZ, sL, cL, glass, glassFrom, pegR, mu, muBed, muBoard, pegs, rampY, rampZ, rampS, rampC; } M;
-static P pegs[64];                                   // x, distance up the board
+static struct { float halfW, gutterY, gutterW, frontY, back, shelfZ, lipZ, sL, cL, glass, glassFrom, pegR, mu, muBed, muBoard, pegs, rampY, rampZ, rampS, rampC, boardLen, slabs; } M;
+static struct { float x, from, to, r; } pegs[56];     // across, up the board, and radius. A peg, or a thin wall when from < to
+// Flat parts that run the full width of the machine: a point, the way they run (y, z), how far, and the way they face.
+static struct { float y, z, uy, uz, len, ny, nz, mu; } slabs[8];
 static float pos[MAX][4], rot[MAX][4], nor[MAX][4];
 static V lin[MAX], ang[MAX];
 static short order[MAX]; static int count;
@@ -55,6 +57,7 @@ static int first[MAX * 1024];
 
 OUT(config) void *p_config(void) { return &M; }
 OUT(pegs) void *p_pegs(void) { return pegs; }
+OUT(slabs) void *p_slabs(void) { return slabs; }
 OUT(pos) void *p_pos(void) { return pos; }
 OUT(rot) void *p_rot(void) { return rot; }
 OUT(nor) void *p_nor(void) { return nor; }
@@ -207,7 +210,7 @@ static void coins(int a, int b) {
 }
 
 // Parts of the machine. The number is also what last step's pushes are remembered under.
-enum { BED = 940, RAMP, BED_EDGE, BED_FRONT, BED_SIDE, BED_FLANK, GUTTER, SHELF, SHELF_EDGE, SHELF_FRONT, WALL, WALL_END, BACK, LIP, BOARD, GLASS, PANEL, PEG };
+enum { BED = 940, RAMP, BED_EDGE, BED_FRONT, BED_SIDE, BED_FLANK, GUTTER, SHELF, SHELF_EDGE, SHELF_FRONT, WALL, WALL_END, BACK, LIP, BOARD, GLASS, PANEL, SLAB, PEG = SLAB + 8 };
 static inline float slope(P p) { return (p.y - M.back) * M.sL + (p.z - M.lipZ) * M.cL; }
 /** Is a point touching this surface really on it? */
 static inline int inside(int part, P p) {
@@ -221,16 +224,17 @@ static inline int inside(int part, P p) {
     case SHELF_FRONT: return p.z < M.shelfZ && p.z > -.2f;
     case WALL: return p.y > M.gutterY;
     case BACK: return p.z < M.lipZ;
-    case BOARD: return slope(p) > 0;
-    case GLASS: return slope(p) > M.glassFrom;
+    case BOARD: { float s = slope(p); return s > 0 && s < M.boardLen; }
+    case GLASS: { float s = slope(p); return s > M.glassFrom && s < M.boardLen + .5f; }
     case PANEL: return p.z < -2.2f;
   }
+  if (part >= SLAB && part < PEG) { int k = part - SLAB; float t = (p.y - slabs[k].y) * slabs[k].uy + (p.z - slabs[k].z) * slabs[k].uz; return t > 0 && t < slabs[k].len; }
   return 1;
 }
 /** Coin against a flat surface. */
 static void plane(int a, int part, P d, float off, float belt, float mu) {
   P c = p3(pos[a]), na = p3(nor[a]); float h = dot(c, d) - off;
-  if (h > 1 + margin || h < -1.2f) return;
+  if (h > 1 + margin || h < (part >= SLAB ? -.3f : -1.2f)) return;
   P u = sub(by(na, dot(na, d)), d); float sin = len(u);
   if (h - RC * sin - HALF > margin) return;
   if (sin < .015f) {                                         // flat: use fixed directions so the touching points do not wander
@@ -319,13 +323,16 @@ static void machine(int a, int jolt) {
       // A coin can balance on a peg. A small nudge tips it off.
       if (jolt && up > 1.5f && len((P){ v.x, v.y, v.z + G * STEP }) < .4f)
         lin[a] = VADD(lin[a], vec((P){ chance() < .5f ? -6 : 6, 3 * M.sL, 3 * M.cL }));
+      float out = c.z * M.sL - c.y * M.cL - off;               // how far off the board it is: pegs are behind the glass
       P na = p3(nor[a]);
-      for (int k = 0; k < (int)M.pegs; k++) {
-        float dx = c.x - pegs[k].x, ds = up - pegs[k].y;
-        if (dx * dx + ds * ds > (reach + M.pegR) * (reach + M.pegR)) continue;
+      for (int k = 0; k < (int)M.slabs; k++)
+        plane(a, SLAB + k, (P){ 0, slabs[k].ny, slabs[k].nz }, slabs[k].y * slabs[k].ny + slabs[k].z * slabs[k].nz, 0, slabs[k].mu);
+      if (out < M.glass + .3f) for (int k = 0; k < (int)M.pegs; k++) {
+        float dx = c.x - pegs[k].x, ds = up - low(pegs[k].to, high(pegs[k].from, up)), r = pegs[k].r;
+        if (dx * dx + ds * ds > (reach + r) * (reach + r)) continue;
         // Pegs stand straight out from the board, so a coin meets them rim on.
         P e = { dx, ds * M.sL, ds * M.cL }; e = on(e, na, -dot(e, na)); float l = len(e);
-        if (l > .05f) { e = by(e, 1 / l); hit(a, -1, PEG + k, sub(c, e), e, l - 1 - M.pegR, 0, M.mu); }
+        if (l > .05f) { e = by(e, 1 / l); hit(a, -1, PEG + k, sub(c, e), e, l - 1 - r, 0, M.mu); }
       }
     }
   }

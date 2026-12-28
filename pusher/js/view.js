@@ -1,7 +1,7 @@
 // Draws the machine with WebGL 2: one draw call for every coin, one for the machine, one for the moving shelf,
 // and the same again from the light's point of view for shadows.
-import { M, HALF, MAX, PEGS, onBoard } from './physics.js';
-import { coinTexture, machineArt, PART } from './art.js';
+import { M as CLASSIC, HALF, MAX, onBoard } from './physics.js';
+import { coinTexture, machineArt, pigArt, PART, PIG_PART } from './art.js';
 
 const LIGHT = norm([-.34, -.42, 1]);
 const SHADOW = 2048;
@@ -79,12 +79,12 @@ void main() {
 const BOX_F = `#version 300 es
 precision highp float;
 in vec3 vPos, vNor; in vec4 vCol, vSh; in vec2 vUv;
-uniform sampler2D uArt; out vec4 o; ${LOOK}
+uniform sampler2D uArt; uniform float uFront; out vec4 o; ${LOOK}
 void main() {
   vec3 n = normalize(vNor), v = normalize(uEye - vPos);
   float lit = sun(vSh) * max(dot(n, uSun), 0.);
   vec3 base = vCol.rgb; float kind = vCol.a;             // 0 paint, 1 metal, 2 picture, 3 lit picture
-  if (kind > 1.5) { base = texture(uArt, vUv).rgb; base *= base; }
+  if (kind > 1.5 && kind < 3.5) { base = texture(uArt, vUv).rgb; base *= base; }
   vec3 c;
   if (kind > .5 && kind < 1.5) {
     float grain = fract(sin(floor(vPos.x * 38.) * 12.99) * 43758.5) - .5;
@@ -94,8 +94,9 @@ void main() {
     c = base * (.40 + .85 * lit + (kind > 2.5 ? .7 : 0.));
     c += room(reflect(-v, n), .35) * .05;
   }
-  c *= smoothstep(-5.5, .3, vPos.z) * .92 + .08;         // the drop below the edge is dark
+  if (vPos.y > uFront) c *= smoothstep(-5.5, .3, vPos.z) * .92 + .08;   // the drop below the edge is dark
   o = vec4(finish(c), 1.);
+  if (kind > 3.5) o = vec4(finish(room(reflect(-v, n), .3) + .25), .10 + .5 * pow(1. - abs(dot(n, v)), 3.));   // clear plastic
 }`;
 const NONE_F = `#version 300 es
 precision mediump float; void main() {}`;
@@ -145,8 +146,33 @@ function mesher() {
   };
   return { v, quad, box };
 }
-function machineMesh() {
-  const { v, quad, box } = mesher(), W = M.halfW, G = W + M.gutterW, F = -M.frontY, B = M.back, end = onBoard(M.boardLen);
+/** The PIGGIES machine's own parts: lane walls, what is under the clear tray, the sign, and the slots at the front. */
+function topAndSlots(M, quad, box) {
+  const W = M.halfW, G = W + M.gutterW + 2.6, { low, high } = M.top, F = -M.frontY - .6;
+  for (const p of M.pegs) if (p.to) {
+    const a = onBoard(p.s), b = onBoard(p.to), c = onBoard(p.s, M.glass + .1), d = onBoard(p.to, M.glass + .1), l = p.x - p.r, r = p.x + p.r;
+    quad([l, c.y, c.z], [r, c.y, c.z], [r, d.y, d.z], [l, d.y, d.z], CREAM);
+    quad([l, a.y, a.z], [l, c.y, c.z], [l, d.y, d.z], [l, b.y, b.z], CREAM);
+    quad([r, c.y, c.z], [r, a.y, a.z], [r, b.y, b.z], [r, d.y, d.z], CREAM);
+    quad([l, b.y, b.z], [l, d.y, d.z], [r, d.y, d.z], [r, b.y, b.z], CREAM);
+  }
+  quad([-W, low[0], low[1] - .1], [W, low[0], low[1] - .1], [W, high[0], high[1] - 1], [-W, high[0], high[1] - 1], TEAL);
+  quad([-W, high[0], high[1] - 1], [W, high[0], high[1] - 1], [W, high[0], high[1] + SIGN], [-W, high[0], high[1] + SIGN], RED, 3, PIG_PART.sign);
+  quad([-G, high[0], high[1] + SIGN], [G, high[0], high[1] + SIGN], [G, high[0] + 1, high[1] + 22], [-G, high[0] + 1, high[1] + 22], DARK);
+  // A sloping front with three slots.
+  const { y, z, dy, dz } = CONSOLE, at = (t, up) => [y + dy * t + up * .4, z + dz * t + up];
+  quad([-G, ...at(1, 0)], [G, ...at(1, 0)], [G, ...at(0, 0)], [-G, ...at(0, 0)], RED);
+  quad([-G, ...at(1, 0).map((v, i) => v - i * 14)], [G, ...at(1, 0).map((v, i) => v - i * 14)], [G, ...at(1, 0)], [-G, ...at(1, 0)], DARK);
+  for (const x of M.slots) {
+    const plate = (w, a, b, up, col, kind) => quad([x - w, ...at(b, up)], [x + w, ...at(b, up)], [x + w, ...at(a, up)], [x - w, ...at(a, up)], col, kind);
+    plate(2.2, .18, .82, .04, CREAM, 0); plate(1.95, .22, .78, .06, CHROME, 1); plate(1.2, .46, .54, .08, [0, 0, 0], 0);
+  }
+}
+/** The sloping front the slots are in: its top edge, and how it runs down towards the player. */
+const CONSOLE = { y: -3.6, z: -2.4, dy: -5.4, dz: -2.4 };
+function machineMesh(M) {
+  const PARTS = M.top ? PIG_PART : PART;
+  const { v, quad, box } = mesher(), W = M.halfW, G = W + M.gutterW, F = -M.frontY, B = M.back, end = topOf(M);
   const Y = M.rampY, Z = M.rampZ;
   quad([-W, Y, 0], [W, Y, 0], [W, B, 0], [-W, B, 0], STEEL, 1);
   quad([-W, 0, Z], [W, 0, Z], [W, Y, 0], [-W, Y, 0], STEEL, 1);
@@ -170,17 +196,22 @@ function machineMesh() {
   }
   quad([-W, B, 0], [W, B, 0], [W, B, M.lipZ - .1], [-W, B, M.lipZ - .1], DARK);
   quad([-W, B - .02, M.lipZ - .1], [W, B - .02, M.lipZ - .1], [W, B, M.lipZ], [-W, B, M.lipZ], CHROME, 1);
-  quad([-W, B, M.lipZ], [W, B, M.lipZ], [W, end.y, end.z], [-W, end.y, end.z], DARK, 2, PART.board);
-  // where coins go in
-  const a = onBoard(M.boardLen - .05, .9), b = onBoard(M.boardLen + .5, .9), c = onBoard(M.boardLen - .05);
-  quad([-W, a.y, a.z], [W, a.y, a.z], [W, b.y, b.z], [-W, b.y, b.z], CHROME, 1);
-  quad([-W, c.y, c.z], [W, c.y, c.z], [W, a.y, a.z], [-W, a.y, a.z], DARK);
-  quad([-W, b.y, b.z], [W, b.y, b.z], [W, b.y, b.z + SIGN], [-W, b.y, b.z + SIGN], RED, 3, PART.sign);
-  quad([-G - 2.6, b.y, b.z + SIGN], [G + 2.6, b.y, b.z + SIGN], [G + 2.6, b.y + 1, b.z + 22], [-G - 2.6, b.y + 1, b.z + 22], DARK);
+  quad([-W, B, M.lipZ], [W, B, M.lipZ], [W, end.y, end.z], [-W, end.y, end.z], DARK, 2, PARTS.board);
+  if (M.top) {
+    topAndSlots(M, quad, box);
+  } else {
+    // where coins go in
+    const a = onBoard(M.boardLen - .05, .9), b = onBoard(M.boardLen + .5, .9), c = onBoard(M.boardLen - .05);
+    quad([-W, a.y, a.z], [W, a.y, a.z], [W, b.y, b.z], [-W, b.y, b.z], CHROME, 1);
+    quad([-W, c.y, c.z], [W, c.y, c.z], [W, a.y, a.z], [-W, a.y, a.z], DARK);
+    quad([-W, b.y, b.z], [W, b.y, b.z], [W, b.y, b.z + SIGN], [-W, b.y, b.z + SIGN], RED, 3, PART.sign);
+    quad([-G - 2.6, b.y, b.z + SIGN], [G + 2.6, b.y, b.z + SIGN], [G + 2.6, b.y + 1, b.z + 22], [-G - 2.6, b.y + 1, b.z + 22], DARK);
+  }
   // The panel in front, that won coins drop behind.
   box(-G, G, F - .6, F, -22, -2.4, RED, 0, CREAM);
-  for (const p of PEGS) {
-    const P = onBoard(p.s), Q = onBoard(p.s, M.glass + .1), r = M.pegR, up = [0, Math.sin(M.lean), Math.cos(M.lean)], cap = [];
+  for (const p of M.pegs) {
+    if (p.to) continue;
+    const P = onBoard(p.s), Q = onBoard(p.s, M.glass + .1), r = p.r ?? M.pegR, up = [0, Math.sin(M.lean), Math.cos(M.lean)], cap = [];
     for (let i = 0; i < 10; i++) {
       const at = k => { const t = k / 10 * 2 * Math.PI, u = r * Math.sin(t); return [p.x + r * Math.cos(t), up[1] * u, up[2] * u]; };
       const A = at(i), C = at(i + 1), on = (o, q) => [q[0], q[1] + o.y, q[2] + o.z];
@@ -191,18 +222,34 @@ function machineMesh() {
   }
   return new Float32Array(v);
 }
-function shelfMesh() {
+/** The highest, furthest back part of the machine that is not the sign. */
+const topOf = M => M.top ? { y: M.top.high[0], z: M.top.high[1] } : onBoard(M.boardLen);
+/** The clear tray at the top and the lip that turns coins down behind the glass. */
+function clearMesh(M) {
+  const { v, quad } = mesher(), W = M.halfW, { low, high, lipLow, lipHigh } = M.top;
+  quad([-W, ...low], [W, ...low], [W, ...high], [-W, ...high], CHROME, 4);
+  quad([-W, ...lipLow], [W, ...lipLow], [W, ...lipHigh], [-W, ...lipHigh], CHROME, 4);
+  return new Float32Array(v);
+}
+/** Each letter behind its lane, unlit then lit. */
+function letterMesh(M) {
+  const { v, quad } = mesher(), a = onBoard(M.laneS[0], .012), b = onBoard(M.laneS[1], .012);
+  for (const l of M.lanes) if (l.letter >= 0) for (const lit of [0, 1])
+    quad([l.from, a.y, a.z], [l.to, a.y, a.z], [l.to, b.y, b.z], [l.from, b.y, b.z], DARK, lit ? 3 : 2, PIG_PART.letter(l.letter, lit));
+  return new Float32Array(v);
+}
+function shelfMesh(M) {
   const { v, quad } = mesher(), W = M.halfW - .02, Z = M.shelfZ;
   quad([-W, 0, Z], [W, 0, Z], [W, 11, Z], [-W, 11, Z], STEEL, 1);
-  quad([-W, 0, .03], [W, 0, .03], [W, 0, Z - .07], [-W, 0, Z - .07], RED, 2, PART.shelf);
+  quad([-W, 0, .03], [W, 0, .03], [W, 0, Z - .07], [-W, 0, Z - .07], RED, 2, (M.top ? PIG_PART : PART).shelf);
   quad([-W, -.01, Z - .09], [W, -.01, Z - .09], [W, -.01, Z], [-W, -.01, Z], CHROME, 1);
   return new Float32Array(v);
 }
 
-function lightMatrix() {
+function lightMatrix(M) {
   const f = LIGHT.map(x => -x), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
   let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-  const x1 = M.halfW + 2.4, b = M.back, end = onBoard(M.boardLen + .5);
+  const x1 = M.halfW + 2.4, b = M.back, end = topOf(M);
   for (const x of [-x1, x1]) for (const [y, z] of [[-3.4, -5], [-3.4, 2], [b, -1], [b, 3], [end.y, end.z + 1]]) {
     [r, u, f].forEach((a, i) => { const d = dot(a, [x, y, z]); lo[i] = Math.min(lo[i], d); hi[i] = Math.max(hi[i], d); });
   }
@@ -212,7 +259,7 @@ function lightMatrix() {
   return m;
 }
 
-export function createView(canvas) {
+export function createView(canvas, M = CLASSIC) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const coin = program(gl, COIN_V, COIN_F), box = program(gl, BOX_V, BOX_F);
@@ -232,7 +279,7 @@ export function createView(canvas) {
     attr(0, 3, 12, 0); attr(1, 3, 12, 3); attr(2, 4, 12, 6); attr(3, 2, 12, 10);
     return { a, n: data.length / 12 };
   };
-  const machine = solid(machineMesh()), shelf = solid(shelfMesh());
+  const machine = solid(machineMesh(M)), shelf = solid(shelfMesh(M)), clear = M.top && solid(clearMesh(M)), letters = M.top && solid(letterMesh(M));
   gl.bindVertexArray(null);
 
   const texture = (unit, put) => {
@@ -245,7 +292,7 @@ export function createView(canvas) {
   };
   const face = coinTexture();
   texture(0, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, face.width, face.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, face.data));
-  texture(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, machineArt()));
+  texture(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, M.top ? pigArt([...'PIGGIES']) : machineArt()));
   gl.activeTexture(gl.TEXTURE2);
   const depth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depth);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
@@ -255,7 +302,7 @@ export function createView(canvas) {
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
   gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
 
-  const toLight = lightMatrix(), toShade = new Float32Array(16);
+  const toLight = lightMatrix(M), toShade = new Float32Array(16);
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) toShade[c * 4 + r] = r < 3 ? toLight[c * 4 + r] * .5 + toLight[c * 4 + 3] * .5 : toLight[c * 4 + r];
   const view = new Float32Array(16);
   let eye = [0, 0, 0], cam = null, rect = { left: 0, top: 0, width: 1, height: 1 };
@@ -264,6 +311,7 @@ export function createView(canvas) {
     gl.useProgram(prog.p); gl.uniform1i(prog.u[tex], tex === 'uFace' ? 0 : 1); gl.uniform1i(prog.u.uShade, 2);
     gl.uniform3fv(prog.u.uSun, LIGHT); gl.uniformMatrix4fv(prog.u.uShadow, false, toShade);
   }
+  gl.useProgram(box.p); gl.uniform1f(box.u.uFront, M.top ? -M.frontY - .1 : -1e3);
   gl.enable(gl.DEPTH_TEST);
 
   /** Fit the machine between the bars at the top and bottom of the screen. */
@@ -279,11 +327,12 @@ export function createView(canvas) {
     eye = target.map((t, i) => t + back[i] * dist);
     const f = back.map(x => -x), r = [1, 0, 0], u = cross(r, f);
     const at = p => { const d = p.map((x, i) => x - eye[i]), z = dot(d, f); return [dot(d, r) / z, dot(d, u) / z]; };
-    const top = onBoard(M.boardLen + .5);
+    const end = topOf(M), top = M.top ? end : onBoard(M.boardLen + .5);
     // On wide screens the bars sit either side of the sign, so show all of it. Tall ones have the room already.
     const sign = k > .3; if (sign) padTop = 6;
     let maxX = 0, lo = 1e9, hi = -1e9;
-    for (const p of [[M.halfW + 1.15, 0, 0], [M.halfW + .3, top.y, top.z], [0, top.y, top.z + (sign ? SIGN : 1.2)], [0, -M.frontY, -3.2]]) {
+    const low = M.top ? [0, CONSOLE.y + CONSOLE.dy, CONSOLE.z + CONSOLE.dz] : [0, -M.frontY, -3.2];
+    for (const p of [[M.halfW + 1.15, 0, 0], [M.halfW + .3, top.y, top.z], [0, top.y, top.z + (sign || M.top ? SIGN : 1.2)], low]) {
       const [x, y] = at(p); maxX = Math.max(maxX, x); lo = Math.min(lo, y); hi = Math.max(hi, y);
     }
     const s = Math.min(w / 2 / maxX, (h - padTop - padBottom) / (hi - lo));   // pixels for one unit at distance 1
@@ -302,13 +351,13 @@ export function createView(canvas) {
   }
 
   /** Which way across the slot is under this point of the screen? */
-  function aim(clientX) {
-    const nx = (clientX - rect.left) / rect.width * 2 - 1, p = onBoard(M.boardLen - 1);
+  function aim(clientX, p = onBoard(M.boardLen - 1)) {
+    const nx = (clientX - rect.left) / rect.width * 2 - 1;
     const z = dot([0 - eye[0], p.y - eye[1], p.z - eye[2]], cam.f);
     return nx * z / cam.sx;
   }
 
-  function draw(w, held) {
+  function draw(w, held, lit) {
     let n = 0;
     const put = (x, y, z, a, b, c, d, id) => {
       const o = n++ * 8;
@@ -337,6 +386,18 @@ export function createView(canvas) {
     gl.clearColor(.05, .035, .05, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     for (const q of [box, coin]) { gl.useProgram(q.p); gl.uniform3fv(q.u.uEye, eye); }
     scene(coin, box, view);
+    if (!clear) return;
+    gl.useProgram(box.p); gl.uniform1f(box.u.uSlide, 0);
+    gl.bindVertexArray(letters.a);
+    for (let i = 0; i < 7; i++) gl.drawArrays(gl.TRIANGLES, (i * 2 + (lit?.[i] ? 1 : 0)) * 6, 6);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.bindVertexArray(clear.a); gl.drawArrays(gl.TRIANGLES, 0, clear.n);
+    gl.depthMask(true); gl.disable(gl.BLEND);
   }
-  return { resize, aim, draw, gl };
+  /** Which of the machine's slots is nearest this point of the screen? */
+  function slotAt(clientX) {
+    const x = aim(clientX, { y: CONSOLE.y + CONSOLE.dy / 2, z: CONSOLE.z + CONSOLE.dz / 2 });
+    return M.slots.reduce((best, s, i) => Math.abs(s - x) < Math.abs(M.slots[best] - x) ? i : best, 0);
+  }
+  return { resize, aim, slotAt, draw, gl };
 }

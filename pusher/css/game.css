@@ -15,9 +15,19 @@ body { padding: 0; position: fixed; inset: 0; }
 @keyframes tf-won { 40% { transform: scale(1.18); } }
 .tf-gap { flex: 1; }
 .tf-top .lp-icon-btn { background: rgb(20 8 13 / .92); color: #fff3dc; box-shadow: none; }
-.tf-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom)); text-align: center; max-width: calc(100vw - 32px); }
+.tf-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom)); text-align: center; max-width: calc(100vw - 32px); pointer-events: none; }
+.tf-note button { pointer-events: auto; }
+.tf-note.high { bottom: 27%; }   /* clear of the slots */
 .tf-note p { margin: 0; padding: 10px 18px; border-radius: 999px; background: rgb(20 8 13 / .92); pointer-events: none; width: max-content; max-width: 100%; }
 .tf-note[hidden] { display: none; }
 .lp-dialog { --bg: #f7ecdc; }
 .tf-stats { margin: 0 0 6px; }
 .tf-message { padding: 30vh 24px 0; text-align: center; }
+.tf-tickets i { width: 22px; height: 22px; align-self: center; color: #ffd24a; }
+.tf-tickets i svg { display: block; }
+.tf-prize { position: absolute; left: 0; right: 0; top: 60%; display: grid; place-items: center; pointer-events: none; }
+.tf-prize div { display: flex; align-items: baseline; gap: 10px; padding: 8px 20px; border-radius: 999px; background: rgb(20 8 13 / .92); animation: tf-prize 1.3s ease-out both; }
+.tf-prize b { font-size: 26px; color: #ffd24a; }
+.tf-prize .jackpot { padding: 18px 34px; animation-duration: 3.4s; }
+.tf-prize .jackpot b { font-size: 40px; }
+@keyframes tf-prize { 0% { opacity: 0; transform: scale(.7); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-24px); } }

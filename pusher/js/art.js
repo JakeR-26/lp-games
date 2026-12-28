@@ -71,6 +71,34 @@ const W = 1536, H = 1152, SIGN = 410, BOARD = 640, SHELF = 61;      // the same 
 /** Where each painted part sits in the picture below: x, y, width, height from 0 to 1. */
 export const PART = { sign: [0, 0, 1, SIGN / H], board: [0, 420 / H, 1, BOARD / H], shelf: [0, 1075 / H, 1, SHELF / H] };
 
+/** The PIGGIES machine's picture: sign, board, shelf front, and each letter unlit and lit. */
+export const PIG_PART = { sign: [0, 0, 1, 410 / 1850], board: [0, 420 / 1850, 1, 960 / 1850], shelf: [0, 1390 / 1850, 1, 61 / 1850],
+  letter: (i, lit) => [i / 7 + .002, (1460 + (lit ? 195 : 0)) / 1850, 1 / 7 - .004, 190 / 1850] };
+export function pigArt(letters) {
+  const c = canvas(W, 1850), g = c.getContext('2d'), mid = W / 2;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.fillStyle = '#b8406b'; g.fillRect(0, 0, W, 415);
+  g.font = `900 270px ${FONT}`; g.strokeStyle = '#5c1433'; g.lineWidth = 40; g.strokeText('PIGGIES', mid, 222, 1360); g.fillStyle = '#ffe0ea'; g.fillText('PIGGIES', mid, 212, 1360);
+  // Board: a plain pig, faint enough for coins to stand out
+  g.save(); g.beginPath(); g.rect(0, 415, W, 970); g.clip();
+  g.fillStyle = '#1b4d63'; g.fillRect(0, 415, W, 970);
+  g.translate(mid, 800);
+  const oval = (x, y, a, b, col, t = 0) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, a, b, t, 0, 7); g.fill(); };
+  for (const s of [-1, 1]) oval(s * 235, -215, 105, 70, '#8f4b68', s * .7);
+  oval(0, 0, 350, 300, '#a85b7b'); oval(0, 60, 130, 95, '#bd7291');
+  for (const s of [-1, 1]) { oval(s * 48, 60, 20, 34, '#7b3a56'); oval(s * 130, -75, 24, 30, '#2c1a2b'); }
+  g.restore();
+  g.fillStyle = '#b8406b'; g.fillRect(0, 1385, W, 70);
+  g.font = `900 40px ${FONT}`; g.fillStyle = '#ffe0ea';
+  for (let i = 0; i < 15; i++) g.fillText('2p', 68 + i * 100, 1422);
+  letters.forEach((ch, i) => [0, 1].forEach(lit => {
+    const x = i * W / 7, y = 1458 + lit * 195;
+    g.fillStyle = lit ? '#ffd24a' : '#2a2233'; g.fillRect(x, y, W / 7, 195);
+    g.font = `900 165px ${FONT}`; g.fillStyle = lit ? '#7a1f43' : '#8b7f98'; g.fillText(ch, x + W / 14, y + 104);
+  }));
+  return c;
+}
+
 export function machineArt() {
   const c = canvas(W, H), g = c.getContext('2d'), mid = W / 2;
   g.textAlign = 'center'; g.textBaseline = 'middle';
