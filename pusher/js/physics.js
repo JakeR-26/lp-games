@@ -63,7 +63,7 @@ export function createWorld(module, random = Math.random, m = M) {
   const hits = floats(C.hits(), 128), gone = new Int16Array(buf, C.gone(), 64);
   const ramp = Math.atan2(M.rampZ, M.rampY);
   floats(C.config(), 24).set([M.halfW, M.gutterY, M.gutterW, M.frontY, M.back, M.shelfZ, M.lipZ, sL, cL, M.glass, M.glassFrom, M.pegR, M.mu, M.muBed, M.muBoard, m.pegs.length, M.rampY, M.rampZ, Math.sin(ramp), Math.cos(ramp),
-    m.top ? m.boardLen : 1e3, m.slabs?.length ?? 0]);
+    m.top ? m.boardLen : 1e3, m.slabs?.length ?? 0, m.ghosts ? 1 : 0]);
   floats(C.pegs(), m.pegs.length * 4).set(m.pegs.flatMap(p => [p.x, p.s, p.to ?? p.s, p.r ?? M.pegR]));
   if (m.slabs) floats(C.slabs(), m.slabs.length * 8).set(m.slabs.flatMap(b => [...b.at, ...b.along, b.len, ...b.face, b.mu ?? M.muBoard]));
   C.reseed(random() * 2 ** 32);

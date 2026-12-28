@@ -45,3 +45,21 @@ test('wide prizes ride on the pile, never sink through it, and get pushed off th
   }
   assert.ok(won.length > 0, 'none was pushed off in a minute');
 });
+
+test('coins never jam at the top, however fast they are put in', () => {
+  const sL = Math.sin(M.lean), cL = Math.cos(M.lean);
+  for (const slot of [0, 1, 2, 3]) {                     // 3 is all of them, mixed
+    const random = seeded(slot + 20), w = createWorld(physics, random, PIG), above = new Map();
+    let n = 0;
+    for (let k = 0; k < 240 * 24; k++) {
+      if (k % 29 === 0 && n < 150) { const i = w.throwIn(launch(slot < 3 ? slot : random() * 3 | 0, random)); assert.ok(i >= 0); above.set(i, k); n++; }
+      w.step();
+      for (const [i, from] of above) {
+        const y = w.pos[i * 4 + 1] - M.back, z = w.pos[i * 4 + 2] - M.lipZ;
+        if (z * sL - y * cL < .5 && y * sL + z * cL < PASS_S && y > 0) above.delete(i);
+        else assert.ok(k - from < 240 * 5, `slot ${slot}: a coin was still at the top after 5 seconds`);
+      }
+    }
+    assert.equal(n, 150); assert.equal(above.size, 0);
+  }
+});

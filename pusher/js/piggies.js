@@ -20,7 +20,7 @@ const PRIZES = 4, NEXT = 10;               // how many prizes lie in the pile, a
 const BADGE_EVERY = 3, AGAIN = 25;         // one prize in this many is a badge, and what a badge you already have is worth in tickets
 const THIN = 390, SHOWER = 50;             // when fewer coins than this are left in the machine it showers this many in
 
-const KEY = 'piggies', BED = 1, START = 100, TOP_UP = 50, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .3;
+const KEY = 'piggies', BED = 1, START = 100, TOP_UP = 50, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12;
 const root = document.getElementById('app');
 const stage = h('canvas', { class: 'tf-stage', tabindex: 0, role: 'application', 'aria-label': 'Coin pusher with three slots. Press 1, 2 or 3 to put a coin in the left, middle or right slot.' });
 const money = h('b'), won = h('b');
@@ -229,7 +229,7 @@ function watch() {
   for (const [i, late] of above) {
     const p = i * 4, y = world.pos[p + 1] - M.back, z = world.pos[p + 2] - M.lipZ, off = z * sL - y * cL, s = y * sL + z * cL;
     if (off < .5 && s < PASS_S && y > 0) { above.delete(i); through(laneAt(world.pos[p])); }
-    else if (z < 0 && world.lin[p + 2] < 0) above.delete(i);   // bounced out over the front of the glass
+    else if ((z < 0 && world.lin[p + 2] < 0) || (off > 2 && s < 2 && y < 0 && world.pos[p + 1] > 0)) above.delete(i);   // bounced out over the front of the glass
     else if (world.time > late) { knock(world, i, Math.random); above.set(i, world.time + STUCK_S); }
   }
 }

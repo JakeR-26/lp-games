@@ -35,7 +35,7 @@ typedef struct { float x, y, z; } P;
 #define R2 .70710678f
 
 // Set by physics.js before anything moves.
-static struct { float halfW, gutterY, gutterW, frontY, back, shelfZ, lipZ, sL, cL, glass, glassFrom, pegR, mu, muBed, muBoard, pegs, rampY, rampZ, rampS, rampC, boardLen, slabs; } M;
+static struct { float halfW, gutterY, gutterW, frontY, back, shelfZ, lipZ, sL, cL, glass, glassFrom, pegR, mu, muBed, muBoard, pegs, rampY, rampZ, rampS, rampC, boardLen, slabs, ghosts; } M;
 static struct { float x, from, to, r; } pegs[64];     // across, up the board, and radius. A peg, or a thin wall when from < to
 // Flat parts that run the full width of the machine: a point, the way they run (y, z), how far, and the way they face.
 static struct { float y, z, uy, uz, len, ny, nz, mu; } slabs[8];
@@ -159,7 +159,15 @@ static void hit(int a, int b, int id, P p, P d, float s, float belt, float mu) {
   c->vn = relative(c, 0);
 }
 
+/** On its way down from the tray: high up, or between the board and the glass. */
+static inline int aloft(int i) {
+  float y = pos[i][1] - M.back, z = pos[i][2] - M.lipZ;
+  return pos[i][2] > 3.4f || (y * M.sL + z * M.cL > .2f && z * M.sL - y * M.cL < .45f);
+}
 static void coins(int a, int b) {
+  // Two coins going into the gap behind the glass together would wedge there for good. With ghosts on, coins pass
+  // through each other until they are out at the bottom, so however fast they are put in nothing can block the way.
+  if (M.ghosts && aloft(a) && aloft(b)) return;
   P pa = p3(pos[a]), pb = p3(pos[b]), d = sub(pa, pb), na = p3(nor[a]), nb = p3(nor[b]);
   float dd = dot(d, d);
   const float Ra = size[a].r, Rb = size[b].r, Ha = size[a].h, Hb = size[b].h, H = Ha + Hb, Ca = Ra - Ha, Cb = Rb - Hb;   // C: radius of the flat part

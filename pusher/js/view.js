@@ -378,7 +378,9 @@ export function createView(canvas, M = CLASSIC, look = null) {
     };
     for (let k = 0; k < w.count; k++) {
       const i = w.order[k], p = i * 4;
-      if (w.size[p] === 1) put(w.pos[p], w.pos[p + 1], w.pos[p + 2], w.rot[p], w.rot[p + 1], w.rot[p + 2], w.rot[p + 3], i);
+      // Coins that pass through each other on the way down are drawn a hair apart, or their faces would flicker where they cross.
+      const lift = M.ghosts && w.pos[p + 2] > 3.4 ? i % 8 * .01 : 0;
+      if (w.size[p] === 1) put(w.pos[p], w.pos[p + 1] - lift, w.pos[p + 2] + lift, w.rot[p], w.rot[p + 1], w.rot[p + 2], w.rot[p + 3], i);
     }
     if (held) put(held.x, held.y, held.z, ...held.q, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, instB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n * 8);
