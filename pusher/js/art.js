@@ -67,37 +67,38 @@ export function coinTexture() {
   return { data: out, width: W, height: H };
 }
 
+const W = 1536, H = 1152, SIGN = 410, BOARD = 640, SHELF = 61;      // the same shapes as the parts they go on
 /** Where each painted part sits in the picture below: x, y, width, height from 0 to 1. */
-export const PART = { sign: [0, 0, 1, .293], board: [0, .293, 1, .625], shelf: [0, .922, 1, .0665] };
+export const PART = { sign: [0, 0, 1, SIGN / H], board: [0, 420 / H, 1, BOARD / H], shelf: [0, 1075 / H, 1, SHELF / H] };
 
 export function machineArt() {
-  const c = canvas(1024, 1024), g = c.getContext('2d');
+  const c = canvas(W, H), g = c.getContext('2d'), mid = W / 2;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   // Sign
-  let s = g.createLinearGradient(0, 0, 0, 300);
+  const s = g.createLinearGradient(0, 0, 0, SIGN);
   s.addColorStop(0, '#8d1f2d'); s.addColorStop(1, '#5a1020');
-  g.fillStyle = s; g.fillRect(0, 0, 1024, 300);
-  g.strokeStyle = '#f0b23e'; g.lineWidth = 8; g.beginPath(); g.roundRect(34, 34, 956, 232, 40); g.stroke();
-  for (let i = 0; i < 26; i++) for (const y of [34, 266]) {
-    g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(62 + i * 36, y, 9, 0, 7); g.fill();
+  g.fillStyle = s; g.fillRect(0, 0, W, SIGN + 5);
+  g.strokeStyle = '#f0b23e'; g.lineWidth = 9; g.beginPath(); g.roundRect(46, 42, W - 92, SIGN - 84, 56); g.stroke();
+  for (let i = 0; i < 35; i++) for (const y of [42, SIGN - 42]) {
+    g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(88 + i * 40, y, 11, 0, 7); g.fill();
   }
-  g.font = `900 122px ${FONT}`; g.lineJoin = 'round';
-  g.strokeStyle = '#3a0812'; g.lineWidth = 22; g.strokeText('Tuppenny Falls', 512, 158, 860);
-  g.fillStyle = '#ffd879'; g.fillText('Tuppenny Falls', 512, 152, 860);
+  g.font = `900 180px ${FONT}`; g.lineJoin = 'round';
+  g.strokeStyle = '#3a0812'; g.lineWidth = 32; g.strokeText('Tuppenny Falls', mid, 215, 1290);
+  g.fillStyle = '#ffd879'; g.fillText('Tuppenny Falls', mid, 206, 1290);
   // Board: a sunrise
-  g.save(); g.beginPath(); g.rect(0, 300, 1024, 640); g.clip();
-  g.fillStyle = '#12464f'; g.fillRect(0, 300, 1024, 640);
-  g.translate(512, 960);
-  for (let i = 0; i < 24; i++) {
+  g.save(); g.beginPath(); g.rect(0, 415, W, BOARD + 10); g.clip();
+  g.fillStyle = '#12464f'; g.fillRect(0, 415, W, BOARD + 10);
+  g.translate(mid, 1080);
+  for (let i = 0; i < 28; i++) {
     g.fillStyle = i % 2 ? '#1a5c64' : '#154f58';
-    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1000, Math.PI + i * Math.PI / 24, Math.PI + (i + 1) * Math.PI / 24); g.fill();
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1200, Math.PI + i * Math.PI / 28, Math.PI + (i + 1) * Math.PI / 28); g.fill();
   }
-  for (const [r, col] of [[330, '#e0912f'], [262, '#eeb549'], [190, '#f8d98a']]) { g.fillStyle = col; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); }
+  for (const [r, col] of [[400, '#e0912f'], [318, '#eeb549'], [230, '#f8d98a']]) { g.fillStyle = col; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); }
   g.restore();
   // Shelf front
-  g.fillStyle = '#a32436'; g.fillRect(0, 940, 1024, 84);
-  g.fillStyle = '#f3c25a'; g.fillRect(0, 944, 1024, 6); g.fillRect(0, 1006, 1024, 6);
-  g.font = `900 46px ${FONT}`;
-  for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#f3c25a' : '#fff2d2'; g.fillText(i % 2 ? '\u2605' : '2p', 64 + i * 112, 980); }
+  g.fillStyle = '#a32436'; g.fillRect(0, 1070, W, 82);
+  g.fillStyle = '#f3c25a'; g.fillRect(0, 1078, W, 5); g.fillRect(0, 1128, W, 5);
+  g.font = `900 38px ${FONT}`;
+  for (let i = 0; i < 15; i++) { g.fillStyle = i % 2 ? '#f3c25a' : '#fff2d2'; g.fillText(i % 2 ? '\u2605' : '2p', 68 + i * 100, 1107); }
   return c;
 }

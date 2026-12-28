@@ -4,7 +4,7 @@ import { M, HALF, MAX, PEGS, onBoard } from './physics.js';
 import { coinTexture, machineArt, PART } from './art.js';
 
 const LIGHT = norm([-.34, -.42, 1]);
-const SHADOW = 1536;
+const SHADOW = 2048;
 function norm(v) { const l = Math.hypot(...v); return v.map(x => x / l); }
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -114,7 +114,7 @@ function program(gl, vs, fs) {
 
 // A coin turned on a lathe: flat face, rounded shoulder, side.
 function coinMesh() {
-  const N = 40, prof = [[0, 1, 0], [.93, 1, 0], [.962, 1, .25], [.99, .72, .8], [1, .35, 1]], v = [], ix = [];
+  const N = 30, prof = [[0, 1, 0], [.93, 1, 0], [.962, 1, .25], [.99, .72, .8], [1, .35, 1]], v = [], ix = [];
   const rings = [...prof.map(([r, z, o]) => [r, z * HALF, o, 1]), ...prof.map(([r, z, o]) => [r, -z * HALF, o, -1]).reverse()];
   for (const [r, z, out, s] of rings) for (let i = 0; i <= N; i++) {
     const a = i / N * 2 * Math.PI, up = Math.sqrt(1 - out * out) * s;
@@ -127,6 +127,7 @@ function coinMesh() {
   return { v: new Float32Array(v), ix: new Uint16Array(ix) };
 }
 
+const SIGN = 6.4;      // height of the sign
 const RED = [.30, .035, .055], CREAM = [.80, .62, .36], DARK = [.035, .03, .045], STEEL = [.36, .37, .41], CHROME = [.95, .95, 1], TEAL = [.03, .13, .15];
 function mesher() {
   const v = [];
@@ -146,9 +147,12 @@ function mesher() {
 }
 function machineMesh() {
   const { v, quad, box } = mesher(), W = M.halfW, G = W + M.gutterW, F = -M.frontY, B = M.back, end = onBoard(M.boardLen);
-  quad([-W, 0, 0], [W, 0, 0], [W, B, 0], [-W, B, 0], STEEL, 1);
-  quad([-W, 0, -7], [W, 0, -7], [W, 0, -.12], [-W, 0, -.12], TEAL);
-  quad([-W, 0, -.12], [W, 0, -.12], [W, 0, 0], [-W, 0, 0], CHROME, 1);
+  const Y = M.rampY, Z = M.rampZ;
+  quad([-W, Y, 0], [W, Y, 0], [W, B, 0], [-W, B, 0], STEEL, 1);
+  quad([-W, 0, Z], [W, 0, Z], [W, Y, 0], [-W, Y, 0], STEEL, 1);
+  quad([-W, 0, -7], [W, 0, -7], [W, 0, Z - .14], [-W, 0, Z - .14], TEAL);
+  quad([-W, 0, Z - .14], [W, 0, Z - .14], [W, 0, Z], [-W, 0, Z], CHROME, 1);
+  for (const s of [-1, 1]) quad(...(s > 0 ? [[W, 0, 0], [W, Y, 0], [W, Y, 0], [W, 0, Z]] : [[-W, Y, 0], [-W, 0, 0], [-W, 0, Z], [-W, Y, 0]]), DARK);
   for (const s of [-1, 1]) {
     const x0 = s < 0 ? -G : W, x1 = s < 0 ? -W : G;
     // the side of the bed, and the slot coins are lost down
@@ -161,8 +165,8 @@ function machineMesh() {
     box(s < 0 ? -W - .28 : W, s < 0 ? -W : W + .28, M.gutterY, B, 1.7, 1.86, CREAM);
     // outside of the cabinet, and panels beside the sloping board
     box(s < 0 ? -G - 2.6 : G, s < 0 ? -G : G + 2.6, F - .6, B, -22, 1.7, RED);
-    box(s < 0 ? -G - 2.6 : W, s < 0 ? -W : G + 2.6, B, end.y + 1, -1, end.z + 6, RED);
-    box(s < 0 ? -W - .28 : W, s < 0 ? -W : W + .28, B - .12, B, 1.7, end.z + 6, CREAM);
+    box(s < 0 ? -G - 2.6 : W, s < 0 ? -W : G + 2.6, B, end.y + 1, -1, end.z + SIGN + 1, RED);
+    box(s < 0 ? -W - .28 : W, s < 0 ? -W : W + .28, B - .12, B, 1.7, end.z + SIGN + 1, CREAM);
   }
   quad([-W, B, 0], [W, B, 0], [W, B, M.lipZ - .1], [-W, B, M.lipZ - .1], DARK);
   quad([-W, B - .02, M.lipZ - .1], [W, B - .02, M.lipZ - .1], [W, B, M.lipZ], [-W, B, M.lipZ], CHROME, 1);
@@ -171,8 +175,8 @@ function machineMesh() {
   const a = onBoard(M.boardLen - .05, .9), b = onBoard(M.boardLen + .5, .9), c = onBoard(M.boardLen - .05);
   quad([-W, a.y, a.z], [W, a.y, a.z], [W, b.y, b.z], [-W, b.y, b.z], CHROME, 1);
   quad([-W, c.y, c.z], [W, c.y, c.z], [W, a.y, a.z], [-W, a.y, a.z], DARK);
-  quad([-W, b.y, b.z], [W, b.y, b.z], [W, b.y, b.z + 5], [-W, b.y, b.z + 5], RED, 3, PART.sign);
-  quad([-G - 2.6, b.y, b.z + 5], [G + 2.6, b.y, b.z + 5], [G + 2.6, b.y + 1, b.z + 22], [-G - 2.6, b.y + 1, b.z + 22], DARK);
+  quad([-W, b.y, b.z], [W, b.y, b.z], [W, b.y, b.z + SIGN], [-W, b.y, b.z + SIGN], RED, 3, PART.sign);
+  quad([-G - 2.6, b.y, b.z + SIGN], [G + 2.6, b.y, b.z + SIGN], [G + 2.6, b.y + 1, b.z + 22], [-G - 2.6, b.y + 1, b.z + 22], DARK);
   // The panel in front, that won coins drop behind.
   box(-G, G, F - .6, F, -22, -2.4, RED, 0, CREAM);
   for (const p of PEGS) {
@@ -189,7 +193,7 @@ function machineMesh() {
 }
 function shelfMesh() {
   const { v, quad } = mesher(), W = M.halfW - .02, Z = M.shelfZ;
-  quad([-W, 0, Z], [W, 0, Z], [W, 9, Z], [-W, 9, Z], STEEL, 1);
+  quad([-W, 0, Z], [W, 0, Z], [W, 11, Z], [-W, 11, Z], STEEL, 1);
   quad([-W, 0, .03], [W, 0, .03], [W, 0, Z - .07], [-W, 0, Z - .07], RED, 2, PART.shelf);
   quad([-W, -.01, Z - .09], [W, -.01, Z - .09], [W, -.01, Z], [-W, -.01, Z], CHROME, 1);
   return new Float32Array(v);
@@ -198,7 +202,8 @@ function shelfMesh() {
 function lightMatrix() {
   const f = LIGHT.map(x => -x), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
   let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-  for (const x of [-9.4, 9.4]) for (const [y, z] of [[-3.4, -5], [-3.4, 2], [15, -1], [15, 3], [20, 12], [14, 9]]) {
+  const x1 = M.halfW + 2.4, b = M.back, end = onBoard(M.boardLen + .5);
+  for (const x of [-x1, x1]) for (const [y, z] of [[-3.4, -5], [-3.4, 2], [b, -1], [b, 3], [end.y, end.z + 1]]) {
     [r, u, f].forEach((a, i) => { const d = dot(a, [x, y, z]); lo[i] = Math.min(lo[i], d); hi[i] = Math.max(hi[i], d); });
   }
   const m = new Float32Array(16), rows = [r, u, f];
@@ -268,8 +273,9 @@ export function createView(canvas) {
     if (!w || !h) return;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     const k = Math.max(0, Math.min(1, (w / (h - padTop - padBottom) - .55) / .5));
-    const tilt = (57 - 10 * k) * Math.PI / 180, dist = 48;
-    const target = [0, 7, 1], back = [0, -Math.cos(tilt), Math.sin(tilt)];
+    const tall = Math.max(0, Math.min(1, (.62 - w / (h - padTop - padBottom)) / .12));   // look down more steeply to fill a tall screen
+    const tilt = (57 + 9 * tall - 10 * k) * Math.PI / 180, dist = 66;
+    const target = [0, 10, 1], back = [0, -Math.cos(tilt), Math.sin(tilt)];
     eye = target.map((t, i) => t + back[i] * dist);
     const f = back.map(x => -x), r = [1, 0, 0], u = cross(r, f);
     const at = p => { const d = p.map((x, i) => x - eye[i]), z = dot(d, f); return [dot(d, r) / z, dot(d, u) / z]; };
@@ -277,13 +283,15 @@ export function createView(canvas) {
     // On wide screens the bars sit either side of the sign, so show all of it. Tall ones have the room already.
     const sign = k > .3; if (sign) padTop = 6;
     let maxX = 0, lo = 1e9, hi = -1e9;
-    for (const p of [[M.halfW + 1.15, 0, 0], [M.halfW + .3, top.y, top.z], [0, top.y, top.z + (sign ? 5 : 1.2)], [0, -M.frontY, -3.2]]) {
+    for (const p of [[M.halfW + 1.15, 0, 0], [M.halfW + .3, top.y, top.z], [0, top.y, top.z + (sign ? SIGN : 1.2)], [0, -M.frontY, -3.2]]) {
       const [x, y] = at(p); maxX = Math.max(maxX, x); lo = Math.min(lo, y); hi = Math.max(hi, y);
     }
     const s = Math.min(w / 2 / maxX, (h - padTop - padBottom) / (hi - lo));   // pixels for one unit at distance 1
     const sx = 2 * s / w, sy = 2 * s / h;
-    const mid = (padBottom + (h - padTop)) / 2 / h * 2 - 1, oy = mid - (hi + lo) / 2 * sy;
-    const near = 15, far = 95, A = (far + near) / (far - near), B = -2 * far * near / (far - near);
+    // On a screen with room to spare the sign goes just under the bar and the rest is left at the bottom.
+    const mid = (padBottom + (h - padTop)) / 2 / h * 2 - 1, room = 1 - (padTop + 8) / h * 2 - at([0, top.y, top.z + SIGN])[1] * sy;
+    const oy = Math.max(mid - (hi + lo) / 2 * sy, room);
+    const near = 25, far = 125, A = (far + near) / (far - near), B = -2 * far * near / (far - near);
     // clip = [sx * X, sy * Y + oy * Z, A * Z + B, Z] with X, Y, Z measured from the eye
     const put = (row, v, d) => { view[row] = v[0]; view[4 + row] = v[1]; view[8 + row] = v[2]; view[12 + row] = d - dot(v, eye); };
     put(0, r.map(x => x * sx), 0);
@@ -307,7 +315,7 @@ export function createView(canvas) {
       inst[o] = x; inst[o + 1] = y; inst[o + 2] = z; inst[o + 3] = a; inst[o + 4] = b; inst[o + 5] = c; inst[o + 6] = d;
       inst[o + 7] = (id * 0.61803) % 1 * .95;
     };
-    for (let k = 0; k < w.count; k++) { const i = w.order[k]; put(w.px[i], w.py[i], w.pz[i], w.qx[i], w.qy[i], w.qz[i], w.qw[i], i); }
+    for (let k = 0; k < w.count; k++) { const i = w.order[k]; const p = i * 4; put(w.pos[p], w.pos[p + 1], w.pos[p + 2], w.rot[p], w.rot[p + 1], w.rot[p + 2], w.rot[p + 3], i); }
     if (held) put(held.x, held.y, held.z, ...held.q, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, instB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n * 8);
 
