@@ -2,7 +2,8 @@
 import { h, settingsDialog } from '../../shared/ui.js';
 import { load } from '../../shared/store.js';
 import { person } from './person.js';
-import { getLook, hasLook } from './wardrobe.js';
+import { getLook, hasLook, tickets } from './wardrobe.js';
+import { TICKET, count } from './creator.js';
 import { blinking, hop, wave } from './moves.js';
 
 /** Ways to play, top button first. Another one is another line here. */
@@ -56,6 +57,7 @@ export function showMenu(root, { go }) {
   const page = h('main', { class: 'ar-menu' },
     h('header', {},
       pot >= 0 && h('p', { class: 'ar-pot' }, h('b', {}, `\u00a3${(pot * 2 / 100).toFixed(2)}`), ' in 2ps'),
+      tickets() > 0 && h('p', { class: 'ar-pot ar-purse', 'aria-label': count(tickets()), html: `${TICKET}<b>${tickets()}</b>` }),
       h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Settings', html: SLIDERS, onclick: () => settingsDialog(['sound', 'haptics']) })),
     h('h1', { 'aria-label': 'Tuppenny Falls', html: SIGN }),
     scene,

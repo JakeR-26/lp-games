@@ -146,11 +146,12 @@ so the "nothing running while nothing moves" rule becomes: the motor rests after
 `pusher/machine.html?debug` puts the parts on `window.tf`.
 
 `pusher/index.html` is the menu, and `pusher/machine.html` is the game itself, so the menu never loads the machine. They share only saved data:
-the menu reads `pot` from `pusher`; the character is `look` in `arcade`, where tickets and owned items can go later.
+the menu reads `pot` from `pusher`; the character is `look` in `arcade`, `tickets` the balance and `owned` what has been unlocked. Games give tickets with `addTickets(n)`.
+Until one does, `pusher/?tickets=300` sets the balance for testing.
 
 | File (`pusher/arcade/`) | What it does |
 |---|---|
-| `wardrobe.js` | `SLOTS` (every choice), `TABS` (how the creator groups them), `getLook()`, `saveLook(look)`, `randomLook()`. Ids are saved on phones: never rename one |
+| `wardrobe.js` | `SLOTS` (every choice), `TABS` (how the creator groups them), prices (`tickets` on an item), `isOpen(slot, id)`, `unlock(slot, id)`, `getLook()`, `saveLook(look)`, `randomLook()`. Ids are saved on phones: never rename one |
 | `person.js` | `person(look, box) -> SVG text`, no DOM. `box` crops it to the head, face, body or legs. Use it wherever the character appears |
 | `moves.js` | `hop(el)`, `wave(el)`, `blinking(el) -> stop()` |
 | `menu.js`, `creator.js`, `main.js` | the two screens and their routes, `#/` and `#/character`. `MODES` in `menu.js` lists the ways to play |

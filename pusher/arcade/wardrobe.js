@@ -1,9 +1,10 @@
 // Everything the character can wear, and the saved look. Ids are saved on phones, so never rename one.
-// Anything won with tickets later goes in the same lists: give it a `tickets` price and `isOpen` can check what is owned.
+// Anything with a `tickets` price stays locked until it is bought; everything else is there from the start.
 import { load, update } from '../../shared/store.js';
 
 const KEY = 'arcade';
 const o = (id, name, colour) => ({ id, name, colour });
+const won = (id, name, tickets) => ({ id, name, tickets });
 const CLOTH = [o('red', 'Red', '#dd3f4f'), o('orange', 'Orange', '#f08a3c'), o('yellow', 'Yellow', '#f6c744'), o('green', 'Green', '#3f9e63'),
   o('teal', 'Teal', '#249aa3'), o('blue', 'Blue', '#4379d8'), o('purple', 'Purple', '#8a5cc9'), o('pink', 'Pink', '#f07fae'), o('cream', 'Cream', '#f7ead2'), o('black', 'Black', '#413c4c')];
 
@@ -17,10 +18,10 @@ export const SLOTS = {
   eyes: [o('round', 'Round'), o('lashes', 'Lashes'), o('happy', 'Happy'), o('wink', 'Winking'), o('sleepy', 'Sleepy')],
   mouth: [o('smile', 'Smile'), o('grin', 'Grin'), o('cheeky', 'Cheeky'), o('smirk', 'Smirk'), o('ooh', 'Surprised')],
   extra: [o('none', 'None'), o('blush', 'Rosy cheeks'), o('freckles', 'Freckles'), o('moustache', 'Moustache'), o('beard', 'Beard')],
-  glasses: [o('none', 'None'), o('round', 'Round'), o('square', 'Square'), o('shades', 'Sunglasses')],
-  top: [o('tee', 'T-shirt'), o('stripes', 'Stripy'), o('coin', '2p T-shirt'), o('hoodie', 'Hoodie'), o('shirt', 'Shirt')],
+  glasses: [o('none', 'None'), o('round', 'Round'), o('square', 'Square'), won('shades', 'Sunglasses', 40)],
+  top: [o('tee', 'T-shirt'), o('stripes', 'Stripy'), won('shirt', 'Shirt', 50), won('hoodie', 'Hoodie', 80), won('coin', '2p T-shirt', 120)],
   topColour: CLOTH,
-  bottoms: [o('trousers', 'Trousers'), o('shorts', 'Shorts'), o('skirt', 'Skirt'), o('dungarees', 'Dungarees')],
+  bottoms: [o('trousers', 'Trousers'), o('shorts', 'Shorts'), o('skirt', 'Skirt'), won('dungarees', 'Dungarees', 100)],
   bottomsColour: CLOTH,
 };
 /** The creator's tabs. `box` is the part of the character its pictures show. */
@@ -32,20 +33,35 @@ export const TABS = [
   { id: 'top', name: 'Top', groups: [{ slot: 'topColour', name: 'Colour' }, { slot: 'top', name: 'Style', box: 'body' }] },
   { id: 'bottoms', name: 'Bottoms', groups: [{ slot: 'bottomsColour', name: 'Colour' }, { slot: 'bottoms', name: 'Style', box: 'legs' }] },
 ];
-const FIRST = { skin: 'peach', hair: 'short', hairColour: 'chestnut', eyes: 'round', mouth: 'smile', extra: 'blush', glasses: 'none', top: 'stripes', topColour: 'teal', bottoms: 'dungarees', bottomsColour: 'blue' };
+const FIRST = { skin: 'peach', hair: 'short', hairColour: 'chestnut', eyes: 'round', mouth: 'smile', extra: 'blush', glasses: 'none', top: 'stripes', topColour: 'teal', bottoms: 'trousers', bottomsColour: 'blue' };
 
 export const colourOf = (slot, id) => SLOTS[slot].find(x => x.id === id).colour;
 export const hasLook = () => !!load(KEY, null)?.look;
-/** The saved look, with anything missing or unknown put right. */
+export const tickets = () => Math.max(0, Math.floor(load(KEY, null)?.tickets) || 0);
+/** For the games: add what was just won. */
+export const addTickets = n => update(KEY, {}, all => ({ ...all, tickets: tickets() + n }));
+export function isOpen(slot, id) {
+  const item = SLOTS[slot].find(x => x.id === id), owned = load(KEY, null)?.owned;
+  return !!item && (!item.tickets || (Array.isArray(owned) && owned.includes(`${slot}:${id}`)));
+}
+/** Pays for an item. Says whether it is now open; takes nothing if it already was or there are too few tickets. */
+export function unlock(slot, id) {
+  if (isOpen(slot, id)) return true;
+  const price = SLOTS[slot].find(x => x.id === id)?.tickets;
+  if (!price || tickets() < price) return false;
+  update(KEY, {}, all => ({ ...all, tickets: tickets() - price, owned: [...(Array.isArray(all.owned) ? all.owned : []), `${slot}:${id}`] }));
+  return true;
+}
+/** The saved look, with anything missing, unknown or still locked put right. */
 export function getLook() {
   const old = load(KEY, null)?.look ?? {};
-  return Object.fromEntries(Object.keys(SLOTS).map(s => [s, SLOTS[s].some(x => x.id === old[s]) ? old[s] : FIRST[s]]));
+  return Object.fromEntries(Object.keys(SLOTS).map(s => [s, isOpen(s, old[s]) ? old[s] : FIRST[s]]));
 }
 export const saveLook = look => update(KEY, {}, all => ({ ...all, look }));
 
 const pick = list => list[Math.random() * list.length | 0].id;
 export function randomLook() {
-  const look = Object.fromEntries(Object.keys(SLOTS).map(s => [s, pick(SLOTS[s])]));
+  const look = Object.fromEntries(Object.keys(SLOTS).map(s => [s, pick(SLOTS[s].filter(x => isOpen(s, x.id)))]));
   if (Math.random() < .5) look.glasses = 'none';
   if (Math.random() < .5) look.extra = 'none';
   while (look.bottomsColour === look.topColour) look.bottomsColour = pick(CLOTH);
