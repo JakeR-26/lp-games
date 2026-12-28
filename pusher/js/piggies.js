@@ -10,7 +10,7 @@ import { unlockAudio, clink, win, chime } from './sound.js';
 
 // The rules to change first.
 const PAYS = [5, 3, 2, 1, 2, 3, 5];     // tickets for lighting P I G G I E S: the letters at the sides are harder to reach
-const JACKPOT = 50;
+const JACKPOT = 50, GROWS = 3;            // what the jackpot starts at, and how many coins make it go up by one
 
 const KEY = 'piggies', BED = 1, START = 100, TOP_UP = 50, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .3;
 const root = document.getElementById('app');
@@ -34,7 +34,7 @@ function paintSound() {
   speaker.innerHTML = icon('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>' + (on ? '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>' : '<path d="m16 9.5 5 5m0-5-5 5"/>'));
   speaker.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
 }
-const fresh = () => ({ bed: BED, time: 0, coins: BEDS[Math.random() * BEDS.length | 0], lit: LETTERS.map(() => false), dropped: 0, letters: 0, jackpots: 0, tickets: 0 });
+const fresh = () => ({ bed: BED, time: 0, coins: BEDS[Math.random() * BEDS.length | 0], lit: LETTERS.map(() => false), jackpot: JACKPOT, dropped: 0, letters: 0, jackpots: 0, tickets: 0 });
 function build() {
   world = createWorld(physics, Math.random, PIG);
   world.time = state.time; ready = 0; above.clear();
@@ -86,6 +86,7 @@ function insert(slot) {
   if (i < 0) return;
   above.set(i, world.time + STUCK_S); ready = world.time + GAP_S;
   state.pot--; state.dropped++; dirty = true; paint();
+  if (state.dropped % GROWS === 0) view.jackpot(++state.jackpot);
 }
 /** A coin has come down through a lane. */
 function through(lane) {
@@ -96,7 +97,7 @@ function through(lane) {
   if (!state.lit[n]) { show(LETTERS[n], 'switched off'); chime(0); return; }
   let got = PAYS[n];
   if (state.lit.every(Boolean)) {
-    got += JACKPOT; state.jackpots++; state.lit.fill(false);
+    got += state.jackpot; state.jackpots++; state.lit.fill(false); view.jackpot(state.jackpot = JACKPOT);
     show('Jackpot!', `${got} tickets`, true); chime(2); buzz(60);
   } else { show(LETTERS[n], `${got} ticket${got === 1 ? '' : 's'}`); chime(1); buzz(15); }
   addTickets(got); state.tickets += got; paint(); bump(stubs);
@@ -115,12 +116,12 @@ async function openMenu() {
   const line = (a, b) => h('p', { class: 'tf-stats' }, `${a}: ${b}`);
   const go = await dialog({
     title: 'Piggies',
-    body: h('div', {}, h('p', {}, `Light a letter to win tickets. A second coin through it switches it off again. Light all seven for ${JACKPOT} more.`),
+    body: h('div', {}, h('p', {}, `Light a letter to win tickets. A second coin through it switches it off again. Light all seven to win the jackpot, which goes up by one for every ${GROWS} coins you put in.`),
       line('Coins put in', state.dropped), line('Went through a letter', state.letters), line('Tickets won', state.tickets), line('Jackpots', state.jackpots)),
     actions: [{ label: 'Keep playing', value: null, primary: true }, { label: 'Start again', value: 'reset' }],
   });
   if (go !== 'reset') return;
-  state = { ...fresh(), pot: START }; build(); keep(); wake(); paint();
+  state = { ...fresh(), pot: START }; build(); keep(); wake(); paint(); view.jackpot(state.jackpot);
 }
 
 const held = () => picked < 0 || !state.pot ? null : { x: SLOTS[picked], y: -6.6, z: -2.9, q: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] };
@@ -148,18 +149,26 @@ function wake() {
 function begin() {
   const old = load(KEY, null), have = load('pusher', null)?.pot;
   state = { ...(old?.bed === BED && Array.isArray(old.coins) && old.lit?.length === 7 ? old : fresh()), pot: have >= 0 ? have : START };
-  build(); paintSound(); paint();
+  state.jackpot ??= JACKPOT;
+  build(); paintSound(); paint(); view.jackpot(state.jackpot);
   let finger = null;
   stage.addEventListener('pointerdown', e => {
     if (finger !== null || e.button > 0 || wake()) return;
+    const slot = view.slotAt(e.clientX, e.clientY);
+    if (slot < 0) return;
     finger = e.pointerId; try { stage.setPointerCapture(finger); } catch { /* already lifted */ }
-    picked = view.slotAt(e.clientX);
+    picked = slot;
   });
-  stage.addEventListener('pointermove', e => { if (e.pointerId === finger) picked = view.slotAt(e.clientX); });
+  stage.addEventListener('pointermove', e => { 
+    const slot = view.slotAt(e.clientX, e.clientY);
+    if (e.pointerId === finger) picked = slot; else if (e.pointerType === 'mouse') stage.style.cursor = slot < 0 ? '' : 'pointer';
+  });
   stage.addEventListener('pointerup', e => {
     unlockAudio();
     if (e.pointerId !== finger) return;
-    finger = null; wake(); insert(view.slotAt(e.clientX)); picked = -1;
+    finger = null; wake(); picked = -1;
+    const slot = view.slotAt(e.clientX, e.clientY);
+    if (slot >= 0) insert(slot);
   });
   stage.addEventListener('pointercancel', e => { if (e.pointerId === finger) { finger = null; picked = -1; } });
   stage.addEventListener('contextmenu', e => e.preventDefault());

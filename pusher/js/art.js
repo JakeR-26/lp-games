@@ -74,11 +74,22 @@ export const PART = { sign: [0, 0, 1, SIGN / H], board: [0, 420 / H, 1, BOARD / 
 /** The PIGGIES machine's picture: sign, board, shelf front, and each letter unlit and lit. */
 export const PIG_PART = { sign: [0, 0, 1, 410 / 1850], board: [0, 420 / 1850, 1, 960 / 1850], shelf: [0, 1390 / 1850, 1, 61 / 1850],
   letter: (i, lit) => [i / 7 + .002, (1460 + (lit ? 195 : 0)) / 1850, 1 / 7 - .004, 190 / 1850] };
+/** The sign, with what the jackpot stands at. The clear tray hides the bottom of it, so that is left empty. */
+export function pigSign(jackpot) {
+  const c = canvas(W, 415), g = c.getContext('2d'), mid = W / 2;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.fillStyle = '#b8406b'; g.fillRect(0, 0, W, 415);
+  g.font = `900 180px ${FONT}`; g.strokeStyle = '#5c1433'; g.lineWidth = 34; g.strokeText('PIGGIES', mid, 106, 1360); g.fillStyle = '#ffe0ea'; g.fillText('PIGGIES', mid, 99, 1360);
+  g.fillStyle = '#5c1433'; g.beginPath(); g.roundRect(190, 202, W - 380, 146, 36); g.fill();
+  g.fillStyle = '#1c0a14'; g.beginPath(); g.roundRect(204, 214, W - 408, 122, 26); g.fill();
+  g.textAlign = 'left'; g.font = `800 84px ${FONT}`; g.fillStyle = '#ffe0ea'; g.fillText('JACKPOT', 250, 279, 560);
+  g.textAlign = 'right'; g.font = `900 126px ${FONT}`; g.fillStyle = '#ffd24a'; g.fillText(jackpot, W - 250, 281, 440);
+  return c;
+}
 export function pigArt(letters) {
   const c = canvas(W, 1850), g = c.getContext('2d'), mid = W / 2;
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.fillStyle = '#b8406b'; g.fillRect(0, 0, W, 415);
-  g.font = `900 270px ${FONT}`; g.strokeStyle = '#5c1433'; g.lineWidth = 40; g.strokeText('PIGGIES', mid, 222, 1360); g.fillStyle = '#ffe0ea'; g.fillText('PIGGIES', mid, 212, 1360);
+  g.drawImage(pigSign(0), 0, 0);
   // Board: a plain pig, faint enough for coins to stand out
   g.save(); g.beginPath(); g.rect(0, 415, W, 970); g.clip();
   g.fillStyle = '#1b4d63'; g.fillRect(0, 415, W, 970);

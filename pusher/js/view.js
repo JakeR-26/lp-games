@@ -1,7 +1,7 @@
 // Draws the machine with WebGL 2: one draw call for every coin, one for the machine, one for the moving shelf,
 // and the same again from the light's point of view for shadows.
 import { M as CLASSIC, HALF, MAX, onBoard } from './physics.js';
-import { coinTexture, machineArt, pigArt, PART, PIG_PART } from './art.js';
+import { coinTexture, machineArt, pigArt, pigSign, PART, PIG_PART } from './art.js';
 
 const LIGHT = norm([-.34, -.42, 1]);
 const SHADOW = 2048;
@@ -165,10 +165,11 @@ function topAndSlots(M, quad, box) {
   quad([-G, ...at(1, 0).map((v, i) => v - i * 14)], [G, ...at(1, 0).map((v, i) => v - i * 14)], [G, ...at(1, 0)], [-G, ...at(1, 0)], DARK);
   for (const x of M.slots) {
     const plate = (w, a, b, up, col, kind) => quad([x - w, ...at(b, up)], [x + w, ...at(b, up)], [x + w, ...at(a, up)], [x - w, ...at(a, up)], col, kind);
-    plate(2.2, .18, .82, .04, CREAM, 0); plate(1.95, .22, .78, .06, CHROME, 1); plate(1.2, .46, .54, .08, [0, 0, 0], 0);
+    plate(PLATE, .1, .9, .04, CREAM, 0); plate(PLATE - .25, .14, .86, .06, CHROME, 1); plate(1.3, .46, .54, .08, [0, 0, 0], 0);
   }
 }
 /** The sloping front the slots are in: its top edge, and how it runs down towards the player. */
+const PLATE = 2.9;                                     // half the width of a slot's plate
 const CONSOLE = { y: -3.6, z: -2.4, dy: -5.4, dz: -2.4 };
 function machineMesh(M) {
   const PARTS = M.top ? PIG_PART : PART;
@@ -394,10 +395,20 @@ export function createView(canvas, M = CLASSIC) {
     gl.bindVertexArray(clear.a); gl.drawArrays(gl.TRIANGLES, 0, clear.n);
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
-  /** Which of the machine's slots is nearest this point of the screen? */
-  function slotAt(clientX) {
-    const x = aim(clientX, { y: CONSOLE.y + CONSOLE.dy / 2, z: CONSOLE.z + CONSOLE.dz / 2 });
-    return M.slots.reduce((best, s, i) => Math.abs(s - x) < Math.abs(M.slots[best] - x) ? i : best, 0);
+  /** Which of the machine's slots is under this point of the screen? -1 for none. A little to each side counts, for fingers. */
+  function slotAt(clientX, clientY) {
+    const on = (x, t) => {
+      const d = [x, CONSOLE.y + CONSOLE.dy * t, CONSOLE.z + CONSOLE.dz * t].map((v, i) => v - eye[i]), z = dot(d, cam.f);
+      return [rect.left + (dot(d, cam.r) * cam.sx / z + 1) / 2 * rect.width, rect.top + (1 - dot(d, cam.u) * cam.sy / z - cam.oy) / 2 * rect.height];
+    };
+    return M.slots.findIndex(s => {
+      const [l, top] = on(s - PLATE, .1), [r, low] = on(s + PLATE, .9);
+      return clientX > l - 8 && clientX < r + 8 && clientY > top - 8 && clientY < low + 8;
+    });
   }
-  return { resize, aim, slotAt, draw, gl };
+  /** Show what the jackpot stands at. */
+  function jackpot(n) {
+    gl.activeTexture(gl.TEXTURE1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, pigSign(n)); gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  return { resize, aim, slotAt, jackpot, draw, gl };
 }

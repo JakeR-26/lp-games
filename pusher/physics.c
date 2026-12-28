@@ -38,7 +38,7 @@ typedef struct { float x, y, z; } P;
 
 // Set by physics.js before anything moves.
 static struct { float halfW, gutterY, gutterW, frontY, back, shelfZ, lipZ, sL, cL, glass, glassFrom, pegR, mu, muBed, muBoard, pegs, rampY, rampZ, rampS, rampC, boardLen, slabs; } M;
-static struct { float x, from, to, r; } pegs[56];     // across, up the board, and radius. A peg, or a thin wall when from < to
+static struct { float x, from, to, r; } pegs[64];     // across, up the board, and radius. A peg, or a thin wall when from < to
 // Flat parts that run the full width of the machine: a point, the way they run (y, z), how far, and the way they face.
 static struct { float y, z, uy, uz, len, ny, nz, mu; } slabs[8];
 static float pos[MAX][4], rot[MAX][4], nor[MAX][4];
