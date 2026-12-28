@@ -1,5 +1,6 @@
 // PIGGIES: a coin pusher with letters to light, tickets to win, and prizes in the pile. Its shape is in piggies-machine.js, its
 // look in piggies-cabinet.js and piggies-art.js.
+import '../../shared/pwa.js';
 import { h, dialog, reducedMotion } from '../../shared/ui.js';
 import { load, save, update, settings, buzz } from '../../shared/store.js';
 import { tickets, addTickets } from '../arcade/wardrobe.js';
@@ -295,7 +296,9 @@ function wake() {
 
 function begin() {
   const old = load(KEY, null), have = load('pusher', null)?.pot;
-  state = { ...(old?.bed === BED && Array.isArray(old.coins) && old.lit?.length === 7 ? old : fresh()), pot: have >= 0 ? have : START };
+  // Progress moved from another device comes without its pile, so that starts afresh.
+  const pile = old?.bed === BED && Array.isArray(old.coins);
+  state = { ...fresh(), ...(old?.lit?.length === 7 ? old : {}), ...(pile ? {} : { bed: BED, time: 0, coins: fresh().coins, toys: null }), pot: have >= 0 ? have : START };
   state.badges ??= []; state.stocked ??= state.dropped;
   state.jackpot = Math.max(JACKPOT, state.jackpot || 0);
   build(); paintSound(); paint(); view.jackpot(state.jackpot);

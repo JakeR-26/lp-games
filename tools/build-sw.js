@@ -9,8 +9,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e =>
   e.isDirectory() ? walk(join(dir, e.name)) : [relative(root, join(dir, e.name))]);
 const files = ['index.html', 'test.html', 'home.js', 'home.css', 'manifest.webmanifest',
-  ...['shared', 'goods', 'flow', 'outline', 'flags', 'icons'].flatMap(d => walk(join(root, d)))]
-  .filter(f => /\.(html|js|css|json|png|svg|webmanifest)$/.test(f)).sort();
+  ...['shared', 'goods', 'flow', 'outline', 'flags', 'pusher', 'icons'].flatMap(d => walk(join(root, d)))]
+  .filter(f => /\.(html|js|css|json|png|svg|wasm|webmanifest)$/.test(f)).sort();
 
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(readFileSync(join(root, f)));

@@ -1,7 +1,7 @@
 {
   "name": "LP Games",
   "short_name": "LP Games",
-  "description": "Puzzle games with no ads. Works offline.",
+  "description": "Games with no ads. Works offline.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

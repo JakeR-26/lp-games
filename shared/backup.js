@@ -2,11 +2,20 @@
 const PREFIX = 'lpg:';
 const MARK = 'LPG1.';
 
+/** Where every coin lies in a coin pusher would make the code far too long to send, so that stays behind. */
+const LONG = { piggies: ['coins', 'toys'], pusher: ['coins'] };
+function trim(name, text) {
+  if (!LONG[name]) return text;
+  const all = JSON.parse(text);
+  LONG[name].forEach(k => delete all[k]);
+  return JSON.stringify(all);
+}
+
 export function makeCode(storage = localStorage) {
   const data = {};
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i);
-    if (key.startsWith(PREFIX)) data[key.slice(PREFIX.length)] = storage.getItem(key);
+    if (key.startsWith(PREFIX)) data[key.slice(PREFIX.length)] = trim(key.slice(PREFIX.length), storage.getItem(key));
   }
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   return MARK + btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));

@@ -1,7 +1,7 @@
 # How this site is put together
 
 Ad-free puzzle games on one page: **Shelf Sort** (`goods/`, plays like the goods-sorting apps),
-**Join the Dots** (`flow/`, plays like the line-joining apps), **Name the Country** (`outline/`) and **Flag Match** (`flags/`, work out a hidden flag). Static files, no build step, no libraries, no
+**Join the Dots** (`flow/`, plays like the line-joining apps), **Name the Country** (`outline/`), **Flag Match** (`flags/`, work out a hidden flag) and an **Arcade** of coin pushers (`pusher/`). Static files, no build step, no libraries, no
 network calls beyond our own files. Hosted on GitHub Pages at `/lp-games/`, so **every URL is relative**.
 Use our own names and artwork; never the original apps' names, logos, art or sounds.
 
@@ -42,11 +42,6 @@ Rules and level format: header of `goods/js/engine.js`. Levels are numbered from
 | `js/map.js` + `css/map.css` | `showMap(root, { onPlay(n) }) -> { destroy() }` |
 | `js/progress.js` | `getProgress() -> { top, stars: { [n]: 1..3 } }`, `recordWin(n, stars)`, `skipLevel(n)`, `isOpen(n)` (owner: map) |
 | `js/boosters.js` + `css/boosters.css` | `createBoosters(host, ctx) -> { refresh(), destroy() }`, `findHint(g) -> {from,to}[] or null` |
-| `piggies.html`, `js/piggies.js` | PIGGIES: three slots, seven letters to light, tickets, a jackpot that grows, and prizes in the pile. Rules and prizes are at the top of `js/piggies.js` |
-| `js/piggies-cabinet.js`, `js/piggies-art.js` | Its look: the cabinet's shapes and lights, handed to `createView`, and every picture on it. `BADGES` are saved on phones by their place in the list: only add to the end |
-| `js/printer.js` | The strip of paper tickets that prints out and is torn off |
-| `js/fireworks.js` | Fireworks for a jackpot. `piggies.html?celebrate` sets off the whole celebration with the first coin, winning nothing |
-| `js/piggies-machine.js` | Its shape, for the physics, the picture and the rules: `PIG`, the `LANES`, and `launch(slot)`, the throw from a slot onto the clear tray |
 | `js/sound.js` | `play(name)` for `lift drop match reveal unlock win lose tick booster nope`, `unlockAudio()` |
 | `js/tutorial.js` + `css/tutorial.css` | `maybeTutorial(n, { host, view, g }) -> { onEvents(events), destroy() } or null` |
 
@@ -137,10 +132,11 @@ Every pack asks for all 197 countries, best known first. Guessing a country with
 | `js/progress.js` | `record(pack, n, guesses)`, `results(pack, count)`, `unfinished(pack, n)`, `keepUnfinished(pack, n, guesses)` |
 | `js/menu.js`, `js/main.js` | screens and routes `#/`, `#/tour`, `#/tour/12` |
 
-## Tuppenny Falls (`pusher/`)
-A 2p coin pusher, still being tried out: not linked from the home page and not in the offline list (`tools/build-sw.js`), so a
-reload always gets the newest version. Add it to both when it goes on the home page. It draws with WebGL 2 and moves all the time,
+## Arcade (`pusher/`)
+Coin pushers, with a character to dress up using the tickets they give. `index.html` is the menu; `piggies.html` is the machine its Play button
+opens. `machine.html` is Tuppenny Falls, the plain first machine: kept working, but on no menu. They draw with WebGL 2 and move all the time,
 so the "nothing running while nothing moves" rule becomes: the motor rests after 90 seconds untouched and whenever the page is hidden.
+Every file here is kept offline, so run `npm run build:offline` after a change, as for the other games.
 
 | File | What it does |
 |---|---|
@@ -150,13 +146,18 @@ so the "nothing running while nothing moves" rule becomes: the motor rests after
 | `js/view.js`, `js/art.js` | The picture: machine, coins, shadows, and the drawn coin faces and signs |
 | `js/main.js` | The pot, aiming and dropping, saving, the 90 second rest |
 | `js/sound.js` | Clinks from how hard coins hit |
+| `piggies.html`, `js/piggies.js` | PIGGIES: three slots, seven letters to light, tickets, a jackpot that grows, and prizes in the pile. Rules and prizes are at the top of `js/piggies.js` |
+| `js/piggies-cabinet.js`, `js/piggies-art.js` | Its look: the cabinet's shapes and lights, handed to `createView`, and every picture on it. `BADGES` are saved on phones by their place in the list: only add to the end |
+| `js/printer.js` | The strip of paper tickets that prints out and is torn off |
+| `js/fireworks.js` | Fireworks for a jackpot. `piggies.html?celebrate` sets off the whole celebration with the first coin, winning nothing |
+| `js/piggies-machine.js` | Its shape, for the physics, the picture and the rules: `PIG`, the `LANES`, and `launch(slot)`, the throw from a slot onto the clear tray |
 | `js/start.js` | Starting piles, made by `node tools/pusher-start.js`. Make them again after changing `M` or `physics.c`, and raise `BED` in `js/main.js` so old saved piles are swapped |
 
 `pusher/machine.html?debug` (or `piggies.html?debug`) puts the parts on `window.tf`.
 
 `pusher/index.html` is the menu, and `pusher/machine.html` is the game itself, so the menu never loads the machine. They share only saved data:
 the menu reads `pot` from `pusher`; the character is `look` in `arcade`, `tickets` the balance and `owned` what has been unlocked. Games give tickets with `addTickets(n)`.
-PIGGIES does, and shares the pot. `pusher/?tickets=300` sets the balance for testing.
+PIGGIES does, and shares the pot.
 
 | File (`pusher/arcade/`) | What it does |
 |---|---|

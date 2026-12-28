@@ -18,6 +18,8 @@ function showProgress() {
   if (named) $('outline-status').textContent = `${named} of 197 countries named`;
   const flags = load('flags:progress', null)?.p, found = flags ? Object.values(flags).join('').replace(/[^1-6]/g, '').length : 0;
   if (found) $('flags-status').textContent = `${found} ${found === 1 ? 'flag' : 'flags'} found`;
+  const won = load('arcade', null)?.tickets;
+  if (won > 0) $('arcade-status').textContent = `${won} ${won === 1 ? 'ticket' : 'tickets'} to spend`;
 }
 showProgress();
 addEventListener('pageshow', showProgress);

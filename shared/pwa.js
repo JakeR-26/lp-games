@@ -7,8 +7,8 @@ navigator.storage?.persist?.().catch(() => {});
 export const ready = !('serviceWorker' in navigator) ? Promise.resolve(false)
   : navigator.serviceWorker.register(new URL('sw.js', base), { scope: base.pathname, updateViaCache: 'none' })
     .then(reg => {
-      // A new version only takes over where nothing can be lost: on the home page, or on Name the Country's start page.
-      const start = () => location.pathname === `${base.pathname}outline/` && /^#?\/?$/.test(location.hash) && !document.querySelector('dialog[open]');
+      // A new version only takes over where nothing can be lost: on the home page, or on the start page of Name the Country or the arcade.
+      const start = () => [`${base.pathname}outline/`, `${base.pathname}pusher/`].includes(location.pathname) && /^#?\/?$/.test(location.hash) && !document.querySelector('dialog[open]');
       const swap = worker => {
         if (!worker || !navigator.serviceWorker.controller) return;
         if (location.pathname === base.pathname) worker.postMessage('take-over');
