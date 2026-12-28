@@ -13,6 +13,8 @@ function showProgress() {
   const { top } = getProgress();
   if (top > 1) $('goods-status').textContent = `You are on level ${top}`;
   if (load('flow:progress', null)) $('flow-status').textContent = 'Carry on where you left off';
+  const flags = load('flags:progress', null)?.p, found = flags ? Object.values(flags).join('').replace(/[^1-6]/g, '').length : 0;
+  if (found) $('flags-status').textContent = `${found} ${found === 1 ? 'flag' : 'flags'} found`;
 }
 showProgress();
 addEventListener('pageshow', showProgress);

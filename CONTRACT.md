@@ -1,7 +1,7 @@
 # How this site is put together
 
-Two ad-free puzzle games on one page: **Shelf Sort** (`goods/`, plays like the goods-sorting apps) and
-**Join the Dots** (`flow/`, plays like the line-joining apps). Static files, no build step, no libraries, no
+Ad-free puzzle games on one page: **Shelf Sort** (`goods/`, plays like the goods-sorting apps),
+**Join the Dots** (`flow/`, plays like the line-joining apps) and **Flag Match** (`flags/`, work out a hidden flag). Static files, no build step, no libraries, no
 network calls beyond our own files. Hosted on GitHub Pages at `/lp-games/`, so **every URL is relative**.
 Use our own names and artwork; never the original apps' names, logos, art or sounds.
 
@@ -91,6 +91,22 @@ Rules and level format: header of `flow/js/engine.js`.
 (cheap: touch only lines that changed), `pulse(colour)`, `celebrate()`, `finger(clientX, clientY)|finger(null)` (soft glow
 under the finger while drawing), `resize()`, `destroy()`. With `settings.labels` on, dots show their letter.
 Every level in every pack is open from the start. A "perfect" solve uses exactly as many moves as there are colours.
+
+## Flag Match (`flags/`)
+A hidden flag and a type-to-search country box (`shared/country-picker.js`). Each guess uncovers the parts of the hidden flag that have
+the same family of colour in the same place. Any two reds match; light blue and dark blue do not.
+Every pack asks for all 197 countries, best known first. Guessing a country with the same design (Indonesia and Monaco, Romania and Chad) is free.
+
+| File | What it does |
+|---|---|
+| `data/flags.json`, `data/levels.json`, `js/places.js` | made by `tools/flags/build.cjs`: flag drawings, packs (`levels: [[answer, ...clues]]`), and where countries are |
+| `js/match.js` | `families(rgba)`, `matchMask(guess, answer)`, `share(mask, answer)`: no DOM |
+| `js/round.js` | `createRound({ answer, limit, clues, isTwin, guesses })`, `between(from, to) -> { km, angle, way }`: no DOM |
+| `js/data.js` | `getPacks()`, `loadFlags()`, `flagURL(id)`, `getFlag(id)` |
+| `js/board.js` | `createBoard(host, img) -> { show(masks), only(mask), reveal(name), destroy() }` |
+| `js/game.js` | `startRound(root, rules, on) -> { destroy() }`. Knows nothing about packs: a daily flag only needs a new route that passes it an answer |
+| `js/progress.js` | `record(pack, n, guesses)`, `results(pack, count)`, `unfinished(pack, n)`, `keepUnfinished(pack, n, guesses)` |
+| `js/menu.js`, `js/main.js` | screens and routes `#/`, `#/tour`, `#/tour/12` |
 
 ## Tests
 `npm test` runs `tests/*.test.js` with Node's own runner, no packages. Browser checks are throwaway scripts kept in `/tmp`,
