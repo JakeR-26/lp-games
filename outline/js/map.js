@@ -87,32 +87,48 @@ function centred(world, id) {
 }
 const biggest = (c, scale) => Math.max(...c.rings.map(p => { const b = boxOf([p[0]]); return Math.min(b[2] - b[0], b[3] - b[1]) * scale; }));
 
-/**
- * The picture for one country in a w by h space.
- * look: { borders, fill, others }, see levels.js. top: pixels at the top that buttons cover.
- * Returns { land, target, specks, lens }: path data; specks when the islands are too small to see without a heavier
- * line; lens when the country is a dot on this map: a ring round it at cx, cy and a close-up d in a circle at x, y.
- */
-export function drawCountry(world, id, look, w, h, top = 0) {
-  const c = centred(world, id);
-  const clear = h - top;
-  let scale = Math.min(w * look.fill / c.width, clear * look.fill / c.height);
-  const corner = Math.hypot(w, h) / 2;
-  scale = Math.max(scale, Math.min(corner / (2 * Math.sin(WIDEST / 2) * EARTH), Math.min(w * 0.9 / c.width, clear * 0.9 / c.height)));
-  const view = { x: c.x, y: c.y, scale, w, h: h + top };
+export const CLOSEST = 1.6;     // zooming in stops when the country is this many times the space it is in
 
-  let land = '', lens = null;
-  const own = [...c.rings];
-  if (look.borders) {
-    const near = [];
+// Everything laid out flat around one country. Kept for the last one, so zooming only has to scale it.
+let last = {};
+function layOut(world, id) {
+  if (last.world === world && last.id === id) return last;
+  const c = centred(world, id);
+  last = { world, id, c, near: null, around() {
+    if (this.near) return this.near;
+    this.near = [];
     for (const other of world.ids) {
       const mine = other === id, { main, pieces } = world.place(other);
       pieces.forEach((p, i) => {
         if (mine && i < main) return;
         const rings = p.map(r => projectRing(r, c.project));
-        if (rings[0].far > Math.cos(FAR)) near.push({ other, rings, mine, box: boxOf([rings[0]]) });
+        if (rings[0].far > Math.cos(FAR)) this.near.push({ other, rings, mine, box: boxOf([rings[0]]) });
       });
     }
+    return this.near;
+  } };
+  return last;
+}
+
+/**
+ * The picture for one country in a w by h space.
+ * look: { borders, fill, others }, see levels.js. top: pixels at the top that buttons cover.
+ * zoom: how much closer than the look itself, from 1 up to `closest` in the result.
+ * Returns { land, target, specks, lens }: path data; specks when the islands are too small to see without a heavier
+ * line; lens when the country is a dot on this map: a ring round it at cx, cy and a close-up d in a circle at x, y.
+ */
+export function drawCountry(world, id, look, w, h, top = 0, zoom = 1) {
+  const flat = layOut(world, id), c = flat.c;
+  const clear = h - top;
+  let scale = Math.min(w * look.fill / c.width, clear * look.fill / c.height);
+  const corner = Math.hypot(w, h) / 2;
+  scale = Math.max(scale, Math.min(corner / (2 * Math.sin(WIDEST / 2) * EARTH), Math.min(w * 0.9 / c.width, clear * 0.9 / c.height)));
+  const view = { x: c.x, y: c.y, scale, w, h: h + top };
+  const size = Math.max(c.width / w, c.height / clear);
+
+  let land = '', lens = null;
+  const own = [...c.rings], near = look.borders ? flat.around() : [];
+  if (look.borders) {
     // A country counts as seen once a corner of it is well inside the picture and it is big enough to notice.
     const inside = (r, s, m) => {
       const x = w / 2 / s - m / s, up = (h + top) / 2 / s - (top + m) / s, down = (h - top) / 2 / s - m / s;
@@ -124,6 +140,10 @@ export function drawCountry(world, id, look, w, h, top = 0) {
       const enough = () => new Set(near.filter(n => !n.mine && n.other[0] !== '-' && Math.max(n.box[2] - n.box[0], n.box[3] - n.box[1]) * view.scale > 16 && inside(n.rings[0], view.scale, 24)).map(n => n.other)).size >= look.others;
       while (view.scale > least && !enough()) view.scale = Math.max(least, view.scale / 1.18);
     }
+  }
+  const closest = Math.max(1, CLOSEST / (size * view.scale));
+  view.scale *= Math.max(1, Math.min(closest, zoom));
+  if (look.borders) {
     const x = w / 2 / view.scale, y = (h + top) / 2 / view.scale;
     for (const n of near) {
       if (n.box[2] < c.x - x || n.box[0] > c.x + x || n.box[3] < c.y - y || n.box[1] > c.y + y) continue;
@@ -136,7 +156,7 @@ export function drawCountry(world, id, look, w, h, top = 0) {
         d: toPath(c.rings.flat(), { x: c.x, y: c.y, scale: close, w: 2 * (r + 14), h: 2 * (h - r - 14) }) };
     }
   }
-  return { land, target: toPath(own.flat(), view), specks: biggest(c, view.scale) < 9, lens, share: Math.max(c.width / w, c.height / clear) * view.scale };
+  return { land, target: toPath(own.flat(), view), specks: biggest(c, view.scale) < 9, lens, closest, share: size * view.scale };
 }
 
 /** Where the outline is and how big, in degrees and km. largest: the size of its biggest single piece. */

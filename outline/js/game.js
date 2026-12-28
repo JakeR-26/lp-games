@@ -4,6 +4,7 @@ import { buzz } from '../../shared/store.js';
 import { countryById } from '../../shared/countries.js';
 import { createPicker } from '../../shared/country-picker.js';
 import { play } from '../../flow/js/sound.js';
+import { attachPinch } from './pinch.js';
 import { DIFFICULTIES } from './levels.js';
 import { BACK, HINT, stars } from './icons.js';
 
@@ -28,6 +29,7 @@ export function startLevel(root, { world, level, mode, createView, go }) {
 
   const view = createView(mapBox, { world, id: mode.id, look: level, top: TOP });
   view.el.setAttribute('aria-label', 'One country picked out');
+  const stopPinch = attachPinch(view.el, { onZoom: view.zoom, onEnd: view.settle });
   const watch = new ResizeObserver(([{ contentRect: r }]) => {
     const w = Math.round(r.width), t = Math.round(r.height);
     if (!w || !t || (w === width && t === height)) return;
@@ -97,5 +99,5 @@ export function startLevel(root, { world, level, mode, createView, go }) {
     setTimeout(() => { actions.inert = false; if (page.isConnected) actions.firstElementChild.focus({ preventScroll: true }); }, 350);
   }
 
-  return { destroy() { over = true; watch.disconnect(); picker.destroy(); view.destroy(); page.remove(); } };
+  return { destroy() { over = true; watch.disconnect(); stopPinch(); picker.destroy(); view.destroy(); page.remove(); } };
 }

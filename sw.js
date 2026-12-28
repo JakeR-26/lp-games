@@ -1,5 +1,5 @@
 // Made by tools/build-sw.js. Edit tools/sw-template.js instead.
-const CACHE = 'lp-games-' + 'b998868a3256';
+const CACHE = 'lp-games-' + '9b4d48933dcf';
 const FILES = [
  "flags/css/flags.css",
  "flags/data/flags.json",
@@ -130,6 +130,7 @@ const FILES = [
  "outline/js/main.js",
  "outline/js/map.js",
  "outline/js/modes.js",
+ "outline/js/pinch.js",
  "outline/js/progress.js",
  "outline/js/sphere.js",
  "outline/js/start.js",
@@ -138,6 +139,7 @@ const FILES = [
  "shared/countries.js",
  "shared/country-picker.css",
  "shared/country-picker.js",
+ "shared/no-pinch.js",
  "shared/pwa.js",
  "shared/store.js",
  "shared/theme.css",

@@ -1,6 +1,6 @@
 // The globe, drawn on a canvas. Drag to turn it. It only draws when something has changed.
 import { h, reducedMotion } from '../../shared/ui.js';
-import { measure, thumbnail } from './map.js';
+import { CLOSEST, measure, thumbnail } from './map.js';
 import { EARTH, between, facing, inSight, pieceOf, radiusFor, trace } from './sphere.js';
 
 const TURN = 1.2;        // how far the country may be turned away from the middle, in radians
@@ -13,14 +13,17 @@ export function createGlobe(host, { world, id, look, top }) {
   const across = Math.hypot(home.width, home.height);
   let width = 0, height = 0, dpr = 1, R = 0, lon = home.lon, lat = home.lat;
   let land = [], target = [], detail = 0, lens = null, frame = 0, moving = null;
-  let col = null;
+  let col = null, zoom = 1;
 
   const space = () => [width, height - top];
   const sizeFor = l => radiusFor(home, l.globe, ...space());
+  const closest = () => { const [w, h] = space(); return Math.max(1, CLOSEST * EARTH / Math.max(home.width / w, home.height / h) / sizeFor(look)); };
+  // How far it may be turned: close up, the country stays within the picture.
+  const furthest = () => Math.min(TURN, Math.asin(Math.min(1, 0.42 * Math.min(...space()) / R)));
 
   // Land is thinned to what can be seen at this size. borders decides whether there is any besides the country itself.
   function gather() {
-    const km = 0.7 * EARTH / sizeFor(look);
+    const km = 0.7 * EARTH / (sizeFor(look) * zoom);
     if (km === detail) return;
     detail = km;
     land = []; target = [];
@@ -35,7 +38,7 @@ export function createGlobe(host, { world, id, look, top }) {
     }
   }
   function setLens() {
-    const px = Math.max(home.width, home.height) * sizeFor(look) / EARTH;
+    const px = Math.max(home.width, home.height) * sizeFor(look) * zoom / EARTH;
     lens = null;
     if (!look.borders || px >= 46) return;
     const [w, h] = space(), r = Math.min(w, h) * 0.17, size = r * 1.5;
@@ -113,7 +116,9 @@ export function createGlobe(host, { world, id, look, top }) {
   // ---------- Turning ----------
   let grip = null;
   function down(e) {
-    if (grip || moving || e.button > 0) return;
+    fingers.add(e.pointerId);
+    if (grip) { grip = { id: null }; return; }     // a second finger: that is a pinch, so stop turning
+    if (moving || e.button > 0) return;
     grip = { id: e.pointerId, x: e.clientX, y: e.clientY };
     el.setPointerCapture(e.pointerId);
   }
@@ -121,8 +126,7 @@ export function createGlobe(host, { world, id, look, top }) {
     if (grip?.id !== e.pointerId) return;
     const dx = e.clientX - grip.x, dy = e.clientY - grip.y;
     grip.x = e.clientX; grip.y = e.clientY;
-    // Close up, the country stays within the picture.
-    const most = Math.min(TURN, Math.asin(Math.min(1, 0.42 * Math.min(...space()) / R)));
+    const most = furthest();
     const turn = (lo, la) => {
       const now = between(lon, lat, home.lon, home.lat), then = between(lo, la, home.lon, home.lat);
       if (then > most && then >= now) return false;
@@ -134,7 +138,8 @@ export function createGlobe(host, { world, id, look, top }) {
     // At the limit it slides along whichever way is still free.
     if (turn(toLon, toLat) || turn(toLon, lat) || turn(lon, toLat)) later();
   }
-  const up = e => { if (grip?.id === e.pointerId) grip = null; };
+  const fingers = new Set();
+  const up = e => { fingers.delete(e.pointerId); if (!fingers.size) grip = null; };
   const hold = e => { if (e.cancelable) e.preventDefault(); };     // no swipe-back starting from the globe
   el.addEventListener('pointerdown', down);
   el.addEventListener('pointermove', move);
@@ -142,7 +147,7 @@ export function createGlobe(host, { world, id, look, top }) {
   el.addEventListener('pointercancel', up);
   el.addEventListener('touchstart', hold, { passive: false });
 
-  function settle() { cancelAnimationFrame(moving); moving = null; R = sizeFor(look); }
+  function settle() { cancelAnimationFrame(moving); moving = null; zoom = Math.min(zoom, closest()); R = sizeFor(look) * zoom; }
   return {
     el,
     resize(w, h) {
@@ -155,6 +160,7 @@ export function createGlobe(host, { world, id, look, top }) {
     /** Moves smoothly to another view of the same country, facing it again. */
     show(next) {
       look = next;
+      zoom = 1;
       detail = 0;
       colours();
       gather();
@@ -171,6 +177,21 @@ export function createGlobe(host, { world, id, look, top }) {
       lens = null;
       if (width) go(start);
     },
+    /** Closer or further, never further than the look itself. The country stays where it is on the screen. */
+    zoom(factor) {
+      if (moving) return;
+      const before = zoom;
+      zoom = Math.max(1, Math.min(closest(), zoom * factor));
+      R = sizeFor(look) * zoom;
+      const off = between(lon, lat, home.lon, home.lat);
+      const keep = Math.min(1, before / zoom, off ? furthest() / off : 1);
+      lon = home.lon + (lon - home.lon) * keep;
+      lat = home.lat + (lat - home.lat) * keep;
+      setLens();
+      later();
+    },
+    /** Fills in the detail for the new size. Left until the fingers lift, so the zoom itself stays smooth. */
+    settle() { if (!moving) { gather(); later(); } },
     destroy() { cancelAnimationFrame(frame); cancelAnimationFrame(moving); el.remove(); },
   };
 }

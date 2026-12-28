@@ -87,3 +87,14 @@ test('the globe is a true ball, and fits every country at every difficulty', () 
     assert.ok(box[0] <= 195 && box[1] <= 210, `${name}, ${d.id}: ${box}`);
   }
 });
+
+test('zooming goes closer to the country, but never further out than the difficulty shows', () => {
+  for (const d of DIFFICULTIES) for (const id of ['IT', 'RU', 'SG', 'KI']) {
+    const at = zoom => drawCountry(world, id, d, 390, 480, 60, zoom);
+    const start = at(1), most = start.closest;
+    assert.ok(most >= 1, `${id} ${d.id}`);
+    assert.equal(at(0.3).share, start.share);
+    assert.ok(Math.abs(at(1.2).share - start.share * 1.2) < 1e-9);
+    assert.ok(Math.abs(at(1e6).share - 1.6) < 1e-9);
+  }
+});

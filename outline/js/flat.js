@@ -7,10 +7,12 @@ export const svgEl = (tag, attrs) => { const el = document.createElementNS('http
 export function createFlat(host, { world, id, look, top }) {
   const el = svgEl('svg', { class: 'ol-map', role: 'img' });
   host.append(el);
-  let width = 0, height = 0;
+  let width = 0, height = 0, zoom = 1, closest = 1, frame = 0;
   function draw() {
+    frame = 0;
     if (!width || !height) return;
-    const { land, target, specks, lens } = drawCountry(world, id, look, width, height, top);
+    const { land, target, specks, lens, closest: most } = drawCountry(world, id, look, width, height, top, zoom);
+    closest = most;
     el.setAttribute('viewBox', `0 0 ${width} ${height}`);
     el.replaceChildren(
       svgEl('path', { class: 'land', d: land }),
@@ -24,7 +26,10 @@ export function createFlat(host, { world, id, look, top }) {
   return {
     el,
     resize(w, h) { width = w; height = h; draw(); },
-    show(next) { look = next; draw(); },
-    destroy() { el.remove(); },
+    show(next) { look = next; zoom = 1; draw(); },
+    /** Closer or further, never further than the look itself. The country stays in the middle. */
+    zoom(factor) { zoom = Math.max(1, Math.min(closest, zoom * factor)); frame ||= requestAnimationFrame(draw); },
+    settle() {},
+    destroy() { cancelAnimationFrame(frame); el.remove(); },
   };
 }
