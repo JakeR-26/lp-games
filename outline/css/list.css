@@ -1,0 +1,27 @@
+/* Name the Country: the level list. */
+.ol-list { max-width: 900px; margin: 0 auto; padding: 8px 14px 24px; }
+.ol-list header { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.ol-list h1 { flex: 1; font-size: clamp(21px, 6.2vw, 32px); font-weight: 800; letter-spacing: -.02em; }
+.ol-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; padding: 6px; border-radius: 20px; background: var(--deep); }
+.ol-tabs button { display: grid; gap: 1px; min-height: 56px; padding: 7px 4px; border: 0; border-radius: 15px; background: none; color: #fff; }
+.ol-tabs button span { font-size: 13px; color: #cfe3e4; font-variant-numeric: tabular-nums; }
+.ol-tabs [aria-pressed=true] { background: var(--paper); color: var(--ink); }
+.ol-tabs [aria-pressed=true] span { color: var(--ink-soft); }
+.ol-about { margin: 12px 0; text-align: center; }
+.ol-play { display: block; width: min(100%, 420px); min-height: 56px; margin: 0 auto 20px; font-size: 19px; }
+.ol-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
+.ol-grid button {
+  height: 72px; padding: 4px; display: grid; place-items: center; align-content: center; border: 0; border-radius: 14px;
+  background: rgb(253 246 230 / .55); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.ol-grid button:active { transform: scale(.96); }
+.ol-grid .next { background: var(--accent); color: #fff; }
+.ol-grid .done { background: var(--paper); }
+.ol-mini { width: 48px; height: 48px; }
+.ol-mini path { fill: #1f8a5b; stroke: #1f8a5b; stroke-width: .6; stroke-linejoin: round; stroke-linecap: round; }
+.ol-mini.specks path { stroke-width: 2.2; }
+.ol-grid .ol-stars { width: 42px; height: 14px; }
+.ol-grid .ol-stars g { fill: #d9cba9; }
+.ol-grid .ol-stars .on { fill: #d98e04; }
+.ol-credit { margin: 20px 0 0; font-size: 13px; text-align: center; }
+@media (min-width: 700px) { .ol-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); } }

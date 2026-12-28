@@ -1,5 +1,5 @@
 /* The country answer box. Colours come from the game: --ink, --ink-soft, --paper, --line, --accent, --accent-ink. */
-.cp { display: grid; gap: 8px; width: 100%; max-width: 640px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+.cp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; max-width: 640px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
 /* Always the same height, so the picture above never jumps. Two rows where there is room. */
 .cp-options {
   display: grid; grid-auto-flow: column; grid-template-rows: 44px; grid-auto-columns: max-content; gap: 6px; height: 44px;
@@ -30,3 +30,4 @@
 .cp-key:active { background: var(--accent); color: var(--accent-ink); }
 @media (min-height: 760px) { .cp-options { grid-template-rows: 44px 44px; height: 94px; } .cp-key { height: 48px; } }
 @media (max-height: 600px) { .cp { gap: 6px; } .cp-input, .cp-guess { height: 44px; } .cp-key { height: 38px; } .cp-pad { gap: 5px; } }
+@media (max-width: 360px) { .cp-key.wide { font-size: 12px; } }

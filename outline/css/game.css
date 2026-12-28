@@ -1,0 +1,61 @@
+/* Name the Country: a school atlas. Pale sea, paper land, the country in red. */
+:root { --bg: #a9d3d6; --sea: #a9d3d6; --deep: #0d4650; --accent: #c93f26; --ink: #12343b; --ink-soft: #4b6b72; --paper: #fdf6e6; --line: #d9cba9; --land: #f4ecd8; --edge: #8f8468; }
+.ol-game {
+  position: fixed; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto auto / 100%; overflow: hidden;
+  background: var(--sea); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.ol-map-box { position: relative; min-height: 0; margin-top: env(safe-area-inset-top); }
+.ol-map { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ol-map path { stroke-linejoin: round; stroke-linecap: round; }
+.ol-map .land { fill: var(--land); stroke: var(--edge); stroke-width: 1; }
+.ol-map .target { fill: var(--accent); stroke: #6d1a0b; stroke-width: 1.2; }
+.ol-map .specks { stroke: var(--accent); stroke-width: 5; }
+.ol-map .ring { fill: none; stroke: #6d1a0b; stroke-width: 2.5; }
+.ol-map .glass { fill: #d3eaeb; stroke: #fff; stroke-width: 3; }
+.won .ol-map .target { fill: #1f8a5b; stroke: #0b4a2e; }
+.won .ol-map .specks { stroke: #1f8a5b; }
+.won .ol-map .ring { stroke: #0b4a2e; }
+.ol-map.shake { animation: ol-shake .32s ease-out; }
+@keyframes ol-shake { 20% { transform: translateX(-9px); } 45% { transform: translateX(7px); } 70% { transform: translateX(-4px); } }
+
+.ol-top { position: absolute; z-index: 1; top: env(safe-area-inset-top); left: env(safe-area-inset-left); right: env(safe-area-inset-right); height: 60px; padding: 0 10px; display: flex; align-items: center; gap: 8px; }
+.ol-top h1 { flex: 1; font-size: 19px; text-shadow: 0 0 4px var(--land), 0 0 8px var(--land); }
+.ol-top [hidden] { display: none; }
+.ol-top .lp-icon-btn { flex: none; }
+.ol-top .lp-icon-btn:disabled { opacity: .5; cursor: default; }
+.ol-show { height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--paper); box-shadow: var(--shadow); font-size: 15px; font-weight: 700; }
+
+/* What is known so far. The line keeps its height so the map never moves. */
+.ol-say { min-width: 0; margin: 0; height: 34px; padding: 6px 16px; background: var(--deep); color: #fff; font-size: 15px; line-height: 24px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ol-panel { min-width: 0; background: var(--deep); padding: 0 max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); --ink-soft: #5c777d; }
+.ol-panel .cp-none { color: #cfe3e4; padding-left: 8px; }
+.ol-panel .cp-key { box-shadow: none; }
+
+.ol-answer { text-align: center; color: #fff; }
+.ol-answer h2 { font-size: clamp(28px, 8vw, 40px); font-weight: 800; letter-spacing: -.02em; }
+.ol-answer p { margin: 4px 0 0; color: #cfe3e4; }
+.ol-actions { width: min(100%, 420px); margin: 18px auto 0; padding: 0 8px 8px; display: grid; gap: 10px; }
+.ol-actions .lp-btn { border: 0; }
+.ol-panel :focus-visible { outline-color: #ffd45e; }
+.ol-stars { width: 108px; height: 36px; }
+.ol-stars g { fill: rgb(255 255 255 / .22); }
+.ol-stars .on { fill: #ffc93c; }
+
+/* Lying on its side there is width to spare, so the map gets the full height. */
+@media (orientation: landscape) and (min-width: 640px) {
+  .ol-game { grid-template: 1fr auto auto 1fr / minmax(0, 1fr) clamp(320px, 38vw, 460px); }
+  .ol-game::after { content: ''; grid-area: 1 / 2 / -1 / 3; background: var(--deep); }
+  .ol-map-box { grid-area: 1 / 1 / -1 / 2; margin-left: env(safe-area-inset-left); }
+  .ol-top { right: auto; width: calc(100vw - clamp(320px, 38vw, 460px) - env(safe-area-inset-left)); }
+  .ol-say { grid-area: 2 / 2; z-index: 1; }
+  .ol-panel { grid-area: 3 / 2; z-index: 1; }
+}
+@media (orientation: landscape) and (min-width: 640px) and (min-height: 600px) {
+  .ol-panel { padding-left: 16px; padding-right: 16px; }
+  .ol-say { height: auto; min-height: 34px; white-space: normal; }
+}
+.ol-message { min-height: 100dvh; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; }
+.ol-message p { margin: 0; }
+.ol-message a { text-decoration: none; }
+.ol-top h1 { white-space: nowrap; }
+@media (max-width: 360px) { .ol-top h1 { font-size: 15px; } .ol-show { padding: 0 11px; font-size: 14px; } }

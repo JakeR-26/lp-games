@@ -1,7 +1,7 @@
 # How this site is put together
 
 Ad-free puzzle games on one page: **Shelf Sort** (`goods/`, plays like the goods-sorting apps),
-**Join the Dots** (`flow/`, plays like the line-joining apps) and **Flag Match** (`flags/`, work out a hidden flag). Static files, no build step, no libraries, no
+**Join the Dots** (`flow/`, plays like the line-joining apps), **Name the Country** (`outline/`) and **Flag Match** (`flags/`, work out a hidden flag). Static files, no build step, no libraries, no
 network calls beyond our own files. Hosted on GitHub Pages at `/lp-games/`, so **every URL is relative**.
 Use our own names and artwork; never the original apps' names, logos, art or sounds.
 
@@ -91,6 +91,22 @@ Rules and level format: header of `flow/js/engine.js`.
 (cheap: touch only lines that changed), `pulse(colour)`, `celebrate()`, `finger(clientX, clientY)|finger(null)` (soft glow
 under the finger while drawing), `resize()`, `destroy()`. With `settings.labels` on, dots show their letter.
 Every level in every pack is open from the start. A "perfect" solve uses exactly as many moves as there are colours.
+
+## Name the Country (`outline/`)
+One country is picked out on a map; type its name. All 197 countries are in all three difficulties, and only the map changes:
+easy is zoomed out with the borders around it, medium is zoomed in with borders, hard is the outline alone. Neighbours are
+never named. `DIFFICULTIES` in `js/levels.js` decides this. Guesses are unlimited; each wrong guess or hint costs a star, down to one.
+
+| File | Exports |
+|---|---|
+| `world.json` | the map, made by `tools/outline/` (see its README) |
+| `js/levels.js` | `DIFFICULTIES`, `difficulty(id)`, `orderOf(id): country code[]`, best known first |
+| `js/map.js` | `openWorld(json)`, `drawCountry(world, id, look, w, h, top)`, `thumbnail(world, id, size)`: path data, no DOM |
+| `js/progress.js` | `solvedIn(difficulty) -> { [country]: 1..3 }`, `recordWin`, `nextUnsolved(difficulty, after)`, `starsFor(wrong, hints)` |
+| `js/list.js`, `js/game.js`, `js/main.js` | the level list, a level, and routes `#/easy` and `#/easy/12` |
+
+Shared with other geography games: `shared/countries.js` (names, other spellings, search) and `shared/country-picker.js` + `.css`
+(the answer box). The picker has its own letter keys on touch screens, so the phone's keyboard never covers the map.
 
 ## Flag Match (`flags/`)
 A hidden flag and a type-to-search country box (`shared/country-picker.js`). Each guess uncovers the parts of the hidden flag that have
