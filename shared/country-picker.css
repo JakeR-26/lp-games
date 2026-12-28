@@ -1,0 +1,32 @@
+/* The country answer box. Colours come from the game: --ink, --ink-soft, --paper, --line, --accent, --accent-ink. */
+.cp { display: grid; gap: 8px; width: 100%; max-width: 640px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+/* Always the same height, so the picture above never jumps. Two rows where there is room. */
+.cp-options {
+  display: grid; grid-auto-flow: column; grid-template-rows: 44px; grid-auto-columns: max-content; gap: 6px; height: 44px;
+  overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; justify-content: start;
+}
+.cp-options::-webkit-scrollbar { display: none; }
+.cp-option { padding: 0 16px; border: 2px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); font-weight: 700; white-space: nowrap; }
+.cp-option:active { transform: scale(.97); }
+.cp-option:disabled { opacity: .5; text-decoration: line-through; cursor: default; }
+.cp-none { margin: 0; align-self: center; color: var(--ink-soft); }
+.cp-field { display: flex; gap: 8px; margin: 0; }
+.cp-input {
+  flex: 1; min-width: 0; height: 50px; padding: 0 16px; border: 2px solid var(--line); border-radius: 14px;
+  background: var(--paper); color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; -webkit-user-select: text; user-select: text;
+}
+.cp-input::placeholder { color: var(--ink-soft); opacity: 1; font-weight: 500; }
+.cp-guess { height: 50px; padding: 0 22px; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-weight: 800; }
+.cp-guess:disabled { opacity: .4; cursor: default; }
+.cp-pad { display: grid; gap: 6px; touch-action: none; -webkit-touch-callout: none; }
+.cp-row { display: flex; justify-content: center; gap: 5px; }
+.cp-key {
+  flex: 1 1 0; max-width: 60px; min-width: 0; height: 44px; padding: 0; display: grid; place-items: center; touch-action: none;
+  border: 0; border-radius: 9px; background: var(--paper); color: var(--ink); box-shadow: 0 1px 0 var(--line); font-size: 18px; font-weight: 700;
+}
+.cp-key.wide { flex-grow: 1.6; max-width: 96px; font-size: 14px; }
+.cp-key svg { width: 24px; height: 24px; }
+.cp-key.dim { opacity: .38; }
+.cp-key:active { background: var(--accent); color: var(--accent-ink); }
+@media (min-height: 760px) { .cp-options { grid-template-rows: 44px 44px; height: 94px; } .cp-key { height: 48px; } }
+@media (max-height: 600px) { .cp { gap: 6px; } .cp-input, .cp-guess { height: 44px; } .cp-key { height: 38px; } .cp-pad { gap: 5px; } }
