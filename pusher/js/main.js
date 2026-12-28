@@ -1,12 +1,12 @@
 // The coin pusher: puts the physics, the picture, the sounds and the player's pot of 2ps together.
 import { h, dialog } from '../../shared/ui.js';
 import { load, save, settings, buzz } from '../../shared/store.js';
-import { createWorld, dropPose, STEP } from './physics.js';
+import { createWorld, dropPose, loadPhysics, STEP } from './physics.js';
 import { createView } from './view.js';
 import { BEDS } from './start.js';
 import { unlockAudio, clink, win } from './sound.js';
 
-const KEY = 'pusher', START = 100, TOP_UP = 50;
+const KEY = 'pusher', BED = 2, START = 100, TOP_UP = 50;
 const BUSY = 4 / 60;          // most game time worked out in one frame, so a slow phone runs slower rather than stopping
 const IDLE_S = 90;            // the motor rests when nobody has touched it for this long
 
@@ -15,10 +15,11 @@ const stage = h('canvas', { class: 'tf-stage', tabindex: 0, role: 'application',
 const money = h('b'), many = h('span');
 const pot = h('div', { class: 'tf-pot', role: 'status' }, money, many);
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const back = h('a', { class: 'lp-icon-btn', href: './', 'aria-label': 'Menu', html: icon('<path d="m15 5-7 7 7 7"/>') });
 const speaker = h('button', { class: 'lp-icon-btn', type: 'button', onclick: () => { settings.set('sound', !settings.get('sound')); unlockAudio(); paintSound(); } });
-const menu = h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Machine', html: icon('<path d="M4 7h16M4 12h16M4 17h16"/>'), onclick: openMenu });
+const menu = h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Your score', html: icon('<path d="M4 7h16M4 12h16M4 17h16"/>'), onclick: openMenu });
 const note = h('div', { class: 'tf-note' });
-const bar = h('div', { class: 'tf-top' }, pot, h('div', { class: 'tf-gap' }), speaker, menu);
+const bar = h('div', { class: 'tf-top' }, back, pot, h('div', { class: 'tf-gap' }), speaker, menu);
 root.append(stage, bar, note);
 
 function paintSound() {
@@ -27,34 +28,41 @@ function paintSound() {
   speaker.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
 }
 
-let world, state, aimX = 0, showing = false, frame = 0, last = 0, owed = 0, touched = 0, resting = false, dirty = false, saved = 0, said = null;
+let physics, world, state, aimX = 0, showing = false, frame = 0, last = 0, owed = 0, touched = 0, resting = false, dirty = false, saved = 0, said = null;
 
 function fresh() {
-  return { pot: START, dropped: 0, won: 0, lost: 0, given: START, time: 0, coins: BEDS[Math.random() * BEDS.length | 0] };
+  return { pot: START, dropped: 0, won: 0, lost: 0, given: START, ...pile() };
+}
+/** One of the starting piles, the right way round or as a mirror image. */
+function pile() {
+  let coins = BEDS[Math.random() * BEDS.length | 0];
+  if (Math.random() < .5) coins = coins.map((v, i) => [0, 4, 5].includes(i % 7) ? -v : v);
+  return { bed: BED, time: 0, coins };
 }
 function build() {
-  world = createWorld();
+  world = createWorld(physics);
   world.time = state.time;
-  const p = world.shelfAt(state.time); world.shelfY = p.y;
   const c = state.coins;
   for (let i = 0; i + 6 < c.length; i += 7) {
     const l = Math.hypot(c[i + 3], c[i + 4], c[i + 5], c[i + 6]) || 1;
     world.add(c[i], c[i + 1], c[i + 2], [c[i + 3] / l, c[i + 4] / l, c[i + 5] / l, c[i + 6] / l]);
   }
+  world.settle();
   world.onWin = () => {
     state.pot++; state.won++; dirty = true;
     win(0); buzz(12); paint();
     pot.classList.remove('won'); void pot.offsetWidth; pot.classList.add('won');
   };
   world.onLost = () => { state.lost++; dirty = true; };
-  world.onHit = (a, b, speed, x) => clink(speed, x);
+  world.onHit = clink;
 }
 function keep() {
   if (!world) return;
   const r = x => Math.round(x * 1000) / 1000, coins = [];
   for (let k = 0; k < world.count; k++) {
     const i = world.order[k];
-    coins.push(r(world.px[i]), r(world.py[i]), r(world.pz[i]), r(world.qx[i]), r(world.qy[i]), r(world.qz[i]), r(world.qw[i]));
+    for (let j = 0; j < 3; j++) coins.push(r(world.pos[i * 4 + j]));
+    for (let j = 0; j < 4; j++) coins.push(r(world.rot[i * 4 + j]));
   }
   save(KEY, { ...state, time: world.time, coins });
   dirty = false; saved = performance.now();
@@ -102,7 +110,7 @@ function tick(now) {
   while (owed >= STEP) { world.step(); owed -= STEP; }
   const held = showing && state.pot ? dropPose(aimX) : null;
   view.draw(world, held);
-  if (dirty && now - saved > 4000) keep();
+  if (dirty && now - saved > 8000) keep();
   if (now - touched > IDLE_S * 1000) { resting = true; stop(); keep(); paint(); }
 }
 function run() {
@@ -122,6 +130,7 @@ function wake() {
 function begin() {
   const old = load(KEY, null);
   state = old && Array.isArray(old.coins) && old.pot >= 0 ? old : fresh();
+  if (state.bed !== BED) Object.assign(state, pile());   // saved on a machine of another size: keep the pot, change the pile
   build(); paintSound(); paint();
   const lim = world.M.halfW - 1.03;
   const aim = x => { aimX = Math.max(-lim, Math.min(lim, x)); showing = true; };
@@ -166,5 +175,9 @@ function begin() {
 
 let view = null;
 try { view = createView(stage); } catch (e) { console.error(e); }
-if (!view) root.replaceChildren(h('p', { class: 'tf-message' }, 'This phone or browser can\u2019t draw the machine. Updating it may help.'));
-else begin();
+const sorry = text => root.replaceChildren(h('p', { class: 'tf-message' }, text));
+if (!view) sorry('This phone or browser can\u2019t draw the machine. Updating it may help.');
+else {
+  try { physics = await loadPhysics(new URL('physics.wasm', import.meta.url)); } catch (e) { console.error(e); }
+  if (physics) begin(); else sorry('The machine didn\u2019t load. Check your connection and try again. An older phone may need updating.');
+}

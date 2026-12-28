@@ -137,13 +137,15 @@ so the "nothing running while nothing moves" rule becomes: the motor rests after
 
 | File | What it does |
 |---|---|
-| `js/physics.js` | Rigid coins at real 2p proportions. `M` holds every size of the machine; the picture is built from it too |
+| `machine.html` | The game's page. Its Menu button goes to `./` |
+| `physics.c` | Rigid coins at real 2p proportions, about 500 at once. Compiled to `js/physics.wasm` by `node tools/pusher-build.js` (needs clang); commit both |
+| `js/physics.js` | `M` holds every size of the machine, for the physics and the picture; `createWorld` wraps the compiled part |
 | `js/view.js`, `js/art.js` | The picture: machine, coins, shadows, and the drawn coin faces and signs |
 | `js/main.js` | The pot, aiming and dropping, saving, the 90 second rest |
 | `js/sound.js` | Clinks from how hard coins hit |
-| `js/start.js` | Starting piles, made by `node tools/pusher-start.js`. Make them again after changing `M` |
+| `js/start.js` | Starting piles, made by `node tools/pusher-start.js`. Make them again after changing `M` or `physics.c`, and raise `BED` in `js/main.js` so old saved piles are swapped |
 
-`pusher/?debug` puts the parts on `window.tf`.
+`pusher/machine.html?debug` puts the parts on `window.tf`.
 
 ## Tests
 `npm test` runs `tests/*.test.js` with Node's own runner, no packages. Browser checks are throwaway scripts kept in `/tmp`,

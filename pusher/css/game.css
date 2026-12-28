@@ -7,6 +7,8 @@ body { padding: 0; position: fixed; inset: 0; }
   padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left)); }
 .tf-top > * { pointer-events: auto; }
 .tf-pot { min-height: 44px; padding: 4px 16px; border-radius: 999px; background: rgb(20 8 13 / .92); display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.tf-pot { white-space: nowrap; }
+@media (max-width: 359px) { .tf-pot span { display: none; } }
 .tf-pot b { font-size: 22px; line-height: 36px; }
 .tf-pot span { font-size: 15px; color: #e6c9a4; }
 .tf-pot.won b { animation: tf-won .35s ease-out; }
