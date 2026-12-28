@@ -1,8 +1,9 @@
 // Turns the map file into pictures. All of it is plain sums, with no DOM, so it is tested in Node.
-// Each picture is a flat map centred on its own country (equal-area), so nothing is stretched, even near the poles.
+// Every picture is a piece of the same ordinary flat world map (Mercator, as online maps use): north is always up and
+// lines of latitude are always level. Only the globe looks at the world any other way.
 const rad = Math.PI / 180, Q = 1e5, EARTH = 6371;
-const WIDEST = 78 * rad;       // the most of the globe a picture may reach from its centre to a corner
-const FAR = 150 * rad;         // land beyond this wraps round the edge of the projection
+const WIDEST = 230;            // degrees of longitude, the most a picture may show from side to side
+const TOP_LAT = 84.5;          // the map stops here, as flat maps do: the pole itself would be endlessly far up
 const FARTHEST = 3500;         // km from the centre to the nearest edge, when zooming out to find other countries
 
 /** Unpacks the map file. Lines are only unpacked when a picture needs them. */
@@ -32,12 +33,21 @@ export function openWorld({ places, lines }) {
   return { ids: Object.keys(places), place };
 }
 
-function projection(lon0, lat0) {
+// The flat map, in km that are true at lat0.
+function flatMap(lon0, lat0) {
+  const k = EARTH * Math.cos(lat0 * rad);
+  return (lon, lat) => {
+    const l = Math.max(-TOP_LAT, Math.min(TOP_LAT, lat)) * rad;
+    return [k * (lon - lon0) * rad, -k * Math.log(Math.tan(Math.PI / 4 + l / 2))];
+  };
+}
+// Straight on, as the globe shows it: only used for how big a country is there.
+function straightOn(lon0, lat0) {
   const s0 = Math.sin(lat0 * rad), c0 = Math.cos(lat0 * rad);
   return (lon, lat) => {
     const l = (lon - lon0) * rad, s = Math.sin(lat * rad), c = Math.cos(lat * rad);
     const cosFar = s0 * s + c0 * c * Math.cos(l), k = Math.sqrt(2 / Math.max(1e-9, 1 + cosFar)) * EARTH;
-    return [k * c * Math.sin(l), -k * (c0 * s - s0 * c * Math.cos(l)), cosFar];
+    return [k * c * Math.sin(l), -k * (c0 * s - s0 * c * Math.cos(l))];
   };
 }
 const boxOf = rings => {
@@ -48,15 +58,12 @@ const boxOf = rings => {
   }
   return b;
 };
-const projectRing = (ring, project) => {
+const projectRing = (ring, project, shift = 0) => {
   const out = new Array(ring.length);
-  let far = 1;
   for (let i = 0; i < ring.length; i += 2) {
-    const p = project(ring[i], ring[i + 1]);
+    const p = project(ring[i] + shift, ring[i + 1]);
     out[i] = p[0]; out[i + 1] = p[1];
-    if (p[2] < far) far = p[2];
   }
-  out.far = far;
   return out;
 };
 // step: detail smaller than this many pixels is dropped. dots: keep a mark for islands that shrink to a point.
@@ -76,7 +83,18 @@ const toPath = (rings, view, step = 0.35, dots = true) => {
   return d;
 };
 
-function centred(world, id) {
+// Antarctica goes all the way round, so on a flat map it is cut at the date line and closed off along the bottom.
+function unrolled(ring) {
+  for (let i = 0; i < ring.length; i += 2) {
+    const next = (i + 2) % ring.length;
+    if (Math.abs(ring[i] - ring[next]) < 180) continue;
+    const line = [...ring.slice(next), ...ring.slice(0, next)];
+    return [...line, line.at(-2), -89, line[0], -89];
+  }
+  return ring;
+}
+
+function centred(world, id, projection) {
   const { main, pieces } = world.place(id);
   const outline = pieces.slice(0, main);
   const b = boxOf(outline.map(p => p[0]));
@@ -93,7 +111,7 @@ export const CLOSEST = 1.6;     // zooming in stops when the country is this man
 let last = {};
 function layOut(world, id) {
   if (last.world === world && last.id === id) return last;
-  const c = centred(world, id);
+  const c = centred(world, id, flatMap);
   last = { world, id, c, near: null, around() {
     if (this.near) return this.near;
     this.near = [];
@@ -101,8 +119,13 @@ function layOut(world, id) {
       const mine = other === id, { main, pieces } = world.place(other);
       pieces.forEach((p, i) => {
         if (mine && i < main) return;
-        const rings = p.map(r => projectRing(r, c.project));
-        if (rings[0].far > Math.cos(FAR)) this.near.push({ other, rings, mine, box: boxOf([rings[0]]) });
+        const flat = other === '-antarctica' ? p.map(unrolled) : p, [west, , east] = boxOf([flat[0]]);
+        // The world repeats to the left and right, so land across the date line shows on both sides of it.
+        for (const shift of [-360, 0, 360]) {
+          if (east + shift < c.lon - WIDEST / 2 || west + shift > c.lon + WIDEST / 2) continue;
+          const rings = flat.map(r => projectRing(r, c.project, shift));
+          this.near.push({ other, rings, mine, box: boxOf([rings[0]]) });
+        }
       });
     }
     return this.near;
@@ -121,8 +144,9 @@ export function drawCountry(world, id, look, w, h, top = 0, zoom = 1) {
   const flat = layOut(world, id), c = flat.c;
   const clear = h - top;
   let scale = Math.min(w * look.fill / c.width, clear * look.fill / c.height);
-  const corner = Math.hypot(w, h) / 2;
-  scale = Math.max(scale, Math.min(corner / (2 * Math.sin(WIDEST / 2) * EARTH), Math.min(w * 0.9 / c.width, clear * 0.9 / c.height)));
+  // Never more than one world wide, unless the country would not fit.
+  const least = Math.min(w / (WIDEST * rad * EARTH * Math.cos(c.lat * rad)), Math.min(w * 0.9 / c.width, clear * 0.9 / c.height));
+  scale = Math.max(scale, least);
   const view = { x: c.x, y: c.y, scale, w, h: h + top };
   const size = Math.max(c.width / w, c.height / clear);
 
@@ -135,11 +159,11 @@ export function drawCountry(world, id, look, w, h, top = 0, zoom = 1) {
       for (let i = 0; i < r.length; i += 2) if (Math.abs(r[i] - c.x) < x && r[i + 1] - c.y > -up && r[i + 1] - c.y < down) return true;
       return false;
     };
-    if (look.across) view.scale = Math.min(view.scale, Math.min(w, clear) / look.across);
+    if (look.across) view.scale = Math.max(least, Math.min(view.scale, Math.min(w, clear) / look.across));
     if (look.others) {
-      const least = Math.min(w, clear) / 2 / FARTHEST;
+      const stop = Math.max(least, Math.min(w, clear) / 2 / FARTHEST);
       const enough = () => new Set(near.filter(n => !n.mine && n.other[0] !== '-' && Math.max(n.box[2] - n.box[0], n.box[3] - n.box[1]) * view.scale > 16 && inside(n.rings[0], view.scale, 24)).map(n => n.other)).size >= look.others;
-      while (view.scale > least && !enough()) view.scale = Math.max(least, view.scale / 1.18);
+      while (view.scale > stop && !enough()) view.scale = Math.max(stop, view.scale / 1.18);
     }
   }
   const closest = Math.max(1, CLOSEST / (size * view.scale));
@@ -162,13 +186,13 @@ export function drawCountry(world, id, look, w, h, top = 0, zoom = 1) {
 
 /** Where the outline is and how big, in degrees and km. largest: the size of its biggest single piece. */
 export function measure(world, id) {
-  const c = centred(world, id);
+  const c = centred(world, id, straightOn);
   return { lon: c.lon, lat: c.lat, width: c.width, height: c.height, largest: biggest(c, 1) };
 }
 
 /** A small picture of the outline alone, size by size, for the level list and the globe's close-up. */
 export function thumbnail(world, id, size, step = 0.9) {
-  const c = centred(world, id);
+  const c = centred(world, id, flatMap);
   const scale = Math.min(size * 0.86 / c.width, size * 0.86 / c.height);
   return { d: toPath(c.rings.flat(), { x: c.x, y: c.y, scale, w: size, h: size }, step), specks: biggest(c, scale) < 5 };
 }

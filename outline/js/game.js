@@ -1,5 +1,5 @@
 // One country: a map or globe with it picked out, and the box to name it in.
-import { h, dialog } from '../../shared/ui.js';
+import { h, dialog, toast } from '../../shared/ui.js';
 import { buzz } from '../../shared/store.js';
 import { countryById } from '../../shared/countries.js';
 import { createPicker } from '../../shared/country-picker.js';
@@ -18,7 +18,7 @@ export function startLevel(root, { world, level, mode, createView, go }) {
   const mapBox = h('div', { class: 'ol-map-box' });
   const say = h('p', { class: 'ol-say', role: 'status' });
   const title = h('span', {}, mode.title), note = h('small', {}, mode.note);
-  const hintBtn = mode.hints && h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Hint', html: HINT, onclick: hint });
+  const hintBtn = mode.hint && h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Hint', html: HINT, onclick: hint });
   const giveUp = h('button', { class: 'ol-show', type: 'button', onclick: reveal }, mode.giveUp.button);
   const panel = h('div', { class: 'ol-panel' });
   const page = h('section', { class: 'ol-game' }, mapBox,
@@ -51,9 +51,22 @@ export function startLevel(root, { world, level, mode, createView, go }) {
   }
   function hint() {
     if (over || hints > 1) return;
+    if (mode.hint === 'flag') { showFlag(); return; }
     hints++;
     hintBtn.disabled = hints > 1;
     tell();
+  }
+  async function showFlag() {
+    hintBtn.disabled = true;
+    try {
+      const { loadFlags, flagURL } = await import('../../flags/js/data.js');
+      await loadFlags();
+      if (!over) mapBox.append(h('img', { class: 'ol-flag', src: flagURL(mode.id), alt: 'The flag of this country' }));
+    } catch (e) {
+      console.error(e);
+      hintBtn.disabled = false;
+      toast('The flag did not load. Try again in a moment.');
+    }
   }
   function onGuess(guess) {
     if (over) return;
