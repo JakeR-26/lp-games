@@ -1,52 +1,38 @@
-// One level: a map with one country picked out, and the box to name it in.
+// One country: a map or globe with it picked out, and the box to name it in.
 import { h, dialog } from '../../shared/ui.js';
 import { buzz } from '../../shared/store.js';
 import { countryById } from '../../shared/countries.js';
 import { createPicker } from '../../shared/country-picker.js';
 import { play } from '../../flow/js/sound.js';
-import { DIFFICULTIES, orderOf } from './levels.js';
-import { drawCountry } from './map.js';
-import { nextUnsolved, recordWin, starsFor } from './progress.js';
+import { DIFFICULTIES } from './levels.js';
 import { BACK, HINT, stars } from './icons.js';
 
 const TOP = 60;     // the buttons over the map
-const svgEl = (tag, attrs) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) el.setAttribute(k, attrs[k]); return el; };
 
-export function startLevel(root, { world, level, n, country: id, onExit, onPlay }) {
-  const country = countryById(id), wrong = [];
-  let hints = 0, over = false, look = level, width = 0, height = 0;
+/** mode: see modes.js. createView: createFlat or createGlobe. go(hash) opens another page. */
+export function startLevel(root, { world, level, mode, createView, go }) {
+  const country = countryById(mode.id), wrong = [];
+  let hints = 0, over = false, width = 0, height = 0;
 
-  const svg = svgEl('svg', { class: 'ol-map', role: 'img', 'aria-label': 'Map with one country picked out' });
-  const mapBox = h('div', { class: 'ol-map-box' }, svg);
+  const mapBox = h('div', { class: 'ol-map-box' });
   const say = h('p', { class: 'ol-say', role: 'status' });
-  const hintBtn = h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Hint', html: HINT, onclick: hint });
-  const giveUp = h('button', { class: 'ol-show', type: 'button', onclick: reveal }, 'Show answer');
+  const title = h('span', {}, mode.title), note = h('small', {}, mode.note);
+  const hintBtn = mode.hints && h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Hint', html: HINT, onclick: hint });
+  const giveUp = h('button', { class: 'ol-show', type: 'button', onclick: reveal }, mode.giveUp.button);
   const panel = h('div', { class: 'ol-panel' });
   const page = h('section', { class: 'ol-game' }, mapBox,
-    h('header', { class: 'ol-top' }, h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Back to levels', html: BACK, onclick: onExit }),
-      h('h1', {}, `${level.name} ${n}`), giveUp, hintBtn),
+    h('header', { class: 'ol-top' }, h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Back', html: BACK, onclick: () => go(mode.exit) }),
+      h('h1', {}, title, note), giveUp, hintBtn),
     say, panel);
   root.append(page);
 
-  function draw() {
-    if (!width || !height) return;
-    const pic = drawCountry(world, id, look, width, height, TOP);
-    const lens = pic.lens;
-    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    svg.replaceChildren(
-      svgEl('path', { class: 'land', d: pic.land }),
-      svgEl('path', { class: `target${pic.specks ? ' specks' : ''}`, d: pic.target }),
-      ...(lens ? [
-        svgEl('circle', { class: 'ring', cx: lens.cx, cy: lens.cy, r: lens.dot }),
-        svgEl('circle', { class: 'glass', cx: lens.x, cy: lens.y, r: lens.r }),
-        svgEl('path', { class: `target${lens.specks ? ' specks' : ''}`, d: lens.d }),
-      ] : []));
-  }
+  const view = createView(mapBox, { world, id: mode.id, look: level, top: TOP });
+  view.el.setAttribute('aria-label', 'One country picked out');
   const watch = new ResizeObserver(([{ contentRect: r }]) => {
     const w = Math.round(r.width), t = Math.round(r.height);
-    if (w === width && t === height) return;
+    if (!w || !t || (w === width && t === height)) return;
     width = w; height = t;
-    draw();
+    view.resize(w, t);
   });
   watch.observe(mapBox);
 
@@ -69,48 +55,47 @@ export function startLevel(root, { world, level, n, country: id, onExit, onPlay 
   }
   function onGuess(guess) {
     if (over) return;
-    if (guess.id === id) { finish(starsFor(wrong.length, hints)); return; }
+    if (guess.id === mode.id) { finish(true); return; }
     wrong.push(guess.id);
     play('nope');
     buzz(30);
     tell();
+    if (mode.onlyOneGuess) { finish(false); return; }
     picker.clear();
     picker.focus();
-    svg.classList.remove('shake');
-    void svg.getBoundingClientRect();      // lets the same shake play again
-    svg.classList.add('shake');
+    view.el.classList.remove('shake');
+    void view.el.getBoundingClientRect();      // lets the same shake play again
+    view.el.classList.add('shake');
   }
   async function reveal() {
     if (over) return;
-    const sure = await dialog({ title: 'Show the answer?', body: 'This level will stay unsolved, so you can try it again later.',
-      actions: [{ label: 'Show answer', value: true, primary: true }, { label: 'Keep trying', value: false }] });
-    if (sure && !over && page.isConnected) finish(0);
+    const { title: ask, body, button } = mode.giveUp;
+    const sure = await dialog({ title: ask, body, actions: [{ label: button, value: true, primary: true }, { label: 'Keep trying', value: false }] });
+    if (sure && !over && page.isConnected) finish(false);
   }
   function finish(won) {
     over = true;
-    if (won) { recordWin(level.id, id, won); play('win'); buzz(20); }
+    const end = won ? mode.right(wrong.length, hints) : mode.wrong();
+    if (won) { play('win'); buzz(20); }
     picker.destroy();
-    hintBtn.hidden = giveUp.hidden = true;
-    say.textContent = '';
+    giveUp.hidden = true;
+    if (hintBtn) hintBtn.hidden = true;
+    if (won || !mode.onlyOneGuess) say.textContent = '';
+    if (end.title) { title.textContent = end.title; note.textContent = end.note; }
     // Now that the answer is known, show where in the world it is.
-    look = DIFFICULTIES[0];
     page.classList.add(won ? 'won' : 'shown');
-    svg.setAttribute('aria-label', `Map showing ${country.name}`);
-    draw();
-    const next = nextUnsolved(level.id, n);
-    const left = orderOf(level.id).length > 1 && next && next !== n;
-    const onward = left ? h('button', { class: 'lp-btn primary', type: 'button', onclick: () => onPlay(next) }, 'Next country') : null;
+    view.el.setAttribute('aria-label', `Map showing ${country.name}`);
+    view.show(DIFFICULTIES[0]);
+    const actions = h('div', { class: 'ol-actions', inert: true }, end.buttons.map((b, i) =>
+      h('button', { class: `lp-btn${i ? '' : ' primary'}`, type: 'button', onclick: () => go(b.to) }, b.label)));
     panel.append(h('div', { class: 'ol-answer', role: 'status' },
-      won ? h('div', { html: stars(won), role: 'img', 'aria-label': `${won} of 3 stars` }) : h('p', {}, 'The answer is'),
+      end.stars ? h('div', { html: stars(end.stars), role: 'img', 'aria-label': `${end.stars} of 3 stars` }) : !won && h('p', {}, 'The answer is'),
       h('h2', {}, country.name),
       h('p', {}, country.capital ? `Capital: ${country.capital}` : country.continent),
-      won > 0 && !next && h('p', {}, `That is every country on ${level.name}.`)),
-      h('div', { class: 'ol-actions' }, onward, h('button', { class: `lp-btn${onward ? '' : ' primary'}`, type: 'button', onclick: onExit }, 'All levels')));
+      end.text && h('p', { class: 'ol-result' }, end.text)), actions);
     // A finger may still be on the keys, so the new buttons wait a moment.
-    const actions = panel.querySelector('.ol-actions');
-    actions.inert = true;
     setTimeout(() => { actions.inert = false; if (page.isConnected) actions.firstElementChild.focus({ preventScroll: true }); }, 350);
   }
 
-  return { destroy() { over = true; watch.disconnect(); picker.destroy(); page.remove(); } };
+  return { destroy() { over = true; watch.disconnect(); picker.destroy(); view.destroy(); page.remove(); } };
 }

@@ -30,7 +30,10 @@ def read(name):
 world = read('ne_10m_admin_0_countries_gbr.geojson')
 standard = read('ne_10m_admin_0_countries.geojson')
 world['RS'], world['XK'] = standard['RS'], standard['XK']
-for gone in ('AQ', '-Bir Tawil', '-Spratly Is.', '-Scarborough Reef'): world.pop(gone, None)
+# Antarctica is only there for the globe. Its shape runs down to the pole along the date line; without those points it
+# closes across the date line, as it does on a real globe. The dash means it is not a country.
+antarctica = [[[x, y] for x, y in p.exterior.coords if y > -89.9 and abs(x) < 179.99] for p in polys(world.pop('AQ'))]
+for gone in ('-Bir Tawil', '-Spratly Is.', '-Scarborough Reef'): world.pop(gone, None)
 # Bases that would leave notches in an island's outline.
 world['CY'] = clean(unary_union([world['CY'], world.pop('-Akrotiri'), world.pop('-Dhekelia')]))
 world['CU'] = clean(unary_union([world['CU'], world.pop('-Guantanamo Bay USNB')]))
@@ -72,6 +75,7 @@ for c, g in sorted(world.items()):
 whole = unary_union([Polygon(p[0], p[1:]) for ps in out.values() for p in ps])
 gaps = [Polygon(r) for p in polys(whole) for r in p.interiors]
 out['-gaps'] = [[list(map(list, g.exterior.coords))] for g in gaps if 5e-4 < g.area < 10]
+out['-antarctica'] = [[r + [r[0]] if r[0] != r[-1] else r] for r in sorted(antarctica, key=len, reverse=True) if len(r) > 3]
 print([[round(v, 1) for v in p[0][0]] for p in out['-gaps']])
 (src / 'shapes.json').write_text(json.dumps(out))
 print(len(out), 'shapes', sum(len(r) for c in out.values() for p in c for r in p), 'points')

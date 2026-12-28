@@ -80,10 +80,10 @@ function centred(world, id) {
   const { main, pieces } = world.place(id);
   const outline = pieces.slice(0, main);
   const b = boxOf(outline.map(p => p[0]));
-  const project = projection((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
+  const lon = (b[0] + b[2]) / 2, lat = (b[1] + b[3]) / 2, project = projection(lon, lat);
   const rings = outline.map(p => p.map(r => projectRing(r, project)));
   const box = boxOf(rings.map(p => p[0]));
-  return { project, rings, box, x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, width: box[2] - box[0], height: box[3] - box[1] };
+  return { lon, lat, project, rings, box, x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, width: box[2] - box[0], height: box[3] - box[1] };
 }
 const biggest = (c, scale) => Math.max(...c.rings.map(p => { const b = boxOf([p[0]]); return Math.min(b[2] - b[0], b[3] - b[1]) * scale; }));
 
@@ -139,9 +139,15 @@ export function drawCountry(world, id, look, w, h, top = 0) {
   return { land, target: toPath(own.flat(), view), specks: biggest(c, view.scale) < 9, lens, share: Math.max(c.width / w, c.height / clear) * view.scale };
 }
 
-/** A small picture of the outline alone, for the level list. */
-export function thumbnail(world, id, size) {
+/** Where the outline is and how big, in degrees and km. largest: the size of its biggest single piece. */
+export function measure(world, id) {
+  const c = centred(world, id);
+  return { lon: c.lon, lat: c.lat, width: c.width, height: c.height, largest: biggest(c, 1) };
+}
+
+/** A small picture of the outline alone, size by size, for the level list and the globe's close-up. */
+export function thumbnail(world, id, size, step = 0.9) {
   const c = centred(world, id);
   const scale = Math.min(size * 0.86 / c.width, size * 0.86 / c.height);
-  return { d: toPath(c.rings.flat(), { x: c.x, y: c.y, scale, w: size, h: size }, 0.9), specks: biggest(c, scale) < 5 };
+  return { d: toPath(c.rings.flat(), { x: c.x, y: c.y, scale, w: size, h: size }, step), specks: biggest(c, scale) < 5 };
 }

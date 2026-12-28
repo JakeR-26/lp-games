@@ -102,8 +102,13 @@ never named. `DIFFICULTIES` in `js/levels.js` decides this. Guesses are unlimite
 | `world.json` | the map, made by `tools/outline/` (see its README) |
 | `js/levels.js` | `DIFFICULTIES`, `difficulty(id)`, `orderOf(id): country code[]`, best known first |
 | `js/map.js` | `openWorld(json)`, `drawCountry(world, id, look, w, h, top)`, `thumbnail(world, id, size)`: path data, no DOM |
-| `js/progress.js` | `solvedIn(difficulty) -> { [country]: 1..3 }`, `recordWin`, `nextUnsolved(difficulty, after)`, `starsFor(wrong, hints)` |
-| `js/list.js`, `js/game.js`, `js/main.js` | the level list, a level, and routes `#/easy` and `#/easy/12` |
+| `js/progress.js` | levels: `solvedIn(difficulty) -> { [country]: 1..3 }`, `recordWin`, `nextUnsolved(difficulty, after)`, `starsFor(wrong, hints)`; streaks: `streakOf(difficulty) -> { best, run, left }`, `streakCountry`, `streakRight`, `streakWrong`; start page: `choices()`, `choose(change)` |
+| `js/flat.js`, `js/globe.js` | `createFlat` / `createGlobe(host, { world, id, look, top }) -> { el, resize(w, h), show(look), destroy() }`: SVG map, canvas globe turned by dragging |
+| `js/sphere.js` | the globe's sums, no DOM |
+| `js/modes.js` | `levelMode(level, n)`, `streakMode(level)`: which country, and what follows a right or wrong answer |
+| `js/start.js`, `js/list.js`, `js/game.js`, `js/main.js` | start page (map or globe, difficulty, levels or streak), every level, one country, routes `#/`, `#/easy`, `#/easy/12`, `#/easy/streak` |
+
+A streak deals all 197 countries in random order, then deals again. One wrong guess ends it. The run is saved as it goes and the longest is kept per difficulty.
 
 Shared with other geography games: `shared/countries.js` (names, other spellings, search) and `shared/country-picker.js` + `.css`
 (the answer box). The picker has its own letter keys on touch screens, so the phone's keyboard never covers the map.

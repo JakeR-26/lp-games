@@ -1,12 +1,13 @@
 // The three difficulties and the order countries come in. Every country is in every difficulty. No DOM here.
 import { COUNTRIES } from '../../shared/countries.js';
 
-// What the map gives away. fill: how much of the map the country takes up. borders: whether other land is drawn.
+// What the map gives away. borders: whether other land is drawn. fill: how much of the map the country takes up.
 // others: keep zooming out until at least this many other countries can be seen.
+// globe: the same for the globe, with the smallest and largest it may be, as its radius over the shorter side of the space.
 export const DIFFICULTIES = [
-  { id: 'easy', name: 'Easy', about: 'Zoomed out, with the borders around it', borders: true, fill: 0.36, others: 3 },
-  { id: 'medium', name: 'Medium', about: 'Zoomed in, with the borders around it', borders: true, fill: 0.74, others: 0 },
-  { id: 'hard', name: 'Hard', about: 'Just the outline, zoomed in', borders: false, fill: 0.9, others: 0 },
+  { id: 'easy', name: 'Easy', about: 'Zoomed out, with the borders around it', borders: true, fill: 0.36, others: 3, globe: { fill: 0.36, min: 0.47, max: 0.47 } },
+  { id: 'medium', name: 'Medium', about: 'Zoomed in, with the borders around it', borders: true, fill: 0.74, others: 0, globe: { fill: 0.6, min: 0.72, max: 2.6 } },
+  { id: 'hard', name: 'Hard', about: 'Just the outline, zoomed in', borders: false, fill: 0.9, others: 0, globe: { fill: 0.84, min: 0.47, max: Infinity } },
 ];
 export const difficulty = id => DIFFICULTIES.find(d => d.id === id) ?? null;
 

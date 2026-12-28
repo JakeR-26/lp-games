@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COUNTRIES } from '../shared/countries.js';
 import { DIFFICULTIES, orderOf } from '../outline/js/levels.js';
-import { drawCountry, openWorld, thumbnail } from '../outline/js/map.js';
+import { drawCountry, measure, openWorld, thumbnail } from '../outline/js/map.js';
 
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-const { nextUnsolved, recordWin, solvedIn, starsFor } = await import('../outline/js/progress.js');
+import { between, facing, inSight, pieceOf, radiusFor, trace } from '../outline/js/sphere.js';
+const { nextUnsolved, recordWin, solvedIn, starsFor, streakCountry, streakOf, streakRight, streakWrong } = await import('../outline/js/progress.js');
 const world = openWorld(JSON.parse(readFileSync(new URL('../outline/world.json', import.meta.url), 'utf8')));
 
 test('every difficulty has every country once, in its own order', () => {
@@ -47,4 +48,42 @@ test('progress is kept for each difficulty, and the next level skips solved ones
   for (const id of orderOf('easy')) recordWin('easy', id, 1);
   assert.equal(nextUnsolved('easy'), null);
   assert.deepEqual([starsFor(0, 0), starsFor(1, 0), starsFor(1, 1), starsFor(9, 2)], [3, 2, 1, 1]);
+});
+
+test('a streak counts up, keeps the longest, and starts again after a wrong answer', () => {
+  store.clear();
+  const first = streakCountry('hard');
+  assert.equal(streakCountry('hard'), first, 'the same country is still there after a reload');
+  assert.equal(streakRight('hard').run, 1);
+  streakCountry('hard');
+  assert.equal(streakRight('hard').run, 2);
+  assert.deepEqual(streakWrong('hard'), { best: 2, run: 0, left: [] });
+  streakCountry('hard');
+  assert.equal(streakRight('hard').best, 2);
+  assert.equal(streakOf('easy').best, 0, 'each difficulty has its own');
+});
+
+test('a streak shows every country before going round again, and never the same one twice running', () => {
+  store.clear();
+  const seen = [];
+  for (let i = 0; i < 197 * 3; i++) { seen.push(streakCountry('easy')); streakRight('easy'); }
+  for (const lap of [0, 1, 2]) assert.equal(new Set(seen.slice(lap * 197, lap * 197 + 197)).size, 197);
+  assert.ok(seen.every((id, i) => id !== seen[i + 1]));
+  assert.equal(streakOf('easy').run, 591);
+});
+
+test('the globe is a true ball, and fits every country at every difficulty', () => {
+  const piece = pieceOf([[0, 0, 10, 0, 10, 10, 0, 10]], 1);
+  assert.ok(inSight(piece, facing(5, 5), 0.1));
+  assert.ok(!inSight(piece, facing(185, -5), Math.PI / 2));
+  assert.ok(Math.abs(between(0, 0, 90, 0) - Math.PI / 2) < 1e-9);
+  for (const { id, name } of COUNTRIES) for (const d of DIFFICULTIES) {
+    const size = measure(world, id), R = radiusFor(size, d.globe, 390, 420), side = facing(size.lon, size.lat);
+    assert.ok(R >= 0.46 * 390 && Number.isFinite(R), `${name}, ${d.id}`);
+    const box = [0, 0], pen = { moveTo: (x, y) => { box[0] = Math.max(box[0], Math.abs(x)); box[1] = Math.max(box[1], Math.abs(y)); }, closePath() {} };
+    pen.lineTo = pen.moveTo;
+    const { main, pieces } = world.place(id);
+    pieces.slice(0, main).forEach(p => trace(pen, pieceOf(p, 5), side, 0, 0, R));
+    assert.ok(box[0] <= 195 && box[1] <= 210, `${name}, ${d.id}: ${box}`);
+  }
 });
