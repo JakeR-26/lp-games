@@ -25,10 +25,12 @@ export const onBack = (s, off = 0) => ({ y: SNAKES.back + s * Math.sin(lean) - o
 const plate = [[-15.2, 3, 5], [-11, 3, 5], [-11, 7.4, 7.1], [-15.2, 7.4, 7.1]];
 const bothSides = p => [p, [p[1], p[0], p[3], p[2]].map(([x, y, z]) => [-x, y, z])];
 SNAKES.plates = bothSides(plate);
-/** The top of the front of the machine, in front of the tray: its back and front edge, away and up. */
-export const APRON = [[-SNAKES.frontY, -4.6], [-SNAKES.frontY - 1.5, -5.4]];
-/** On the metal either side of the tray, near the front: the collect button, and the display of what is in the tray. Corners from the front left, going round. */
-export const TILL = SNAKES.slide && [-1, 1].map(s => { const { w, rise, y, z, drop } = SNAKES.slide, G = SNAKES.halfW + SNAKES.gutterW, at = (x, away) => [x, away, z - drop + (Math.abs(x) - w) * rise / (G - w) + .1], [a, b] = s < 0 ? [-12.3, -6.8] : [6.8, 12.3]; return [at(a, -6), at(b, -6), at(b, -3.5), at(a, -3.5)]; });
+/** The panel on the front of the machine, below the tray and facing the player: its back and front edge, away and up. */
+export const APRON = [[-SNAKES.frontY, -4.6], [-SNAKES.frontY - 4.3, -6.85]];
+/** A place on it: across, down from its back edge, and out from it. */
+export const onApron = (x, d, off = 0) => { const [[y, z], [Y, Z]] = APRON, l = Math.hypot(Y - y, Z - z), c = (y - Y) / l, s = (z - Z) / l; return [x, y - d * c - off * s, z - d * s + off * c]; };
+/** On it: the collect button on the left, and the display of what is in the tray on the right. Each one's middle across and down, and half its width and height. */
+export const TILL = SNAKES.trayZ && [[-6.2, 2.72], [6.2, 2.72]], TILL_SIZE = [4.9, 1.62];
 // What has to fit on the screen, and what the picture's top is.
 const top = onBack(SNAKES.sign[1] + 1.5, .7);
 SNAKES.top = { high: [top.y, top.z] };

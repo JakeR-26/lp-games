@@ -5,7 +5,7 @@ import { h, dialog, reducedMotion } from '../../shared/ui.js';
 import { load, save, update, settings, buzz } from '../../shared/store.js';
 import * as wallet from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
-import { SNAKES, TRIAL, APRON, TILL, putIn, rollOn, rolling, blocked, leave, settle, landed, onSpot } from './snakes-machine.js';
+import { SNAKES, TRIAL, APRON, TILL, TILL_SIZE, onApron, putIn, rollOn, rolling, blocked, leave, settle, landed, onSpot } from './snakes-machine.js';
 import { BOOST, JACKPOT, TRIAL_JACKPOT, SPOT, PUSH, SHOWER, cellOf, takeTurn, rollDice, spotAt } from './snakes-rules.js';
 import { createView } from './view.js';
 import { visitChange } from './purse.js';
@@ -400,7 +400,7 @@ function fit() {
   // The printer goes on the front of the cabinet, on the right, under the slot.
   const p = SNAKES.plates[1], [, low] = view.toScreen(p[0]), wide = Math.max(40, Math.min(60, innerWidth * .105)), [x] = view.toScreen([M.halfW + 2.2, -1, 1.7]);
   if (TRIAL) {
-    const { w } = SNAKES.slide, [l, top] = view.toScreen(TILL[0][3]), [r] = view.toScreen([w, -SNAKES.frontY, -4.6]), [, low] = view.toScreen([0, ...APRON[1]]);
+    const { y, z, drop } = SNAKES.slide, X = TILL[1][0] + TILL_SIZE[0], [l] = view.toScreen(onApron(-X, TILL[0][1])), [r] = view.toScreen(onApron(X, TILL[0][1])), [, top] = view.toScreen([0, -y, z - drop]), [, low] = view.toScreen([0, ...APRON[1]]);
     collect.style.cssText = `left:${l}px;top:${top}px;width:${r - l}px;height:${low - top}px`;
     // A tip goes under the machine if there is room, or else over the middle of the board, well away from the coins.
     const under = innerHeight - safe.offsetHeight - view.toScreen([0, ...APRON[1]])[1];

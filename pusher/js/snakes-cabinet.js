@@ -1,7 +1,7 @@
 // The Snakes and Ladders cabinet: its shapes, and which picture goes on each. view.js draws it, with the dice and the lit squares drawn from here.
 import { mesher, norm, cross } from './view.js';
 import { METAL, LIT, CLEAR, GLOSS, NEON, PRINT, BACKDROP, LAMP, dome, halo, disc, bundles } from './kit.js';
-import { SNAKES, PATH, APRON, TILL, along, onBack } from './snakes-machine.js';
+import { SNAKES, PATH, APRON, TILL, TILL_SIZE, along, onBack, onApron } from './snakes-machine.js';
 import { PART, TOY, LAMPS, HALF_SQUARE, squareAt, tileAt, boardArt, signArt, displayArt, tillArt, toyArt } from './snakes-art.js';
 
 const GREEN = [.004, .155, .065], DEEP = [.004, .06, .032], NIGHT = [.004, .025, .015], GOLD = [1, .62, .12], STEEL = [.26, .36, .33], RED = [.62, .02, .04], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
@@ -118,7 +118,7 @@ function machine(M) {
     box(-W - .3, W + .3, hy - .12, hy + .3, hz - .12, hz + .2, EDGE, METAL);
   } else quad([-O, F - .62, -15], [O, F - .62, -15], [O, F - .62, -2.7], [-O, F - .62, -2.7], NONE, PRINT, PART.front);
   bulbs(M).forEach((b, i) => dome(quad, b, i));
-  quad([-160, 12, -62], [160, 12, -62], [160, 78, 66], [-160, 78, 66], NONE, BACKDROP);
+  const [low, deep] = real ? [2, -81.4] : [12, -62]; quad([-160, low, deep], [160, low, deep], [160, 78, 66], [-160, 78, 66], NONE, BACKDROP);
   return v;
 }
 function shelf(M) {
@@ -225,15 +225,28 @@ function setup({ gl, M, make, texture }) {
     }
   }
   const clear = make(c.v);
-  // The collect button and the display beside the tray, each in a metal frame. The button sinks when it is pressed.
-  const up = (p, z) => [p[0], p[1], p[2] + z], grow = (q, d) => q.map((p, i) => { const k = [[-1, -1], [1, -1], [1, 1], [-1, 1]][i], t = TILL[p[0] < 0 ? 0 : 1], slope = (t[1][2] - t[0][2]) / (t[1][0] - t[0][0]); return [p[0] + k[0] * d, p[1] + k[1] * d, p[2] + k[0] * d * slope]; });
-  const block = (m, q, low, high, colour, kind) => { for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; m.quad(up(a, low), up(b, low), up(b, high), up(a, high), colour, kind); } };
-  const frame = mesher(), button = mesher(), screen = mesher(), beam = mesher();
+  // On the front: the collect button, a block of clear red plastic in a chrome ring that sinks when it is pressed, and the display in a frame like it.
+  const frame = mesher(), button = mesher(), screen = mesher(), beam = mesher(), sink = TILL && onApron(0, 0, -.3).map((v, i) => v - onApron(0, 0)[i]);
   if (TILL) {
-    for (const q of TILL) { const o = grow(q, .28), n = grow(q, .02); block(frame, o, -.1, .3, [.5, .53, .6], METAL); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; frame.quad(up(o[i], .3), up(o[j], .3), up(n[j], .3), up(n[i], .3), [.9, .92, .98], METAL); } frame.quad(...q.map(p => up(p, 0)), [.02, .02, .025], GLOSS); }
-    const b = grow(TILL[0], -.14); block(button, b, 0, .62, [.45, .015, .03], GLOSS); button.quad(...b.map(p => up(p, .62)), NONE, LIT, [0, 0, .5, 1]);
-    screen.quad(...TILL[1].map(p => up(p, .12)), NONE, LIT, [.5, 0, .5, 1]);
-    const c = b.reduce((s, p) => s.map((v, i) => v + p[i] / 4), [0, 0, .8]); halo(beam.quad, c, [1, 0, -.4615], [0, 1, 0], 4.2, -1);
+    // Points round a rectangle with rounded corners, d outside the usual size, at this height
+    const round = ([x, y], d, r, h) => { const [W, H] = TILL_SIZE, list = []; for (let c = 0; c < 4; c++) for (let k = 0; k <= 6; k++) { const a = (c + k / 6) * Math.PI / 2, sx = c === 0 || c === 3 ? 1 : -1, sy = c < 2 ? 1 : -1; list.push(onApron(x + sx * (W + d - r) + r * Math.cos(a), y - sy * (H + d - r) - r * Math.sin(a), h)); } return list; };
+    const band = (m, a, b, ...look) => a.forEach((p, i) => { const j = (i + 1) % a.length; m.quad(p, a[j], b[j], b[i], ...look); });
+    // Its face, in strips across so that the picture stays straight. from: where the picture starts
+    const face = (m, [x, y], d, r, h, from) => {
+      const W = TILL_SIZE[0] + d, H = TILL_SIZE[1] + d, cuts = []; for (let k = 0; k <= 6; k++) cuts.push(-W + r - r * Math.cos(k / 6 * Math.PI / 2)); const all = [...cuts, ...cuts.map(v => -v).reverse()];
+      const tall = v => H - r + Math.sqrt(Math.max(0, r * r - Math.max(0, Math.abs(v) - W + r) ** 2));
+      for (let i = 0; i + 1 < all.length; i++) { const [a, b] = [all[i], all[i + 1]], A = tall(a), B = tall(b), t = (A + B) / 2 / H; m.quad(onApron(x + a, y + A, h), onApron(x + b, y + B, h), onApron(x + b, y - B, h), onApron(x + a, y - A, h), NONE, LIT, [from + (a + W) / W / 4, (1 - t) / 2, (b - a) / W / 4, t]); }
+    };
+    for (const [i, at] of TILL.entries()) {
+      const r = i ? .5 : 1, RING = [.86, .89, .96];
+      band(frame, round(at, .3, r + .3, 0), round(at, .3, r + .3, .22), [.45, .48, .55], METAL); band(frame, round(at, .3, r + .3, .22), round(at, .16, r + .16, .34), RING, METAL);
+      band(frame, round(at, .16, r + .16, .34), round(at, .02, r, .24), RING, METAL); band(frame, round(at, .02, r, .24), round(at, 0, r, .02), [.02, .02, .025], GLOSS);
+    }
+    band(button, round(TILL[0], -.08, .92, 0), round(TILL[0], -.08, .92, .5), NONE, LIT, [.02, .8, .01, .1]);
+    band(button, round(TILL[0], -.08, .92, .5), round(TILL[0], -.24, .76, .66), NONE, LIT, [.25, .07, .01, .02]);
+    face(button, TILL[0], -.24, .76, .66, 0);
+    face(screen, TILL[1], 0, .5, .06, .5);
+    halo(beam.quad, onApron(...TILL[0], .8), [1.5, 0, 0], norm(onApron(0, 0).map((v, i) => v - onApron(0, 1)[i])), 4.6, -1);
   }
   const [frames, knob, readout, shineOn] = [frame, button, screen, beam].map(m => make(m.v));
   const blank = displayArt(['', ''], ['', '']);
@@ -255,7 +268,7 @@ function setup({ gl, M, make, texture }) {
       if (TILL) {
         if (seen) gl.uniform1i(b.u.uArt, 6);
         gl.uniform4f(b.u.uTurn, 0, 0, 0, 0); gl.uniform3f(b.u.uAt, 0, 0, 0); draw(frames); draw(readout);
-        gl.uniform3f(b.u.uAt, 0, 0, show.press ? -.4 : 0); draw(knob);
+        if (show.press) gl.uniform3f(b.u.uAt, ...sink); draw(knob);
       }
       if (seen) gl.uniform1i(b.u.uArt, 1);
       gl.uniform3f(b.u.uAt, 0, 0, 0); gl.uniform4f(b.u.uTurn, 0, 0, 0, 0);
