@@ -8,9 +8,11 @@ const S = 2048, U = S / (2 * SNAKES.boardW);                                  //
 const BOARD_H = Math.round((SNAKES.board[1] - SNAKES.board[0]) * U), TALL = BOARD_H + 640 + (SNAKES.screen ? 760 : 0);
 const at = (x, y, w, h) => [x / S, y / TALL, w / S, h / TALL], Y = BOARD_H + 10;
 export const PART = {
-  says: at(530, Y + 642, 1516, 82), chute: at(2, Y + 642, 396, 476), side: at(2, Y + 1134, S - 4, 252 - 4), slide: at(410, Y + 742, 1630, 170), tray: at(410, Y + 932, 1630, 190),
+  says: at(530, Y + 642, 1516, 82), chute: at(2, Y + 642, 396, 476), side: at(2, Y + 1134, S - 4, 252 - 4), slide: at(410, Y + 742, 1080, 170), funnel: at(1502, Y + 742, 540, 170), tray: at(410, Y + 932, 700, 190), lip: at(1122, Y + 932, 400, 190), wall: at(1534, Y + 932, 508, 60),
   board: at(0, 2, S, BOARD_H - 4), slot: at(2, Y + 2, 516, 556), shelf: at(530, Y + 2, 1516, 74), rail: at(530, Y + 92, 1200, 86), base: at(530, Y + 192, 1516, 82), front: at(530, Y + 322, 1516, 302),
 };
+/** Where the bulbs that count a push are, across the machine. */
+export const LAMPS = Array.from({ length: PUSH.roll }, (_, i) => (i - (PUSH.roll - 1) / 2) * 1.72);
 /** The grid on the board: its edge, and the size of a square, in pixels of the picture. */
 const EDGE = 40, CW = (S - 2 * EDGE) / 10, CH = (BOARD_H - 2 * EDGE) / 10;
 const middle = n => { const [c, r] = cellOf(n); return [EDGE + (c + .5) * CW, BOARD_H - EDGE - (r + .5) * CH]; };
@@ -119,15 +121,22 @@ function slot(g) {
   slab(g, 88, 378, W - 176, 108, 34); g.fillStyle = fade(g, 0, 378, 0, 486, '#ffffff', '#b9bfd6', '#eef1ff', '#7f86a5'); g.fill(); g.lineWidth = 9; g.stroke();
   slab(g, 126, 414, W - 252, 36, 18); g.fillStyle = '#12060a'; g.fill();
 }
-/** The top of one of the small metal chutes: bare steel, with a dark slot for a coin on its edge, lit from inside. */
+/** The top of a chute: bare steel, with a slot for a coin on its edge, lit from inside. It narrows into the channel at the top of the picture. */
 function chute(g) {
   const W = 400, H = 480;
-  g.fillStyle = fade(g, 0, 0, W, H, '#f4f6fa', '#a9b0bd', '#dfe3ea', '#878e9c'); g.fillRect(0, 0, W, H);
-  g.globalAlpha = .1; g.fillStyle = '#fff'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2); g.globalAlpha = 1;
-  slab(g, 26, 26, W - 52, H - 52, 34); g.fillStyle = fade(g, 0, 26, 0, H, '#2a2e36', '#4b515d'); g.fill(); g.lineWidth = 7; g.strokeStyle = '#6d7482'; g.stroke();
-  slab(g, 168, 54, 64, 212, 30); g.fillStyle = '#000'; g.fill(); g.lineWidth = 12; g.strokeStyle = '#ffb347'; g.shadowColor = '#ff9a1f'; g.shadowBlur = 30; g.stroke(); g.shadowBlur = 0;
-  slab(g, 191, 76, 18, 168, 9); g.fillStyle = '#ffd68a'; g.fill();
-  coin2p(g, W / 2, 358, 78);
+  g.fillStyle = fade(g, 0, 0, W, H, '#dfe3ea', '#f6f8fb', '#aab1be', '#8b92a0'); g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 160; i++) { g.fillStyle = i % 2 ? 'rgb(255 255 255 / .12)' : 'rgb(30 36 48 / .07)'; g.fillRect((i * 61.8) % W, 0, 1.6, H); }
+  g.lineWidth = 12; g.strokeStyle = '#6b7280'; g.strokeRect(0, 0, W, H); g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeRect(12, 12, W - 24, H - 24);
+  slab(g, 146, 34, 108, 292, 50); g.fillStyle = fade(g, 146, 0, 254, 0, '#6b7280', '#eef1f6', '#7b8290'); g.fill();
+  slab(g, 166, 54, 68, 252, 34); g.fillStyle = '#0a0b0f'; g.fill();
+  slab(g, 187, 76, 26, 208, 13); g.fillStyle = '#ffb347'; g.shadowColor = '#ff9a1f'; g.shadowBlur = 26; g.fill(); g.shadowBlur = 0;
+  fat(g, '2p', W / 2, 396, 104, '#2b303b', '#eef1f6', 8);
+  for (const x of [48, W - 48]) for (const y of [52, H - 48]) { oval(g, x, y, 17); g.fillStyle = '#6b7280'; g.fill(); oval(g, x - 2, y - 2, 12); g.fillStyle = '#e8ebf1'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#6b7280'; g.beginPath(); g.moveTo(x - 9, y + 5); g.lineTo(x + 5, y - 9); g.stroke(); }
+}
+/** The channel's wall: steel with long holes through it, as on the real one. */
+function wall(g, W, H) {
+  steel(g, W, H, ['#eef1f6', '#b7bdc9', '#969daa']);
+  for (let x = 90, i = 0; x < W - 60; x += 118, i++) { slab(g, x, H * .30, 62, H * .34, H * .17); g.fillStyle = '#4b515e'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#f4f6fa'; g.stroke(); }
 }
 /** Brushed steel, for the slope down to the drop tray and the tray itself. */
 function steel(g, W, H, shades, bolts) {
@@ -153,10 +162,18 @@ export function boardArt() {
   const strip = (y, text) => part(528, y, 1520, 86, () => { g.fillStyle = fade(g, 0, 0, 0, 86, '#0d6b42', '#042a1a'); g.fillRect(0, 0, 1520, 86); fat(g, text, 760, 45, 72, '#ecffd2', '#02180e', 14, 1190); });
   strip(Y + 190, 'LAND A 2p ON THE LIGHT TO ROLL');
 if (SNAKES.screen) {
-    strip(Y + 640, `PUSH ${PUSH.roll} OFF TOGETHER TO ROLL`);
+    part(528, Y + 640, 1520, 86, () => {       // the bulbs that count a push go between the words
+      g.fillStyle = fade(g, 0, 0, 0, 86, '#3a0610', '#12030a'); g.fillRect(0, 0, 1520, 86); g.fillStyle = GOLD; g.fillRect(0, 0, 1520, 5); g.fillRect(0, 81, 1520, 5);
+      fat(g, 'PUSH', 178, 45, 62, '#ffe95c', '#5c0014', 12, 230); fat(g, 'ROLL!', 1520 - 178, 45, 62, '#ffe95c', '#5c0014', 12, 230);
+      for (const [x, d] of [[316, 1], [1204, 1]]) { g.fillStyle = '#ff9a1f'; g.beginPath(); g.moveTo(x - 10, 26); g.lineTo(x + 12 * d, 44); g.lineTo(x - 10, 62); g.fill(); }
+      for (const x of LAMPS) { const p = (x / SNAKES.boardW + 1) * 760; oval(g, p, 43, 38); g.fillStyle = fade(g, 0, 5, 0, 81, '#fff1b0', '#a86a10'); g.fill(); oval(g, p, 43, 32); g.fillStyle = '#1a0408'; g.fill(); }
+    });
     part(0, Y + 640, 400, 480, () => chute(g));
-    part(406, Y + 738, 1640, 182, () => steel(g, 1640, 182, ['#8a919e', '#c9ced8', '#9aa1ae', '#70778a'], true));
-    part(406, Y + 928, 1640, 200, () => steel(g, 1640, 200, ['#3c414c', '#6a707d', '#59606d', '#7b8290'], false));
+    part(406, Y + 738, 1090, 182, () => steel(g, 1090, 182, ['#7a818f', '#c3c9d4', '#a3aab7', '#868d9b'], true));
+    part(1498, Y + 738, 550, 182, () => steel(g, 550, 182, ['#aeb5c1', '#e3e7ee', '#c4cad5', '#9ca3b0']));
+    part(406, Y + 928, 708, 200, () => steel(g, 708, 200, ['#3a3f4a', '#59606c', '#6d7481', '#565c69']));
+    part(1118, Y + 928, 410, 200, () => steel(g, 410, 200, ['#f4f6fa', '#8f96a4', '#4c525e', '#2e323b']));
+    part(1530, Y + 928, 518, 68, () => wall(g, 518, 68));
     part(0, Y + 1130, S, 256, () => sidePanel(g, S, 256));
   }
   part(528, Y + 320, 1520, 306, () => {

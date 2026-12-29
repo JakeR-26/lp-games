@@ -2,6 +2,8 @@
 
 // The rules to change first.
 export const JACKPOT = 1450;                     // what the jackpot starts at
+export const TRIAL_JACKPOT = 850;                // and on the trial page
+export const WEIGHT = { from: 89, snake: 2 };    // on the trial page: from this square on, a throw that lands on a snake is this many times as likely as any other
 export const SPOT = { r: 1.2, reach: 8, y: 18.8, seconds: 7 };   // the lit spot: its size, how far it slides each way, where on the top tray, and how long there and back takes
 export const PUSH = { roll: 8, twice: 20, gap: .6 };          // on the trial page: how many 2ps off the front in one push throw the dice, how many throw it again, and the longest wait between two of them, in seconds
 export const SHOWER = 40;                        // coins in a coin shower square
@@ -27,11 +29,20 @@ export function cellOf(n) {
   return [row % 2 ? 9 - c : c, row];
 }
 
+/** Throw the dice from this square. It is a fair one until the last snakes are in reach, and there it leans a little towards them. */
+export function rollDice(square, random = Math.random, w = WEIGHT) {
+  const p = [1, 2, 3, 4, 5, 6].map(r => square >= w.from && JUMPS[square + r] < square ? w.snake : 1);
+  let u = random() * p.reduce((a, b) => a + b);
+  for (let i = 0; i < 6; i++) if ((u -= p[i]) < 0) return i + 1;
+  return 6;
+}
+
 /**
  * Move the light. game has square, jackpot and double, and is changed. Returns what happened, for showing:
  * { roll, from, path (squares passed one by one), jump (where a snake or ladder led, or 0), kind, n, won (the jackpot, or 0) }
+ * start is what the jackpot goes back to once it is won.
  */
-export function takeTurn(game, roll) {
+export function takeTurn(game, roll, start = JACKPOT) {
   const from = game.square, path = [];
   for (let k = 1; k <= roll && from + k <= 100; k++) path.push(from + k);
   let at = path[path.length - 1];
@@ -39,7 +50,7 @@ export function takeTurn(game, roll) {
   if (jump) at = jump;
   const turn = { roll, from, path, jump, kind: null, n: 0, won: 0, doubled: false };
   game.square = at;
-  if (at === 100) { turn.won = game.jackpot; game.jackpot = JACKPOT; game.square = 1; game.double = false; return turn; }
+  if (at === 100) { turn.won = game.jackpot; game.jackpot = start; game.square = 1; game.double = false; return turn; }
   const here = SQUARES[at];
   if (!here) return turn;
   turn.kind = here.kind; turn.n = here.n;

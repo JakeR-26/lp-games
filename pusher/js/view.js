@@ -91,6 +91,11 @@ float chase(float i) { return i < 0. ? 1. : smoothstep(.0, .25, 1. - abs(fract(i
 vec4 bright(float kind, vec3 n, vec3 v) {
   float edge = 1. - abs(dot(n, v));
   if (kind < 4.5) {                                      // clear plastic
+    if (vCol.r > 1.) return vec4(.93, .98, 1., vCol.g);     // a cut edge of it, which catches the light
+    if (vCol.r > 0.) {                                    // a big sheet, with soft slanting reflections across it
+      float x = vPos.x + vPos.z * 1.1, soft = smoothstep(-8.5, -7., x) * smoothstep(-3., -5.5, x) + .7 * smoothstep(-2.4, -1.9, x) * smoothstep(-.9, -1.6, x) + .8 * smoothstep(6., 8., x) * smoothstep(12., 10., x);
+      return vec4(.84, .94, 1., .10 + .17 * soft + .05 * smoothstep(2., 5.5, vPos.z));
+    }
     float streak = smoothstep(.35, .5, fract((vPos.x + vPos.z * .7) * .09)) * smoothstep(.75, .6, fract((vPos.x + vPos.z * .7) * .09));
     return vec4(.80, .93, 1., .07 + .10 * streak + .4 * edge * edge * edge);
   }
@@ -414,7 +419,7 @@ export function createView(canvas, M = CLASSIC, look = null) {
         }
         if (b === box) gl.uniform1i(b.u.uArt, 1);
       }
-      if (own) { place(b, 0); parts.solid(b, b === box, show); }
+      if (own) { place(b, 0); parts.solid(b, b === box, show, eye); }
       gl.useProgram(c.p); gl.uniformMatrix4fv(c.u.uView, false, m);
       gl.bindVertexArray(coins); gl.drawElementsInstanced(gl.TRIANGLES, cm.ix.length, gl.UNSIGNED_SHORT, 0, n);
     };

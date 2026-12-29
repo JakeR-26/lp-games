@@ -11,21 +11,22 @@ export const SNAKES = {
   ...M, halfW: 11, gutterY: 5.6, gutterW: 2, lean, lipZ: 1.6, glassFrom: 1e3, pegs: [], boardLen: 40, muBoard: .1,
   // Up the backboard: the dice display, the game board and the sign.
   boardW: 12.4, dice: [1.3, 6], board: [6.1, 23.9], sign: [24.1, 28.6],
-  drum: TRIAL, ...(TRIAL && { base: 1, dice: [2.3, 6.8], board: [6.9, 24], sign: [24.2, 28.6] }),      // the words are a little higher, clear of coins leaning on the backboard
+  drum: TRIAL, ...(TRIAL && { base: 2.2, dice: [3.8, 8], board: [8.1, 24], sign: [24.2, 28.6] }),      // the words are a little higher, clear of coins leaning on the backboard
   // Coins roll through a window at the end of each channel, so all of them come down on the shelf. The gap under the screen's edge lets the shelf carry out only two or three layers.
   // y: just behind where the shelf's front edge gets to. lo and hi: its bottom and top. lean: how far back. x, w, from, to: each window's middle, half its width, and its bottom and top.
-  ...(TRIAL && { screen: { y: 16.3, lo: M.shelfZ + .5, hi: 5.5, x: 6.6, w: 1, from: 2.6, to: 5.3, lean: 25 * Math.PI / 180 } }),
-  ...(TRIAL && { frontY: 6.4, trayZ: -4.8, slide: { y: 2.5, z: -.7, drop: 3.2 }, tapPad: 16 }),        // how far out and how far down the tray goes, and the sloping metal coins slide down into it: how far out, where it starts, how far it drops
+  ...(TRIAL && { screen: { y: 16.3, lo: M.shelfZ + .5, hi: 5.4, x: 6.6, w: 1, from: 2.6, to: 5.25, lean: 25 * Math.PI / 180 } }),
+  ...(TRIAL && { frontY: 6.4, trayZ: -6.1, slide: { y: 2.2, z: -.7, drop: 3.4, w: 5.2, rise: 3.6 }, tapPad: 18 }),        // how far out and how far down the tray goes, and the metal that funnels coins into it. From the back it comes y out and drops this far from z; from the sides it comes in to w and drops rise
 };
 /** A place on the backboard: up it, and out from it. */
 export const onBack = (s, off = 0) => ({ y: SNAKES.back + s * Math.sin(lean) - off * Math.cos(lean), z: SNAKES.lipZ + s * Math.cos(lean) + off * Math.sin(lean) });
 
 // ---- the slots ----
 // The sloping tops of the two boxes the coins go into, beside the pile: corners from the front left, going round. Only these take taps.
-const plate = TRIAL ? [[-14.7, 3, 5.7], [-11.9, 3, 5.7], [-11.9, 6.4, 6.3], [-14.7, 6.4, 6.3]] : [[-15.2, 3, 5], [-11, 3, 5], [-11, 7.4, 7.1], [-15.2, 7.4, 7.1]];
-SNAKES.plates = [plate, [plate[1], plate[0], plate[3], plate[2]].map(([x, y, z]) => [-x, y, z])];
-/** The sloping panel in front of the tray, with the push counter on it: its back and front edge, away and up. */
-export const APRON = [[-SNAKES.frontY - .4, -3.7], [-SNAKES.frontY - 2, -5]];
+const plate = [[-15.2, 3, 5], [-11, 3, 5], [-11, 7.4, 7.1], [-15.2, 7.4, 7.1]];
+const bothSides = p => [p, [p[1], p[0], p[3], p[2]].map(([x, y, z]) => [-x, y, z])];
+SNAKES.plates = bothSides(plate);
+/** The top of the front of the machine, in front of the tray: its back and front edge, away and up. */
+export const APRON = [[-SNAKES.frontY, -4.6], [-SNAKES.frontY - 1.5, -5.4]];
 // What has to fit on the screen, and what the picture's top is.
 const top = onBack(SNAKES.sign[1] + 1.5, .7);
 SNAKES.top = { high: [top.y, top.z] };
@@ -41,6 +42,11 @@ export const PATH = Math.hypot(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
 const drop = d => MOUTH.z + (FROM.z - MOUTH.z) * Math.max(0, 1 - d / PATH) ** 1.25;     // levelling out at the end
 /** The left channel's floor this far along: { x, y, z }, and which way it is going across the floor. */
 export const along = d => ({ x: d * Math.cos(HEAD) - FROM.x, y: FROM.y + d * Math.sin(HEAD), z: drop(d), a: HEAD });
+// On the trial page the slot is the start of the channel itself: a low metal wedge that rises and narrows into it.
+if (TRIAL) {
+  const corner = (d, wide, z) => { const p = along(d); return [p.x - Math.sin(p.a) * wide, p.y + Math.cos(p.a) * wide, z]; };
+  SNAKES.plates = bothSides([corner(-2.5, 1.2, 2.3), corner(-2.5, -1.2, 2.3), corner(1.8, -.62, 5.7), corner(1.8, .62, 5.7)]);
+}
 const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 /** A coin on its edge, heading along angle a across the floor and rolled round by r. */
 export function onEdge(a, r) {

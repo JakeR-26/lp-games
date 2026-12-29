@@ -28,10 +28,19 @@ test('every coin goes through its window onto the shelf, and the screen flattens
 test('2ps pushed off the front slide down into the drop tray, are counted once each, and stay there', () => {
   const random = seeded(8), w = createWorld(physics, random, SNAKES), won = [];
   w.onWin = i => won.push(i); w.onLost = () => assert.fail('none of these go down the sides');
-  for (let k = 0; k < 60; k++) { w.throwIn({ x: (random() - .5) * 18, y: -.6 - random(), z: 1 + random() * 3, q: [0, 0, 0, 1], v: [0, -2, 0], w: [random(), random(), 0] }); for (let j = 0; j < 24; j++) w.step(); }
+  for (let k = 0; k < 60; k++) { w.throwIn({ x: (random() - .5) * 24, y: -.6 - random(), z: 1 + random() * 3, q: [0, 0, 0, 1], v: [0, -2, 0], w: [random(), random(), 0] }); for (let j = 0; j < 24; j++) w.step(); }
   for (let j = 0; j < 480; j++) w.step();
   assert.equal(won.length, 60); assert.equal(new Set(won).size, 60); assert.equal(w.count, 60);
   let slope = 0;
-  for (const i of won) { const [x, y, z] = w.pos.slice(i * 4, i * 4 + 3); assert.ok(Math.abs(x) < 13 && y < 0 && y > -SNAKES.frontY && z > SNAKES.trayZ, `${x} ${y} ${z}`); slope += y > -SNAKES.slide.y; }
-  assert.ok(slope < 12, `${slope} still on the slope`);
+  for (const i of won) { const [x, y, z] = w.pos.slice(i * 4, i * 4 + 3); assert.ok(Math.abs(x) < 13 && y < 0 && y > -SNAKES.frontY && z > SNAKES.trayZ, `${x} ${y} ${z}`); slope += y > -SNAKES.slide.y || Math.abs(x) > SNAKES.slide.w; }
+  assert.ok(slope < 6, `${slope} still on the slopes`);
+});
+
+test('the drum stops with the number that was thrown facing the player, wherever they look from', async () => {
+  const { turned } = await import('../pusher/js/snakes-cabinet.js');
+  for (const eye of [[0, -30, 60], [0, -60, 45], [0, -10, 80]]) for (let n = 1; n <= 6; n++) {
+    const at = { y: 25, z: 7 }, [x, , , w] = turned(n, 9, at, eye), t = 2 * Math.atan2(x, w), a = (1 - n) * Math.PI / 3;      // the number's middle is drawn at a, round from facing up
+    const y = eye[1] - at.y, z = eye[2] - at.z, dot = (-Math.sin(a + t) * y + Math.cos(a + t) * z) / Math.hypot(y, z);
+    assert.ok(dot > .9999, `${n} from ${eye}: ${dot}`);
+  }
 });

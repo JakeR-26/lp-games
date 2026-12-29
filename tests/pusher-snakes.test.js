@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createWorld, STEP } from '../pusher/js/physics.js';
 import { BEDS } from '../pusher/js/snakes-start.js';
 import { SNAKES, putIn, rollOn, leave, settle, landed } from '../pusher/js/snakes-machine.js';
-import { JACKPOT, JUMPS, SQUARES, cellOf, takeTurn } from '../pusher/js/snakes-rules.js';
+import { JACKPOT, JUMPS, SQUARES, cellOf, takeTurn, rollDice } from '../pusher/js/snakes-rules.js';
 
 const physics = await WebAssembly.compile(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url)));
 const seeded = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -82,4 +82,13 @@ test('coins roll out of the channels and fall over: many reach the backboard, bu
   assert.ok(turned.length > 50, `only ${turned.length} came to rest`);
   assert.ok(reached > 20 && reached < 58, `${reached} reached the backboard`); assert.ok(back <= 3, `${back} thrown back`); assert.ok(high < .6, `thrown ${high} up`);
   assert.ok(turned[turned.length >> 1] < 5.5, `half turn over more than ${turned[turned.length >> 1]}`);
+});
+
+test('the trial dice is fair until the last snakes are in reach, then leans towards them and still throws every number', () => {
+  const odds = square => { const n = Array(7).fill(0), N = 8400; for (let i = 0; i < N; i++) n[rollDice(square, () => (i + .5) / N)]++; return n.slice(1).map(x => x / N); };
+  for (const square of [1, 33, 70, 88]) for (const p of odds(square)) assert.ok(Math.abs(p - 1 / 6) < .001);
+  assert.deepEqual(odds(90).map(p => Math.round(p * 7)), [1, 1, 1, 1, 2, 1]);      // 95 is five on
+  assert.deepEqual(odds(94).map(p => Math.round(p * 8)), [2, 1, 1, 2, 1, 1]);      // 95 and 98
+  assert.deepEqual(odds(98).map(p => Math.round(p * 6)), [1, 1, 1, 1, 1, 1]);
+  const g = game(97, { jackpot: 900 }); takeTurn(g, 3, 850); assert.equal(g.jackpot, 850);
 });

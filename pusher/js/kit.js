@@ -6,12 +6,12 @@ import { BUNDLES, BUNDLE_AT, EDGE_AT } from './pens.js';
 export const PAINT = 0, METAL = 1, LIT = 3, CLEAR = 4, BULB = 5, HALO = 6, GLOSS = 7, NEON = 8, PRINT = 9, BACKDROP = 10, LAMP = 11;
 const NONE = [0, 0, 0];
 export const BUNDLE = { r: 1.7, h: .32 };              // as the physics sees it
-export function dome(quad, { at, n, r }, id) {
+export function dome(quad, { at, n, r }, id, colour = NONE, kind = BULB) {
   const u = norm(cross(Math.abs(n[2]) > .9 ? [0, 1, 0] : [0, 0, 1], n)), w = cross(n, u), N = 10;
   const p = (a, e) => at.map((c, i) => c + r * (Math.cos(e) * (Math.cos(a) * u[i] + Math.sin(a) * w[i]) + Math.sin(e) * n[i]));
   for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) {
     const a = i / N * 2 * Math.PI, b = (i + 1) / N * 2 * Math.PI, e = k * Math.PI / 6, f = (k + 1) * Math.PI / 6 - (k === 2 ? .02 : 0);
-    quad(p(a, e), p(b, e), p(b, f), p(a, f), NONE, BULB, [id, 0, 0, 0]);
+    quad(p(a, e), p(b, e), p(b, f), p(a, f), colour, kind, [id, 0, 0, 0]);
   }
 }
 /** A soft light round a point. id is its place in the chase, or -1 for steady; hue 0 is warm, 1 is for the slots. */
