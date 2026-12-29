@@ -1,13 +1,15 @@
 // Every picture on the Snakes and Ladders machine, drawn on the spot: the board, the sign, the dice display, the slots and the tickets.
 import { canvas, FONT, GOLD, TAU, fade, glow, oval, slab, star, fat, coin2p, bundleArt, BUNDLE_AT } from './pens.js';
 import { SNAKES } from './snakes-machine.js';
+import { GATES } from './snakes-gates.js';
 import { SQUARES, JUMPS, cellOf } from './snakes-rules.js';
 
 const INK = '#06281c';
 const S = 2048, U = S / (2 * SNAKES.boardW);                                  // pixels for one unit of the machine
-const BOARD_H = Math.round((SNAKES.board[1] - SNAKES.board[0]) * U), TALL = BOARD_H + 640;
+const BOARD_H = Math.round((SNAKES.board[1] - SNAKES.board[0]) * U), TALL = BOARD_H + 640 + (SNAKES.lane ? 640 : 0);
 const at = (x, y, w, h) => [x / S, y / TALL, w / S, h / TALL], Y = BOARD_H + 10;
 export const PART = {
+  says: GATES.map((_, i) => at(2, Y + 642 + i * 84, S - 4, 74)), lane: at(2, Y + 900, S - 4, 320),
   board: at(0, 2, S, BOARD_H - 4), slot: at(2, Y + 2, 516, 556), shelf: at(530, Y + 2, 1516, 74), rail: at(530, Y + 92, 1200, 86), base: at(530, Y + 192, 1516, 82), front: at(530, Y + 322, 1516, 302),
 };
 /** The grid on the board: its edge, and the size of a square, in pixels of the picture. */
@@ -132,6 +134,13 @@ export function boardArt() {
     fat(g, 'GET TO THE TOP', 700, 84, 88, '#fff', '#02180e', 20); fat(g, 'WIN THE JACKPOT!', 700, 206, 112, fade(g, 0, 150, 0, 260, '#fff7b0', '#ffd02e', '#ff8a1a'), '#5c0014', 24);
     for (const x of [130, 1270]) { star(g, x, 150, 56); g.lineWidth = 14; g.lineJoin = 'round'; g.strokeStyle = '#02180e'; g.stroke(); g.fillStyle = GOLD; g.fill(); }
   });
+  if (SNAKES.lane) {
+    GATES.forEach((e, i) => part(0, Y + 638 + i * 84, S, 82, () => { g.fillStyle = fade(g, 0, 0, 0, 82, '#0d6b42', '#042a1a'); g.fillRect(0, 0, S, 82); fat(g, e.say, S / 2, 43, 72, '#ecffd2', '#02180e', 14, 1500); for (const x of [190, S - 190]) { star(g, x, 42, 26); g.fillStyle = GOLD; g.fill(); } }));
+    part(0, Y + 896, S, 328, () => {      // long grass, in the dark, for things to slide along in front of
+      g.fillStyle = fade(g, 0, 0, 0, 328, '#02180e', '#063a24', '#0a5a34'); g.fillRect(0, 0, S, 328);
+      for (const [colour, n, tall] of [['#0a5230', 90, 270], ['#0f7a42', 70, 190], ['#1aa258', 60, 110]]) { g.fillStyle = colour; for (let i = 0; i < n; i++) { const x = (i + .5) * S / n, h = tall * (.7 + .3 * Math.sin(i * 7.3)), t = Math.sin(i * 3.1) * 26; g.beginPath(); g.moveTo(x - 17, 328); g.quadraticCurveTo(x - 5, 328 - h * .6, x + t, 328 - h); g.quadraticCurveTo(x + 9, 328 - h * .5, x + 17, 328); g.fill(); } }
+    });
+  }
   return c;
 }
 

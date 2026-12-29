@@ -4,11 +4,14 @@
 import { M, STEP } from './physics.js';
 import { SPOT, spotAt } from './snakes-rules.js';
 
+/** snakes.html?try: things to roll a coin into instead of the light, to try side by side (snakes-gates.js). The backboard is moved up to make room for them. */
+export const TRIAL = globalThis.TRIAL ?? new URLSearchParams(globalThis.location?.search).has('try');
 const lean = 40 * Math.PI / 180;       // the backboard lies back to face the player
 export const SNAKES = {
   ...M, halfW: 11, gutterY: 5.6, gutterW: 2, lean, lipZ: 1.6, glassFrom: 1e3, pegs: [], boardLen: 40, muBoard: .1,
   // Up the backboard: the dice display, the game board and the sign.
   boardW: 12.4, dice: [1.3, 6], board: [6.1, 23.9], sign: [24.1, 28.6],
+  ...(TRIAL && { lane: 3.8, dice: [4.9, 9.2], board: [9.3, 25.8], sign: [26, 30] }),
 };
 /** A place on the backboard: up it, and out from it. */
 export const onBack = (s, off = 0) => ({ y: SNAKES.back + s * Math.sin(lean) - off * Math.cos(lean), z: SNAKES.lipZ + s * Math.cos(lean) + off * Math.sin(lean) });

@@ -2,6 +2,7 @@
 import { mesher, norm, cross } from './view.js';
 import { METAL, LIT, CLEAR, GLOSS, NEON, PRINT, BACKDROP, LAMP, dome, halo, disc, bundles } from './kit.js';
 import { SNAKES, PATH, along, onBack } from './snakes-machine.js';
+import { gateLook } from './snakes-gates-look.js';
 import { PART, TOY, HALF_SQUARE, squareAt, tileAt, boardArt, signArt, displayArt, toyArt } from './snakes-art.js';
 
 const GREEN = [.004, .155, .065], DEEP = [.004, .06, .032], NIGHT = [.004, .025, .015], GOLD = [1, .62, .12], STEEL = [.26, .36, .33], RED = [.62, .02, .04], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
@@ -62,7 +63,7 @@ function machine(M) {
   }
   quad([-W, B, 0], [W, B, 0], [W, B, M.lipZ], [-W, B, M.lipZ], NIGHT);
   const back = (a, b, part, kind = PRINT) => quad(P(-BW, a), P(BW, a), P(BW, b), P(-BW, b), NONE, kind, part);
-  back(-.05, M.dice[0], PART.base);
+  if (!M.lane) back(-.05, M.dice[0], PART.base);
   quad(P(-BW, M.dice[1]), P(BW, M.dice[1]), P(BW, M.board[0]), P(-BW, M.board[0]), GOLD, METAL);
   back(M.board[0], M.board[1], PART.board);
   quad(P(-BW, M.board[1]), P(BW, M.board[1]), P(BW, M.sign[0]), P(-BW, M.sign[0]), GOLD, METAL);
@@ -143,6 +144,7 @@ function setup({ gl, M, make, texture }) {
     c.quad(p[0], p[1], [p[1][0], p[1][1], p[1][2] + 1.1], [p[0][0], p[0][1], p[0][2] + 1.1], NONE, CLEAR);
   }
   const clear = make(c.v);
+  const gate = M.lane ? gateLook({ gl, make }) : null;
   const blank = displayArt(['', ''], ['', '']);
   texture(5, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, blank));
   const draw = (m, from = 0, n = m.n) => { gl.bindVertexArray(m.a); gl.drawArrays(gl.TRIANGLES, from, n); };
@@ -150,6 +152,7 @@ function setup({ gl, M, make, texture }) {
     /** Put words on the display each side of the dice. */
     say(left, right) { gl.activeTexture(gl.TEXTURE5); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, displayArt(left, right)); gl.generateMipmap(gl.TEXTURE_2D); },
     solid(b, seen, show) {
+      if (gate) gate(b, show);
       const { q, up } = lie(show.dice.n, show.dice.since, show.time), p = onBack(at + .3, 1.7 + up);
       if (seen) gl.uniform1i(b.u.uArt, 4);
       gl.uniform3f(b.u.uAt, 0, p.y, p.z); gl.uniform4f(b.u.uTurn, ...q); draw(die);
