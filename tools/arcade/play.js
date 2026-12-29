@@ -35,7 +35,7 @@ while (m.now < +seconds) {
   if (s().dropped >= (trail.length + 1) * 100) trail.push([s().pot - topUps * 50, w.count]);
   const had = m.tf.toys?.size;
   if (!m.tick()) { console.error('the machine stopped'); break; }
-  const now = m.tickets(), won = now - before; before = now;
+  const now = process.env.TRY ? s().tickets : m.tickets(), won = now - before; before = now;
   if (won) { const k = s().jackpots > wins ? 'jackpots' : m.tf.toys?.size < had ? 'pile' : slots === 3 ? 'letters' : 'squares'; got[k] = (got[k] ?? 0) + won; };
   wins = s().jackpots;
   while (badgesAt.length < (s().badges?.length ?? 0)) badgesAt.push(s().dropped);

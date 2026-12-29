@@ -33,7 +33,7 @@ export async function openMachine({ script = 'js/piggies.js', random = Math.rand
   const stored = new Map(), give = o => { for (const [k, value] of Object.entries(o)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true }); };
   Math.random = random;
   give({
-    nothing, window: globalThis, document: Object.assign(nothing(), { hidden: false, querySelector: () => null }), navigator: nothing(), location: { search: '?debug', hash: '', pathname: '/pusher/', reload() {} },
+    nothing, window: globalThis, document: Object.assign(nothing(), { hidden: false, querySelector: () => null }), navigator: nothing(), location: { search: process.env.TRY ? '?debug&try' : '?debug', hash: '', pathname: '/pusher/', reload() {} },
     localStorage: { getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, String(v)) },
     performance: { now: () => now }, requestAnimationFrame: f => { frame = f; return 1; }, cancelAnimationFrame: () => { frame = null; },
     ResizeObserver: class { observe() {} }, matchMedia: () => ({ matches: true, addEventListener() {} }), addEventListener() {}, setTimeout: () => 0, innerWidth: 390, innerHeight: 844, devicePixelRatio: 1, Image: nothing(), Path2D: nothing(),
