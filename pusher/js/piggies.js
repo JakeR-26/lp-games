@@ -18,11 +18,11 @@ import { unlockAudio, clink, win, chime, bang, count, tick as click, tune, showe
 import { createFireworks } from './fireworks.js';
 
 // The rules to change first.
-const PAYS = [5, 3, 2, 1, 2, 3, 5];     // tickets for lighting P I G G I E S
+const PAYS = [2, 1, 1, 1, 1, 1, 2];     // tickets for lighting P I G G I E S
 const JACKPOT = 200, GROWS = 3;            // what the jackpot starts at, and how many coins make it go up by one
 const PRIZES = 4, NEXT = 10;               // how many prizes lie in the pile, and how many coins are played before a missing one is replaced
-const BADGE_EVERY = 3, AGAIN = 50;         // one prize in this many is a badge, and what each badge won is worth in tickets
-const THIN = 390, SHOWER = 50;             // when fewer coins than this are left in the machine it showers this many in
+const BADGE_EVERY = 3, AGAIN = 25;         // one prize in this many is a badge, and what each badge won is worth in tickets
+const THIN = 200, SHOWER = 50;             // when fewer coins than this are left in the machine it showers this many in
 
 const KEY = 'piggies', BED = 1, START = 100, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12;
 const root = document.getElementById('app');
@@ -104,7 +104,7 @@ function pay(n) { owing += n; addTickets(n); state.tickets += n; printer.print(n
 /** Replace prizes that have been won, and top up the coins when the pile gets thin. */
 function stock(dt) {
   if (toys.size < PRIZES && state.dropped - state.stocked >= NEXT) {
-    const toy = Math.random() * BADGE_EVERY < 1 ? { badge: newBadge() } : { bundle: [0, 0, 1, 1, 1, 2][Math.random() * 6 | 0] };
+    const toy = Math.random() * BADGE_EVERY < 1 ? { badge: newBadge() } : { bundle: [0, 0, 0, 0, 1, 1][Math.random() * 6 | 0] };
     if (addToy(toy, (Math.random() - .5) * 17, 10.5, 13) >= 0) { state.stocked = state.dropped; tune([1319, 1047, 784], .08, .1); }
   }
   if (!raining && !party && world.count < THIN) rain(SHOWER, 'Coin shower!');
@@ -162,7 +162,7 @@ function celebrating(dt) {
     view.jackpot(p.left); count(1 - p.left / p.amount);
     p.sum.textContent = `${p.amount - p.left} tickets`; won.textContent = total();
     if (!p.left) {
-      p.done = p.time + HOLD_S; chime(2); rain(60); bump(stubs); p.sum.parentNode.classList.add('full');
+      p.done = p.time + HOLD_S; chime(2); rain(20); bump(stubs); p.sum.parentNode.classList.add('full');
       if (!reducedMotion()) for (let i = 0; i < 5; i++) fireworks.launch(bang);
     }
   }
