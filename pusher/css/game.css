@@ -79,11 +79,11 @@ body { padding: 0; position: fixed; inset: 0; }
 .snakes { --accent: #c4122f; --bg: #04301f; }
 .snakes .tf-pot, .snakes .tf-top .lp-icon-btn { background: linear-gradient(#128a50, #06422a); border: 2px solid #ffd23f; color: #fff; }
 .snakes .tf-pot { padding: 2px 14px; }
-.snakes .tf-top .lp-icon-btn { flex: none; }
-@media (max-width: 430px) { .snakes .tf-top { gap: 7px; } .snakes .tf-pot { padding: 2px 11px; gap: 6px; } .snakes .tf-pot b { font-size: 20px; } }
-@media (max-width: 380px) { .snakes .tf-top { gap: 5px; padding-left: 8px; padding-right: 8px; } .snakes .tf-pot { padding: 2px 8px; gap: 4px; } .snakes .tf-pot b { font-size: 17px; } }
-@media (max-width: 430px) { .snakes .tf-tickets.long { gap: 4px; padding: 2px 9px; } .snakes .tf-tickets.long b { font-size: 17px; } }
-@media (max-width: 350px) { .snakes .tf-tickets i { display: none; } .snakes .tf-tickets.long b { font-size: 15px; } }
+:is(.piggies, .snakes) .tf-top .lp-icon-btn { flex: none; }
+@media (max-width: 430px) { :is(.piggies, .snakes) .tf-top { gap: 7px; } :is(.piggies, .snakes) .tf-pot { padding: 2px 11px; gap: 6px; } :is(.piggies, .snakes) .tf-pot b { font-size: 20px; } }
+@media (max-width: 380px) { :is(.piggies, .snakes) .tf-top { gap: 5px; padding-left: 8px; padding-right: 8px; } :is(.piggies, .snakes) .tf-pot { padding: 2px 8px; gap: 4px; } :is(.piggies, .snakes) .tf-pot b { font-size: 17px; } }
+@media (max-width: 430px) { :is(.piggies, .snakes) .tf-tickets.long { gap: 4px; padding: 2px 9px; } :is(.piggies, .snakes) .tf-tickets.long b { font-size: 17px; } }
+@media (max-width: 350px) { :is(.piggies, .snakes) .tf-tickets i { display: none; } :is(.piggies, .snakes) .tf-tickets.long b { font-size: 15px; } }
 .snakes .tf-pot b { text-shadow: 0 2px 0 rgb(0 0 0 / .35); font-weight: 900; }
 .snakes .tf-tickets b, .snakes .tf-tickets i { color: #ffe14d; }
 .snakes .tf-note p { background: #ffe14d; color: #06281c; font-weight: 800; border: 3px solid #06281c; }
