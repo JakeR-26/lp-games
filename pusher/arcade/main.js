@@ -16,4 +16,5 @@ function route() {
   current = (PAGES[location.hash] ?? showMenu)(root, { go });
 }
 addEventListener('hashchange', route);
+addEventListener('pageshow', e => { if (e.persisted) route(); });   // back from a machine: the balances have changed
 route();
