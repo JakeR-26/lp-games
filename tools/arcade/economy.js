@@ -38,7 +38,7 @@ for (const [name, p] of Object.entries(PLAYERS)) {
 
 // Snakes and Ladders at an easy pace, with the board's own rules. A roll about every 17.5 coins, and what the pile gives, were measured with play.js.
 const { takeTurn, JACKPOT: FIRST } = await import('../../pusher/js/snakes-rules.js');
-const a = 1.05, ROLL = 1 / 17.5, PILE = .2, waits = [], owned = [];
+const a = 1.05, ROLL = 1 / 17.5, PILE = .24, waits = [], owned = [];
 let earned = 0, played = 0;
 for (let k = 0; k < 20; k++) {
   const left = [...PRICES], at = [], g = { square: 1, jackpot: FIRST, double: false }, want = () => left.splice(Math.random() * Math.min(6, left.length) | 0, 1)[0];

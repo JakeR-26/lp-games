@@ -6,7 +6,7 @@ import { SPOT, spotAt } from './snakes-rules.js';
 
 const lean = 40 * Math.PI / 180;       // the backboard lies back to face the player
 export const SNAKES = {
-  ...M, halfW: 11, gutterW: 2, lean, lipZ: 1.6, glassFrom: 1e3, pegs: [], boardLen: 40, muBoard: .1,
+  ...M, halfW: 11, gutterY: 5.6, gutterW: 2, lean, lipZ: 1.6, glassFrom: 1e3, pegs: [], boardLen: 40, muBoard: .1,
   // Up the backboard: the dice display, the game board and the sign.
   boardW: 12.4, dice: [1.3, 6], board: [6.1, 23.9], sign: [24.1, 28.6],
 };
