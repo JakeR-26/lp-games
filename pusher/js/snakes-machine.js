@@ -25,7 +25,9 @@ SNAKES.frame = { points: [[15.5, 5, 6], [14.2, top.y, top.z], [0, top.y, top.z],
 // ---- the channels ----
 // Coins on the way down a channel are not in the physics: they roll along a set path one behind another, so nothing can jam.
 // Each is one straight line from the slot to its mouth over the back of the shelf, pointing in a little towards the middle.
-const FROM = { x: 13.1, y: 5.6, z: 4.7 }, MOUTH = { x: 7.3, y: 16.2, z: 3.3 };        // the channel's floor at each end, on the right
+/** snakes.html?try: ways of leaving the channels to try side by side (snakes-exits.js). Their channels end further forward, so where the shelf is decides how far a coin gets. */
+export const TRIAL = globalThis.TRIAL ?? new URLSearchParams(globalThis.location?.search).has('try');
+const FROM = { x: 13.1, y: 5.6, z: 4.7 }, MOUTH = TRIAL ? { x: 8.6, y: 13.8, z: 3.3 } : { x: 7.3, y: 16.2, z: 3.3 };        // the channel's floor at each end, on the right
 const HEAD = Math.atan2(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
 export const PATH = Math.hypot(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
 const drop = d => MOUTH.z + (FROM.z - MOUTH.z) * Math.max(0, 1 - d / PATH) ** 1.25;     // levelling out at the end
@@ -50,7 +52,7 @@ export function rollOn(c, dt) {
 /** Where to draw it. */
 export function rolling(c) {
   const p = along(c.d), s = c.slot ? -1 : 1, a = c.slot ? Math.PI - p.a : p.a;
-  return { x: p.x * s, y: p.y, z: p.z + 1, q: onEdge(a, c.turn) };
+  return { x: p.x * s, y: p.y, z: p.z + 1, a, q: onEdge(a, c.turn) };
 }
 // From the mouth a coin rolls on in a smooth curve over the shelf, slowing down and leaning over, to a place picked for it, and topples there.
 // The curve stays clear of the backboard, so nothing bounces off it. x is for a coin from the left.

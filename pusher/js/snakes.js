@@ -3,9 +3,10 @@
 import '../../shared/pwa.js';
 import { h, dialog, reducedMotion } from '../../shared/ui.js';
 import { load, save, update, settings, buzz } from '../../shared/store.js';
-import { tickets, addTickets } from '../arcade/wardrobe.js';
+import * as wallet from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
-import { SNAKES, putIn, rollOn, rolling, leave, settle, landed, onSpot } from './snakes-machine.js';
+import { SNAKES, TRIAL, putIn, rollOn, rolling, leave, settle, landed, onSpot } from './snakes-machine.js';
+import * as exits from './snakes-exits.js';
 import { JACKPOT, SPOT, SHOWER, cellOf, takeTurn, spotAt } from './snakes-rules.js';
 import { createView } from './view.js';
 import { CABINET, CHIP, SPIN_S } from './snakes-cabinet.js';
@@ -23,6 +24,9 @@ const CHIP_EVERY = 6;                      // one prize in this many is a free r
 const THIN = 380;                          // when fewer coins than this are left in the machine it showers more in
 
 const KEY = 'snakes', BED = 1, START = 100, TOP_UP = 50, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12, LATE_S = 4;
+// On the trial page nothing is saved or won, and buttons choose how coins leave the channels.
+let play = 0, how = null;
+const { tickets, addTickets } = TRIAL ? { tickets: () => play, addTickets: n => { play += n; } } : wallet;
 const root = document.getElementById('app');
 const stage = h('canvas', { class: 'tf-stage', tabindex: 0, role: 'application', 'aria-label': 'Coin pusher with a snakes and ladders board. Press 1 or 2 to put a coin in the left or right slot.' });
 const money = h('b'), won = h('b');
@@ -38,6 +42,11 @@ const bar = h('div', { class: 'tf-top' }, back, pot, stubs, h('div', { class: 't
 const sky = h('canvas', { class: 'tf-sky', 'aria-hidden': 'true' }), fireworks = createFireworks(sky);
 const pops = h('div', { class: 'pg-pops', 'aria-hidden': 'true' });
 root.append(stage, printer.el, pops, bar, note, sky, prize);
+if (TRIAL) {
+  const buttons = exits.EXITS.map((e, i) => h('button', { type: 'button', onclick: () => pick(i) }, `${i + 1} ${e.name}`));
+  const pick = i => { how = exits.EXITS[i]; Object.assign(SPOT, how.spot); buttons.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); };
+  root.append(h('div', { class: 'sl-try', role: 'group', 'aria-label': 'How coins roll off the rails' }, buttons)); pick(0);
+}
 
 let physics, world, view, state, frame = 0, last = 0, owed = 0, touched = 0, resting = false, dirty = false, saved = 0, said = null, picked = -1, party = null;
 let owing = 0, raining = 0, drip = 0, flash = 0;   // owing: tickets won but still to come out of the printer
@@ -112,7 +121,7 @@ function stock(dt) {
 }
 function rain(n, say) { raining += n; dirty = true; fanfare(); if (say) show(say, `${n} more 2ps`); }
 function keep() {
-  if (!world) return;
+  if (!world || TRIAL) return;
   const r = x => Math.round(x * 1000) / 1000, coins = [];
   for (let k = 0; k < world.count; k++) {
     const i = world.order[k];
@@ -259,7 +268,7 @@ function paint() {
 let rehearse = new URLSearchParams(location.search).has('celebrate');   // snakes.html?celebrate: the first coin sets off the party, with no tickets won
 function insert(slot) {
   if (!state.pot || world.time < ready[slot]) return;
-  rollers.push(putIn(slot, Math.random)); ready[slot] = world.time + GAP_S;
+  rollers.push(TRIAL ? exits.choose(putIn(slot, Math.random), Math.random, how) : putIn(slot, Math.random)); ready[slot] = world.time + GAP_S;
   state.pot--; state.dropped++; dirty = true; paint(); clink(30, slot ? 8 : -8);
   if (rehearse) { rehearse = false; celebrate(state.jackpot, tickets() + state.jackpot); }
 }
@@ -267,14 +276,14 @@ function insert(slot) {
 function step() {
   for (let k = 0; k < rollers.length;) {
     const c = rollers[k];
-    if (!rollOn(c, STEP)) { k++; continue; }
+    if (!(TRIAL ? exits.run(c, STEP, rollers.slice(0, k).findLast(o => o.slot === c.slot)) : rollOn(c, STEP))) { k++; continue; }
     rollers.splice(k, 1);
-    const out = leave(c, Math.random), i = world.throwIn(out);
+    const out = TRIAL ? exits.leave(c) : leave(c, Math.random), i = world.throwIn(out);
     if (i < 0) state.pot++; else above.set(i, { ...out, late: world.time + LATE_S });
   }
   world.step();
   for (const [i, out] of above) {
-    if (!landed(world, i)) { if (world.time > out.late) above.delete(i); else settle(world, i, out); continue; }
+    if (!landed(world, i)) { if (world.time > out.late) above.delete(i); else (TRIAL ? exits : { settle }).settle(world, i, out); continue; }
     above.delete(i);
     if (onSpot(world, i, world.time)) hitSpot(i);
   }
@@ -318,7 +327,7 @@ function draw() {
   }
   scene.lamps = lamps;
   extra.length = 0;
-  rollers.forEach((c, i) => extra.push({ ...rolling(c), id: i + 3 }));
+  rollers.forEach((c, i) => extra.push({ ...(TRIAL ? exits.shown(c) : rolling(c)), id: i + 3 }));
   view.draw(world, extra, scene);
 }
 function fit() {
@@ -355,7 +364,7 @@ function wake() {
 }
 
 function begin() {
-  const old = load(KEY, null), have = load('pusher', null)?.pot;
+  const old = TRIAL ? null : load(KEY, null), have = TRIAL ? 500 : load('pusher', null)?.pot;
   // Progress moved from another device comes without its pile, so that starts afresh.
   const pile = old?.bed === BED && Array.isArray(old.coins);
   state = { ...fresh(), ...(old?.square >= 1 && old.square < 100 ? old : {}), ...(pile ? {} : { bed: BED, time: 0, coins: fresh().coins, toys: null }), pot: have >= 0 ? have : START };
