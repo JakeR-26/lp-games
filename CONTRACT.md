@@ -158,6 +158,8 @@ Every file here is kept offline, so run `npm run build:offline` after a change, 
 | `js/snakes-cabinet.js`, `js/snakes-art.js` | Its look, and the dice, display and lit squares (`setup`, which `view.js` calls for a cabinet that draws its own moving parts) |
 | `js/kit.js`, `js/pens.js` | Shapes and drawing tools shared by the cabinets, with the ticket bundles |
 | `js/snakes-start.js` | Its starting piles: `node tools/pusher-start.js 420 snakes`, then raise `BED` in `js/snakes.js` |
+| `js/purse.js` | `visitChange(have, add)`: opens the change machine from a balance. Every balance of 2ps is a button that does this |
+| `change/` | The change machine: a £1 coin gives 50 2ps, free. Up to three, then no more until the balance is under £1 (`allowed`, saved as `left` in `change`). The only way to get more 2ps besides winning them. `change.js` runs the screen, `machine.js` is its picture. The machine behind it stops while it is open, and the 2ps are saved as soon as the £1 goes in |
 | `js/start.js` | Starting piles, made by `node tools/pusher-start.js`. Make them again after changing `M` or `physics.c`, and raise `BED` in `js/main.js` so old saved piles are swapped |
 
 `pusher/machine.html?debug` (or `piggies.html?debug`) puts the parts on `window.tf`.

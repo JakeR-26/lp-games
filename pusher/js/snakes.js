@@ -9,6 +9,7 @@ import { SNAKES, TRIAL, putIn, rollOn, rolling, leave, settle, landed, onSpot } 
 import { JACKPOT, SPOT, SHOWER, cellOf, takeTurn, spotAt } from './snakes-rules.js';
 import { GATES, newGate, moveGate, takes, places } from './snakes-gates.js';
 import { createView } from './view.js';
+import { visitChange } from './purse.js';
 import { CABINET, CHIP, SPIN_S } from './snakes-cabinet.js';
 import { TILES, tile, squareAt, chip, ticketPaper } from './snakes-art.js';
 import { BUNDLE } from './kit.js';
@@ -23,7 +24,7 @@ const PRIZES = 4, NEXT = 10;               // how many prizes lie in the pile, a
 const CHIP_EVERY = 6;                      // one prize in this many is a free roll chip
 const THIN = 250;                          // when fewer coins than this are left in the machine it showers more in
 
-const KEY = 'snakes', BED = 2, START = 100, TOP_UP = 50, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12, LATE_S = 4;
+const KEY = 'snakes', BED = 2, START = 100, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12, LATE_S = 4;
 // On the trial page nothing is saved or won, and buttons choose what throws the dice.
 let play = 0, gate = TRIAL ? newGate(GATES[0]) : null;
 const { tickets, addTickets } = TRIAL ? { tickets: () => play, addTickets: n => { play += n; } } : wallet;
@@ -31,7 +32,7 @@ const root = document.getElementById('app');
 const stage = h('canvas', { class: 'tf-stage', tabindex: 0, role: 'application', 'aria-label': 'Coin pusher with a snakes and ladders board. Press 1 or 2 to put a coin in the left or right slot.' });
 const money = h('b'), won = h('b');
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const pot = h('div', { class: 'tf-pot', role: 'status' }, money);
+const pot = h('button', { class: 'tf-pot tf-purse', type: 'button', onclick: change }, money);
 const stubs = h('div', { class: 'tf-pot tf-tickets', role: 'status' }, h('i', { html: icon('<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4zM14 6v12"/>') }), won);
 const printer = createPrinter(ticketPaper(), stubs, { onCount: n => { owing = Math.max(0, owing - n); paint(); if (!party) click(); }, onTorn: () => tune([1047, 1568], .05, .1) });
 const back = h('a', { class: 'lp-icon-btn', href: './', 'aria-label': 'Menu', html: icon('<path d="m15 5-7 7 7 7"/>') });
@@ -255,7 +256,7 @@ function endParty() {
 const total = () => party ? party.total - party.left : tickets() - owing;
 function paint() {
   money.textContent = `\u00a3${(state.pot * 2 / 100).toFixed(2)}`;
-  pot.setAttribute('aria-label', `${state.pot} coins`);
+  pot.setAttribute('aria-label', `${state.pot} 2ps. Get more from the change machine`); pot.classList.toggle('none', !state.pot);
   won.textContent = total();
   stubs.setAttribute('aria-label', `${tickets()} tickets`);
   const say = resting ? 'rest' : !state.pot ? 'empty' : state.dropped < 3 ? 'how' : null;
@@ -263,7 +264,7 @@ function paint() {
   said = say; note.hidden = !say;
   if (say === 'how') note.replaceChildren(h('p', {}, gate ? gate.how.how : 'Tap a slot. Land a 2p on the light!'));
   if (say === 'rest') note.replaceChildren(h('p', {}, 'Tap to start the machine again'));
-  if (say === 'empty') note.replaceChildren(h('button', { class: 'lp-btn primary', type: 'button', onclick: () => { unlockAudio(); wake(); state.pot += TOP_UP; dirty = true; paint(); } }, 'Have another \u00a31 of 2ps, free'));
+  if (say === 'empty') note.replaceChildren(h('button', { class: 'lp-btn primary tf-broke', type: 'button', onclick: change }, 'Get more 2ps'));
 }
 
 let rehearse = new URLSearchParams(location.search).has('celebrate');   // snakes.html?celebrate: the first coin sets off the party, with no tickets won
@@ -305,6 +306,14 @@ function swallow(i) {
 function hitSpot(i) {
   flash = 1; addRoll(); buzz([20, 30, 40]); tune([1047, 1319, 1568, 2093], .05, .2);
   pop([world.pos[i * 4], SPOT.y, 3], 'Roll!');
+}
+
+let away = false;                       // at the change machine: this one waits
+async function change() {
+  if (TRIAL) { state.pot += 250; paint(); wake(); return; }
+  unlockAudio(); away = true; stop();
+  await visitChange(() => state.pot, n => { state.pot += n; keep(); paint(); });
+  away = false; wake(); run();
 }
 
 async function openMenu() {
@@ -368,7 +377,7 @@ function tick(now) {
   if (now - touched > IDLE_S * 1000) { resting = true; stop(); keep(); paint(); }
 }
 function run() {
-  if (frame || document.hidden || resting) return;
+  if (frame || document.hidden || resting || away) return;
   last = performance.now(); owed = 0; frame = requestAnimationFrame(tick);
 }
 function stop() { cancelAnimationFrame(frame); frame = 0; }
@@ -415,6 +424,7 @@ function begin() {
   new ResizeObserver(() => { fireworks.resize(); fit(); draw(); }).observe(stage);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); keep(); } else run(); });
   addEventListener('pagehide', keep);
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });   // the pot may have changed elsewhere since
   stage.addEventListener('webglcontextlost', e => { e.preventDefault(); stop(); keep(); });
   stage.addEventListener('webglcontextrestored', () => location.reload());
   touched = performance.now();

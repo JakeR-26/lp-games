@@ -38,6 +38,14 @@ body { padding: 0; position: fixed; inset: 0; }
 @keyframes tf-prize { 0% { opacity: 0; transform: scale(.7); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-24px); } }
 @media (max-width: 350px) { .tf-tickets i { display: none; } }
 
+/* A balance of 2ps that opens the change machine: a plus on its corner says there is more to be had. */
+.tf-purse { position: relative; border: 0; color: inherit; }
+.tf-purse::after { content: ''; position: absolute; right: -7px; bottom: -6px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #35161f; background: linear-gradient(#35161f 0 0) 50% / 10px 3px no-repeat, linear-gradient(#35161f 0 0) 50% / 3px 10px no-repeat, #ffd23f; }
+.tf-purse:active { transform: translateY(2px); }
+.tf-purse.none { animation: tf-none 1s ease-in-out infinite; }
+@keyframes tf-none { 50% { transform: scale(1.09); } }
+.tf-broke { white-space: nowrap; font-size: 20px; font-weight: 800; box-shadow: 0 4px 0 rgb(0 0 0 / .35); }
+
 /* Piggies */
 .piggies { --accent: #e0237f; --bg: #1a0733; }
 .piggies .tf-pot, .piggies .tf-top .lp-icon-btn { background: linear-gradient(#5a1c9c, #360a6b); border: 2px solid #ffd23f; color: #fff; }

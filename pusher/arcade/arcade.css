@@ -39,6 +39,13 @@ body { position: fixed; inset: 0; padding: 0; user-select: none; -webkit-user-se
 @media (max-width: 420px) { .ar-pot span { display: none; } }
 @media (max-width: 360px) { .ar-menu .ar-pot { padding: 0 10px; } .ar-menu .ar-pot b { font-size: 16px; } .ar-menu .ar-purse svg { width: 18px; } }
 
+/* A balance of 2ps that opens the change machine: a plus on its corner says there is more to be had. */
+.tf-purse { position: relative; border: 0; color: inherit; }
+.tf-purse::after { content: ''; position: absolute; right: -7px; bottom: -6px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #35161f; background: linear-gradient(#35161f 0 0) 50% / 10px 3px no-repeat, linear-gradient(#35161f 0 0) 50% / 3px 10px no-repeat, #ffd23f; }
+.tf-purse:active { transform: translateY(2px); }
+.tf-purse.none { animation: tf-none 1s ease-in-out infinite; }
+@keyframes tf-none { 50% { transform: scale(1.09); } }
+
 /* Character creator */
 .ar-creator { display: grid; grid-template: auto minmax(0, 1fr) minmax(0, 55%) / minmax(0, 1fr); gap: 6px; }
 .ar-creator header { display: flex; align-items: center; gap: 8px; }

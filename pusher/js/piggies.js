@@ -7,6 +7,7 @@ import { tickets, addTickets } from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
 import { PIG, LETTERS, LANES, SLOTS, wayDown, launch, knock, STUCK_S } from './piggies-machine.js';
 import { createView } from './view.js';
+import { visitChange } from './purse.js';
 import { CABINET, BADGE } from './piggies-cabinet.js';
 import { BUNDLE } from './kit.js';
 import { BUNDLES } from './pens.js';
@@ -17,18 +18,18 @@ import { unlockAudio, clink, win, chime, bang, count, tick as click, tune, showe
 import { createFireworks } from './fireworks.js';
 
 // The rules to change first.
-const PAYS = [5, 3, 2, 1, 2, 3, 5];     // tickets for lighting P I G G I E S
+const PAYS = [2, 1, 1, 1, 1, 1, 2];     // tickets for lighting P I G G I E S
 const JACKPOT = 200, GROWS = 3;            // what the jackpot starts at, and how many coins make it go up by one
 const PRIZES = 4, NEXT = 10;               // how many prizes lie in the pile, and how many coins are played before a missing one is replaced
-const BADGE_EVERY = 3, AGAIN = 50;         // one prize in this many is a badge, and what each badge won is worth in tickets
-const THIN = 390, SHOWER = 50;             // when fewer coins than this are left in the machine it showers this many in
+const BADGE_EVERY = 3, AGAIN = 25;         // one prize in this many is a badge, and what each badge won is worth in tickets
+const THIN = 200, SHOWER = 50;             // when fewer coins than this are left in the machine it showers this many in
 
-const KEY = 'piggies', BED = 1, START = 100, TOP_UP = 50, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12;
+const KEY = 'piggies', BED = 1, START = 100, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12;
 const root = document.getElementById('app');
 const stage = h('canvas', { class: 'tf-stage', tabindex: 0, role: 'application', 'aria-label': 'Coin pusher with three slots. Press 1, 2 or 3 to put a coin in the left, middle or right slot.' });
 const money = h('b'), won = h('b');
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const pot = h('div', { class: 'tf-pot', role: 'status' }, money);
+const pot = h('button', { class: 'tf-pot tf-purse', type: 'button', onclick: change }, money);
 const stubs = h('div', { class: 'tf-pot tf-tickets', role: 'status' }, h('i', { html: icon('<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4zM14 6v12"/>') }), won);
 const printer = createPrinter(ticketPaper(), stubs, { onCount: n => { owing = Math.max(0, owing - n); paint(); if (!party) click(); }, onTorn: () => tune([1047, 1568], .05, .1) });
 const back = h('a', { class: 'lp-icon-btn', href: './', 'aria-label': 'Menu', html: icon('<path d="m15 5-7 7 7 7"/>') });
@@ -103,7 +104,7 @@ function pay(n) { owing += n; addTickets(n); state.tickets += n; printer.print(n
 /** Replace prizes that have been won, and top up the coins when the pile gets thin. */
 function stock(dt) {
   if (toys.size < PRIZES && state.dropped - state.stocked >= NEXT) {
-    const toy = Math.random() * BADGE_EVERY < 1 ? { badge: newBadge() } : { bundle: [0, 0, 1, 1, 1, 2][Math.random() * 6 | 0] };
+    const toy = Math.random() * BADGE_EVERY < 1 ? { badge: newBadge() } : { bundle: [0, 0, 0, 0, 1, 1][Math.random() * 6 | 0] };
     if (addToy(toy, (Math.random() - .5) * 17, 10.5, 13) >= 0) { state.stocked = state.dropped; tune([1319, 1047, 784], .08, .1); }
   }
   if (!raining && !party && world.count < THIN) rain(SHOWER, 'Coin shower!');
@@ -161,7 +162,7 @@ function celebrating(dt) {
     view.jackpot(p.left); count(1 - p.left / p.amount);
     p.sum.textContent = `${p.amount - p.left} tickets`; won.textContent = total();
     if (!p.left) {
-      p.done = p.time + HOLD_S; chime(2); rain(60); bump(stubs); p.sum.parentNode.classList.add('full');
+      p.done = p.time + HOLD_S; chime(2); rain(20); bump(stubs); p.sum.parentNode.classList.add('full');
       if (!reducedMotion()) for (let i = 0; i < 5; i++) fireworks.launch(bang);
     }
   }
@@ -188,7 +189,7 @@ function lights() {
 const total = () => party ? party.total - party.left : tickets() - owing;
 function paint() {
   money.textContent = `\u00a3${(state.pot * 2 / 100).toFixed(2)}`;
-  pot.setAttribute('aria-label', `${state.pot} coins`);
+  pot.setAttribute('aria-label', `${state.pot} 2ps. Get more from the change machine`); pot.classList.toggle('none', !state.pot);
   won.textContent = total();
   stubs.setAttribute('aria-label', `${tickets()} tickets`);
   const say = resting ? 'rest' : !state.pot ? 'empty' : state.dropped < 3 ? 'how' : null;
@@ -196,7 +197,7 @@ function paint() {
   said = say; note.hidden = !say;
   if (say === 'how') note.replaceChildren(h('p', {}, 'Tap a slot to put a 2p in'));
   if (say === 'rest') note.replaceChildren(h('p', {}, 'Tap to start the machine again'));
-  if (say === 'empty') note.replaceChildren(h('button', { class: 'lp-btn primary', type: 'button', onclick: () => { unlockAudio(); wake(); state.pot += TOP_UP; dirty = true; paint(); } }, 'Have another \u00a31 of 2ps, free'));
+  if (say === 'empty') note.replaceChildren(h('button', { class: 'lp-btn primary tf-broke', type: 'button', onclick: change }, 'Get more 2ps'));
 }
 
 let rehearse = new URLSearchParams(location.search).has('celebrate');   // piggies.html?celebrate: the first coin sets off the party, with no tickets won
@@ -234,6 +235,13 @@ function watch() {
     if (lane) { above.delete(i); if (lane !== 'out') through(lane); }
     else if (world.time > late) { knock(world, i, Math.random); above.set(i, world.time + STUCK_S); }
   }
+}
+
+let away = false;                       // at the change machine: this one waits
+async function change() {
+  unlockAudio(); away = true; stop();
+  await visitChange(() => state.pot, n => { state.pot += n; keep(); paint(); });
+  away = false; wake(); run();
 }
 
 async function openMenu() {
@@ -284,7 +292,7 @@ function tick(now) {
   if (now - touched > IDLE_S * 1000) { resting = true; stop(); keep(); paint(); }
 }
 function run() {
-  if (frame || document.hidden || resting) return;
+  if (frame || document.hidden || resting || away) return;
   last = performance.now(); owed = 0; frame = requestAnimationFrame(tick);
 }
 function stop() { cancelAnimationFrame(frame); frame = 0; }
@@ -333,6 +341,7 @@ function begin() {
   new ResizeObserver(() => { fireworks.resize(); fit(); draw(); }).observe(stage);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); keep(); } else run(); });
   addEventListener('pagehide', keep);
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });   // the pot may have changed elsewhere since
   stage.addEventListener('webglcontextlost', e => { e.preventDefault(); stop(); keep(); });
   stage.addEventListener('webglcontextrestored', () => location.reload());
   touched = performance.now();

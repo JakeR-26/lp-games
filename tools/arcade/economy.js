@@ -4,10 +4,10 @@
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 const { SLOTS, SHELF } = await import('../../pusher/arcade/wardrobe.js');
 const { CHANCE, best } = await import('./chance.js');
-const PAYS = [5, 3, 2, 1, 2, 3, 5], JACKPOT = 200, GROWS = 3;            // as in pusher/js/piggies.js
+const PAYS = [2, 1, 1, 1, 1, 1, 2], JACKPOT = 200, GROWS = 3;            // as in pusher/js/piggies.js
 const PARTY_S = 8;                                                        // no coins go in while a jackpot is celebrated
 // a: coins a second. care: how often they pick the best slot. pile: tickets a coin from bundles and badges.
-const PLAYERS = { 'taps as fast as possible': { a: 4.5, care: 0, pile: .28 }, 'taps anywhere': { a: 2.25, care: 0, pile: .55 }, 'easy pace': { a: 1.05, care: .5, pile: .65 }, 'aims every coin': { a: .4, care: 1, pile: .6 } };
+const PLAYERS = { 'taps as fast as possible': { a: 4.5, care: 0, pile: .15 }, 'taps anywhere': { a: 2.25, care: 0, pile: .34 }, 'easy pace': { a: 1.05, care: .5, pile: .36 }, 'aims every coin': { a: .4, care: 1, pile: .36 } };
 const PRICES = [...SHELF, ...Object.values(SLOTS).flat()].map(x => x.tickets).filter(Boolean).sort((x, y) => x - y);
 
 /** Minutes of play at which each thing was bought: always one of the six cheapest left, saved up for. */

@@ -1,6 +1,8 @@
 // The menu: the player's character beside the machine, and what to do next.
 import { h, settingsDialog } from '../../shared/ui.js';
-import { load } from '../../shared/store.js';
+import { load, update } from '../../shared/store.js';
+import { unlockAudio } from '../js/sound.js';
+import { visitChange } from '../js/purse.js';
 import { person } from './person.js';
 import { getLook, tickets } from './wardrobe.js';
 import { TICKET, count } from './creator.js';
@@ -50,7 +52,14 @@ const SIGN = `<svg class="ar-sign" viewBox="0 0 400 128" aria-hidden="true">
 const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
 
 export function showMenu(root, { go }) {
-  const pot = load('pusher', null)?.pot;
+  const have = () => load('pusher', null)?.pot, pot = have(), pounds = () => `\u00a3${(have() * 2 / 100).toFixed(2)}`;
+  const money = pot >= 0 && h('b', {}, pounds());
+  async function change() {
+    unlockAudio();
+    await visitChange(have, n => update('pusher', {}, old => ({ ...old, pot: old.pot + n })));
+    money.textContent = pounds(); purse.classList.toggle('none', !have());
+  }
+  const purse = pot >= 0 && h('button', { class: `ar-pot tf-purse${pot ? '' : ' none'}`, type: 'button', 'aria-label': `${pounds()} in 2ps. Get more from the change machine`, onclick: change }, money, h('span', {}, ' in 2ps'));
   const scene = h('div', { class: 'ar-scene', html: `<svg viewBox="0 0 400 372" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
 <path d="M-3000 318H3400V3000H-3000Z" fill="#4a1488"/><path d="M-3000 318H3400V326H-3000Z" fill="#2a0a52"/>
 <ellipse cx="264" cy="341" rx="138" ry="15" fill="#35161f" opacity=".35"/><ellipse cx="82" cy="362" rx="50" ry="9" fill="#35161f" opacity=".35"/>
@@ -61,7 +70,7 @@ export function showMenu(root, { go }) {
   const page = h('main', { class: 'ar-menu' },
     h('header', {},
       h('a', { class: 'lp-icon-btn ar-back', href: '../', 'aria-label': 'All games', html: BACK }),
-      pot >= 0 && h('p', { class: 'ar-pot' }, h('b', {}, `\u00a3${(pot * 2 / 100).toFixed(2)}`), h('span', {}, ' in 2ps')),
+      purse,
       tickets() > 0 && h('p', { class: 'ar-pot ar-purse', 'aria-label': count(tickets()), html: `${TICKET}<b>${tickets()}</b>` }),
       h('button', { class: 'lp-icon-btn', type: 'button', 'aria-label': 'Settings', html: SLIDERS, onclick: () => settingsDialog(['sound', 'haptics']) })),
     h('h1', { 'aria-label': 'Arcade', html: SIGN }),

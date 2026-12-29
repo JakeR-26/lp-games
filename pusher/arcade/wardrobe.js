@@ -1,6 +1,6 @@
 // Everything the character can wear, and the saved look. Ids are saved on phones, so never rename one.
-// Prices were set by playing the machines with tools/arcade/: at an easy pace PIGGIES gives about 280 tickets a minute, so the first prize
-// takes under a minute, ten minutes wins about 20 things, the dearest take an hour each and everything together about 13 hours.
+// Prices were set by playing the machines with tools/arcade/: at an easy pace each machine gives about 215 tickets a minute, so the first prize
+// takes under a minute, ten minutes wins about 16 things, the dearest take over an hour and everything together about 17 hours.
 // Anything with a `tickets` price stays locked until it is bought; everything else is there from the start.
 import { load, update } from '../../shared/store.js';
 

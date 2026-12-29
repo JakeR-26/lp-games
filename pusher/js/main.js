@@ -3,17 +3,18 @@ import { h, dialog } from '../../shared/ui.js';
 import { load, save, settings, buzz } from '../../shared/store.js';
 import { createWorld, dropPose, loadPhysics, STEP } from './physics.js';
 import { createView } from './view.js';
+import { visitChange } from './purse.js';
 import { BEDS } from './start.js';
 import { unlockAudio, clink, win } from './sound.js';
 
-const KEY = 'pusher', BED = 2, START = 100, TOP_UP = 50;
+const KEY = 'pusher', BED = 2, START = 100;
 const BUSY = 4 / 60;          // most game time worked out in one frame, so a slow phone runs slower rather than stopping
 const IDLE_S = 90;            // the motor rests when nobody has touched it for this long
 
 const root = document.getElementById('app');
 const stage = h('canvas', { class: 'tf-stage', tabindex: 0, role: 'application', 'aria-label': 'Coin pusher. Left and right arrows aim, space drops a coin.' });
 const money = h('b'), many = h('span');
-const pot = h('div', { class: 'tf-pot', role: 'status' }, money, many);
+const pot = h('button', { class: 'tf-pot tf-purse', type: 'button', onclick: change }, money, many);
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const back = h('a', { class: 'lp-icon-btn', href: './', 'aria-label': 'Menu', html: icon('<path d="m15 5-7 7 7 7"/>') });
 const speaker = h('button', { class: 'lp-icon-btn', type: 'button', onclick: () => { settings.set('sound', !settings.get('sound')); unlockAudio(); paintSound(); } });
@@ -71,6 +72,7 @@ function keep() {
 function paint() {
   money.textContent = `\u00a3${(state.pot * 2 / 100).toFixed(2)}`;
   many.textContent = `${state.pot} coin${state.pot === 1 ? '' : 's'}`;
+  pot.setAttribute('aria-label', `${state.pot} 2ps. Get more from the change machine`); pot.classList.toggle('none', !state.pot);
   let say = null;
   if (resting) say = 'rest';
   else if (!state.pot) say = 'empty';
@@ -80,9 +82,7 @@ function paint() {
   note.hidden = !say;
   if (say === 'how') note.replaceChildren(h('p', {}, 'Slide to aim, let go to drop'));
   if (say === 'rest') note.replaceChildren(h('p', {}, 'Tap to start the machine again'));
-  if (say === 'empty') note.replaceChildren(h('button', { class: 'lp-btn primary', type: 'button', onclick: () => {
-    unlockAudio(); wake(); state.pot += TOP_UP; state.given += TOP_UP; dirty = true; paint();
-  } }, 'Have another \u00a31 of 2ps, free'));
+  if (say === 'empty') note.replaceChildren(h('button', { class: 'lp-btn primary tf-broke', type: 'button', onclick: change }, 'Get more 2ps'));
 }
 
 function drop() {
@@ -90,6 +90,13 @@ function drop() {
   if (world.dropAt(aimX) < 0) return;
   state.pot--; state.dropped++; dirty = true;
   paint();
+}
+
+let away = false;                       // at the change machine: this one waits
+async function change() {
+  unlockAudio(); away = true; stop();
+  await visitChange(() => state.pot, n => { state.pot += n; state.given += n; keep(); paint(); });
+  away = false; wake(); run();
 }
 
 async function openMenu() {
@@ -114,7 +121,7 @@ function tick(now) {
   if (now - touched > IDLE_S * 1000) { resting = true; stop(); keep(); paint(); }
 }
 function run() {
-  if (frame || document.hidden || resting) return;
+  if (frame || document.hidden || resting || away) return;
   last = performance.now(); owed = 0;
   frame = requestAnimationFrame(tick);
 }
@@ -167,6 +174,7 @@ function begin() {
   new ResizeObserver(fit).observe(stage);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); keep(); } else run(); });
   addEventListener('pagehide', keep);
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });   // the pot may have changed elsewhere since
   stage.addEventListener('webglcontextlost', e => { e.preventDefault(); stop(); keep(); });
   stage.addEventListener('webglcontextrestored', () => location.reload());
   touched = performance.now();
