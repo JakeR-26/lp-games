@@ -267,9 +267,9 @@ function insert(slot) {
 function step() {
   for (let k = 0; k < rollers.length;) {
     const c = rollers[k];
-    if (!rollOn(c, STEP)) { k++; continue; }
+    if (!rollOn(c, STEP, rollers.slice(0, k).findLast(o => o.slot === c.slot))) { k++; continue; }
     rollers.splice(k, 1);
-    const out = leave(c, Math.random), i = world.throwIn(out);
+    const out = leave(c), i = world.throwIn(out);
     if (i < 0) state.pot++; else above.set(i, { ...out, late: world.time + LATE_S });
   }
   world.step();
