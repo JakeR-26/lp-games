@@ -4,12 +4,14 @@ import { dialog, h } from '../../shared/ui.js';
 import { buzz } from '../../shared/store.js';
 import { TICKET, count } from './creator.js';
 import { PRIZES, prizeArt } from './prizes.js';
-import { getLook, isOpen, saveLook, tickets, unlock } from './wardrobe.js';
+import { SLOTS, getLook, isOpen, saveLook, tickets, unlock } from './wardrobe.js';
 import { hop } from './moves.js';
 
 const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
 const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 5 5 9-11"/></svg>';
 const VIEWS = [{ id: 'shop', name: 'Prizes' }, { id: 'shelf', name: 'Your shelf' }];
+/** The arrangement this prize is part of, once every prize in it is owned. */
+const together = p => SLOTS[p.slot]?.find(x => x.needs?.includes(p.id) && isOpen(p.slot, x.id));
 const has = p => isOpen(p.slot, p.id);
 
 export function showShop(root, { go }) {
@@ -45,7 +47,8 @@ export function showShop(root, { go }) {
     let say, act = null;
     if (!has(p)) { say = short > 0 ? `${count(short)} to go` : count(p.tickets); act = button('Get it', buy, short > 0); }
     else if (p.slot === 'prize') say = 'On your shelf';
-    else if (getLook()[p.slot] === p.id) { say = 'With your character'; act = button('Put it back', () => give('none')); }
+    else if (together(p) && getLook()[p.slot] !== together(p).id) { say = `${together(p).name}!`; act = button('Sit them together', () => give(together(p).id)); }
+    else if ([p.id, together(p)?.id].includes(getLook()[p.slot])) { say = 'With your character'; act = button('Put it back', () => give('none')); }
     else { say = 'On your shelf'; act = button('Give to character', () => give(p.id)); }
     bar.replaceChildren(h('p', {}, h('b', {}, p.name), say), act ?? '');
   }

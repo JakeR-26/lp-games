@@ -69,3 +69,19 @@ test('a character saved before there were hats keeps its look and what it owned'
     assert.match(person(now), /^<svg/);
   } finally { delete globalThis.localStorage; }
 });
+
+test('BP and LP can only sit together once both have been won', () => {
+  const kept = new Map();
+  globalThis.localStorage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  try {
+    addTickets(1e6);
+    assert.ok(!PRIZES.some(p => p.id === 'bplp'));
+    assert.equal(unlock('pal', 'bplp'), false);
+    unlock('pal', 'bp');
+    assert.equal(isOpen('pal', 'bplp'), false);
+    unlock('pal', 'lp');
+    assert.equal(isOpen('pal', 'bplp'), true);
+    saveLook({ ...getLook(), pal: 'bplp' });
+    assert.equal(getLook().pal, 'bplp');
+  } finally { delete globalThis.localStorage; }
+});
