@@ -59,3 +59,26 @@ for (const [gap, share] of [[29, .06], [90, .06]]) test(`coins put in every ${ga
   for (const n of where) assert.ok(n / settled > share, `uneven: ${where}`);
   for (let k = 0; k < w.count; k++) { const p = w.order[k] * 4; assert.ok(Number.isFinite(w.pos[p]) && Math.abs(w.pos[p]) < 14 && w.pos[p + 2] < 9); }
 });
+
+test('coins roll out of the channels and fall over: none is thrown about or bounces off the backboard', () => {
+  const random = seeded(5), w = createWorld(physics, random, SNAKES), c = BEDS[1], rolling = [], out = new Map(), turned = [];
+  for (let i = 0; i + 6 < c.length; i += 7) { const q = c.slice(i + 3, i + 7), l = Math.hypot(...q); w.add(c[i], c[i + 1], c[i + 2], q.map(v => v / l)); }
+  w.settle();
+  let hits = 0, high = 0;
+  for (let k = 0, put = 0; k < 60 * 45 + 960; k++) {
+    if (k % 45 === 0 && put < 60) rolling.push(putIn(put++ % 2, random));
+    for (let i = 0; i < rolling.length;) { if (!rollOn(rolling[i], STEP)) { i++; continue; } const how = leave(rolling.splice(i, 1)[0], random); out.set(w.throwIn(how), { how, turn: 0 }); }
+    const before = [...out].map(([i, o]) => [i, o, w.nor.slice(i * 4, i * 4 + 3), w.lin[i * 4 + 1]]);
+    w.step();
+    for (const [i, o, n, fast] of before) {
+      o.turn += Math.acos(Math.max(-1, Math.min(1, n[0] * w.nor[i * 4] + n[1] * w.nor[i * 4 + 1] + n[2] * w.nor[i * 4 + 2])));
+      if (fast > 5 && w.lin[i * 4 + 1] < fast - 5 && w.pos[i * 4 + 1] > SNAKES.back - 1.2) hits++;
+      high = Math.max(high, w.pos[i * 4 + 2] - o.how.z);
+      if (landed(w, i)) { out.delete(i); turned.push(o.turn); } else settle(w, i, o.how);
+    }
+  }
+  turned.sort((a, b) => a - b);
+  assert.ok(turned.length > 50, `only ${turned.length} came to rest`);
+  assert.ok(hits <= 3, `${hits} hit the backboard`); assert.ok(high < .6, `thrown ${high} up`);
+  assert.ok(turned[turned.length >> 1] < 3.2, `half turn over more than ${turned[turned.length >> 1]}`);
+});
