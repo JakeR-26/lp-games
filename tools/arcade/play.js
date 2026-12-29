@@ -7,8 +7,6 @@ const [player = 'tapper', seconds = '60', seed = '1', script = 'js/piggies.js', 
 const random = seeded(+seed * 7919), choose = seeded(+seed * 104729);      // the player's own choices are kept apart from the machine's luck
 
 const aim = (lit, slots) => slots === 3 && lit?.length === 7 ? best(lit) : choose() * slots | 0;
-// In Snakes and Ladders a coin lands on the light more often if it goes in at the right part of the light's seven second swing: about 1 in 8.
-const GOOD = [[5.6, 6.3], [2.1, 2.8]], timed = (slot, time) => time % 7 >= GOOD[slot][0] && time % 7 < GOOD[slot][1];
 // every: seconds between coins. care: how often they pick the best slot rather than any. waits: they watch each coin down first.
 const PLAYERS = {
   masher: { every: .13, care: 0, one: true }, tapper: { every: .4, care: 0 }, casual: { every: .9, care: .5 }, careful: { every: .4, care: 1, waits: true },
@@ -21,18 +19,18 @@ const got = { jackpots: 0, pile: 0 }; let next = 0, topUps = 0, before = 0, wins
 const coins = { rained: 0, lost: 0 }, w = m.tf.world, { throwIn, onLost } = w; let start = null;
 w.throwIn = c => { const i = throwIn(c); if (i >= 0 && c.z > 12) coins.rained++; return i; };
 w.onLost = i => { if (!m.tf.toys?.has(i)) coins.lost++; onLost?.(i); };
-const pot = () => ({ pot: s().pot - topUps * 50, played: s().dropped, rained: coins.rained, lost: coins.lost, inside: w.count, tickets: m.tickets(), at: m.now });
+const pot = () => ({ pot: s().pot + (s().tray ?? 0) - topUps * 50, played: s().dropped, rained: coins.rained, lost: coins.lost, inside: w.count, tickets: m.tickets(), at: m.now });
 const badgesAt = [], trail = [];               // trail: coins in the pot and in the machine, every 100 played
 while (m.now < +seconds) {
   if (m.now >= next && !m.tf.party) {
-    if (slots === 2 && p.waits && ![0, 1].some(k => timed(k, m.tf.world.time))) { m.tick(); continue; }
+    if (s().tray > 30 || !s().pot && s().tray) m.tf.empty();      // Snakes and Ladders: what has been won waits in the drop tray
     if (!s().pot) { s().pot += 50; topUps++; }
     if (p.one && choose() < .01) side = choose() * slots | 0;
-    m.tf.insert(p.one ? side : choose() < p.care ? (slots === 2 ? +!timed(0, m.tf.world.time) : aim(s().lit, slots)) : choose() * slots | 0);
+    m.tf.insert(p.one ? side : choose() < p.care ? aim(s().lit, slots) : choose() * slots | 0);
     next = m.now + p.every * (.7 + choose() * .6) + (p.waits && slots === 3 ? 2.1 : 0);
   }
   if (!start && s().dropped >= 150) start = pot();
-  if (s().dropped >= (trail.length + 1) * 100) trail.push([s().pot - topUps * 50, w.count]);
+  if (s().dropped >= (trail.length + 1) * 100) trail.push([s().pot + (s().tray ?? 0) - topUps * 50, w.count]);
   const had = m.tf.toys?.size;
   if (!m.tick()) { console.error('the machine stopped'); break; }
   const now = process.env.TRY ? s().tickets : m.tickets(), won = now - before; before = now;

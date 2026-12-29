@@ -23,6 +23,7 @@ body { padding: 0; position: fixed; inset: 0; }
 .lp-dialog { --bg: #f7ecdc; }
 .tf-stats { margin: 0 0 6px; }
 .tf-message { padding: 30vh 24px 0; text-align: center; }
+.tf-code { margin-top: 24px; font-size: 13px; opacity: .75; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .tf-tickets i { width: 22px; height: 22px; align-self: center; color: #ffd24a; }
 .tf-tickets i svg { display: block; }
 .tf-prize { position: absolute; left: 0; right: 0; top: 60%; display: grid; place-items: center; pointer-events: none; }
@@ -78,6 +79,11 @@ body { padding: 0; position: fixed; inset: 0; }
 .snakes { --accent: #c4122f; --bg: #04301f; }
 .snakes .tf-pot, .snakes .tf-top .lp-icon-btn { background: linear-gradient(#128a50, #06422a); border: 2px solid #ffd23f; color: #fff; }
 .snakes .tf-pot { padding: 2px 14px; }
+:is(.piggies, .snakes) .tf-top .lp-icon-btn { flex: none; }
+@media (max-width: 430px) { :is(.piggies, .snakes) .tf-top { gap: 7px; } :is(.piggies, .snakes) .tf-pot { padding: 2px 11px; gap: 6px; } :is(.piggies, .snakes) .tf-pot b { font-size: 20px; } }
+@media (max-width: 380px) { :is(.piggies, .snakes) .tf-top { gap: 5px; padding-left: 8px; padding-right: 8px; } :is(.piggies, .snakes) .tf-pot { padding: 2px 8px; gap: 4px; } :is(.piggies, .snakes) .tf-pot b { font-size: 17px; } }
+@media (max-width: 430px) { :is(.piggies, .snakes) .tf-tickets.long { gap: 4px; padding: 2px 9px; } :is(.piggies, .snakes) .tf-tickets.long b { font-size: 17px; } }
+@media (max-width: 350px) { :is(.piggies, .snakes) .tf-tickets i { display: none; } :is(.piggies, .snakes) .tf-tickets.long b { font-size: 15px; } }
 .snakes .tf-pot b { text-shadow: 0 2px 0 rgb(0 0 0 / .35); font-weight: 900; }
 .snakes .tf-tickets b, .snakes .tf-tickets i { color: #ffe14d; }
 .snakes .tf-note p { background: #ffe14d; color: #06281c; font-weight: 800; border: 3px solid #06281c; }
@@ -92,23 +98,10 @@ body { padding: 0; position: fixed; inset: 0; }
 .sl-key canvas { flex: none; }
 .snakes .lp-dialog p, .sl-key { text-align: left; }
 /* The front of the machine: how the push is going, and emptying the drop tray. */
-.sl-push, .sl-collect { position: absolute; box-sizing: border-box; border-radius: .5em; font-family: inherit; font-weight: 900; line-height: 1; white-space: nowrap; }
-.sl-push { display: flex; align-items: center; gap: .45em; padding: 0 .5em; background: #08140e; border: 2px solid #ffd23f; color: #b6ffd0; pointer-events: none; }
-.sl-push b { font-size: 1.5em; color: #ffe14d; font-variant-numeric: tabular-nums; min-width: .3em; }
-.sl-push b:empty { display: none; }
-.sl-push div { flex: 1; display: flex; justify-content: space-between; max-width: 11em; }
-.sl-push i { width: .92em; height: .92em; border-radius: 50%; background: #4a1a10; box-shadow: inset 0 0 0 .1em #8a3420; }
-.sl-push i.on { background: radial-gradient(#fffbe0, #ffd23f 55%, #ff9a1f); box-shadow: 0 0 .6em #ffb52e; }
-.sl-push span { margin-left: auto; }
-.sl-push.over { opacity: .72; }
-.sl-push.hit { background: #ffe14d; color: #6b0515; box-shadow: 0 0 1.2em #ffd23f; }
-.sl-push.hit b { color: #c4122f; }
-.sl-push.hit i.on { background: radial-gradient(#fff, #ff5a4e 60%, #c4122f); }
-.sl-collect { border: 2px solid #5c0014; background: linear-gradient(#ffe95c, #ffb52e); color: #5c0014; box-shadow: 0 3px 0 #8a3b00; touch-action: manipulation; padding: 0; }
-.sl-collect::before { content: ''; position: absolute; inset: -8px -4px; }
-.sl-collect:disabled { background: #3a4a42; color: #a9beb2; border-color: #1b2a22; box-shadow: none; }
-.sl-collect:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #8a3b00; }
-.sl-collect.none { animation: tf-none 1s ease-in-out infinite; }
 .sl-fly { position: absolute; }
-.snakes:has(.sl-push) .tf-note { bottom: calc(7.5% + env(safe-area-inset-bottom)); }   /* over the drop tray, clear of the slots */
+/* The drop tray, as a button: only its outline shows, when it is reached by keyboard. */
+.sl-collect { position: absolute; padding: 0; border: 0; border-radius: 14px; background: none; touch-action: manipulation; }
+.sl-collect:focus-visible { outline: 3px solid #ffd23f; }
+.snakes:has(.sl-collect) .tf-note { bottom: var(--tip); }
 .sl-safe { position: absolute; bottom: 0; width: 1px; height: env(safe-area-inset-bottom); visibility: hidden; }
+@media (min-aspect-ratio: 6/5) { .snakes:has(.sl-collect) .tf-note { left: 15%; bottom: 12%; max-width: 27vw; } .snakes:has(.sl-collect) .tf-note p { border-radius: 26px; } }   /* beside the machine */

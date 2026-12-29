@@ -63,9 +63,9 @@ export function createWorld(module, random = Math.random, m = M) {
   const hits = floats(C.hits(), 128), gone = new Int16Array(buf, C.gone(), 64);
   const ramp = Math.atan2(m.rampZ, m.rampY);
   const z = m.screen, screen = z ? [z.y, z.lo, z.hi, z.x, z.w, z.from, z.to, Math.sin(z.lean), Math.cos(z.lean)] : [0, 0, 0, 0, 0, 0, 0, 0, 0];
-  const slide = m.slide ? Math.atan2(m.slide.drop, m.slide.y) : 0;
+  const slide = m.slide ? Math.atan2(m.slide.drop, m.slide.y) : 0, side = m.slide ? Math.atan2(m.slide.rise, m.halfW + m.gutterW - m.slide.w) : 0;
   floats(C.config(), 40).set([m.halfW, m.gutterY, m.gutterW, m.frontY, m.back, m.shelfZ, m.lipZ, Math.sin(m.lean), Math.cos(m.lean), m.glass, m.glassFrom, m.pegR, m.mu, m.muBed, m.muBoard, m.pegs.length, m.rampY, m.rampZ, Math.sin(ramp), Math.cos(ramp),
-    m.top ? m.boardLen : 1e3, m.slabs?.length ?? 0, m.ghosts ? 1 : 0, ...screen, m.trayZ ?? 0, m.slide?.y ?? 0, m.slide?.z ?? 0, Math.sin(slide), Math.cos(slide)]);
+    m.top ? m.boardLen : 1e3, m.slabs?.length ?? 0, m.ghosts ? 1 : 0, ...screen, m.trayZ ?? 0, m.slide?.y ?? 0, m.slide?.z ?? 0, Math.sin(slide), Math.cos(slide), m.slide?.w ?? 0, Math.sin(side), Math.cos(side)]);
   floats(C.pegs(), m.pegs.length * 4).set(m.pegs.flatMap(p => [p.x, p.s, p.to ?? p.s, p.r ?? M.pegR]));
   if (m.slabs) floats(C.slabs(), m.slabs.length * 8).set(m.slabs.flatMap(b => [...b.at, ...b.along, b.len, ...b.face, b.mu ?? M.muBoard]));
   C.reseed(random() * 2 ** 32);

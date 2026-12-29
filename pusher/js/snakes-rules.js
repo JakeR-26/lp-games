@@ -1,9 +1,9 @@
 // The board of the Snakes and Ladders machine and what happens on it. No drawing and no physics, so it can be tried out on its own.
 
 // The rules to change first.
-export const JACKPOT = 1450;                     // what the jackpot starts at
-export const SPOT = { r: 1.2, reach: 8, y: 18.8, seconds: 7 };   // the lit spot: its size, how far it slides each way, where on the top tray, and how long there and back takes
-export const PUSH = { roll: 8, twice: 20, gap: .6 };          // on the trial page: how many 2ps off the front in one push throw the dice, how many throw it again, and the longest wait between two of them, in seconds
+export const JACKPOT = 850;                      // what the jackpot starts at
+export const WEIGHT = { from: 89, snake: 2 };    // from this square on, a throw that lands on a snake is this many times as likely as any other
+export const PUSH = { roll: 8, twice: 20, gap: .6 };          // how many 2ps off the front in one push throw the dice, how many throw it again, and the longest wait between two of them, in seconds
 export const SHOWER = 40;                        // coins in a coin shower square
 
 /** Where each ladder and snake takes you: up for a ladder, down for a snake. */
@@ -17,7 +17,7 @@ const kinds = {
   double: { 16: 1, 21: 1, 52: 1, 93: 1 },        // the next tickets won on a square count twice
   bundle: { 13: 1, 47: 1, 67: 1 },               // a ticket bundle drops onto the pile, to push off
 };
-/** What is on each square: { kind, n } or undefined. How much a jackpot square adds is not written on it: it only says pot bonus. */
+/** What is on each square: { kind, n } or undefined. How much a jackpot square adds is not written on it: it only says pot booster. */
 export const SQUARES = [];
 for (const [kind, on] of Object.entries(kinds)) for (const [at, n] of Object.entries(on)) SQUARES[at] = { kind, n };
 
@@ -25,6 +25,14 @@ for (const [kind, on] of Object.entries(kinds)) for (const [at, n] of Object.ent
 export function cellOf(n) {
   const row = Math.floor((n - 1) / 10), c = (n - 1) % 10;
   return [row % 2 ? 9 - c : c, row];
+}
+
+/** Throw the dice from this square. It is a fair one until the last snakes are in reach, and there it leans a little towards them. */
+export function rollDice(square, random = Math.random, w = WEIGHT) {
+  const p = [1, 2, 3, 4, 5, 6].map(r => square >= w.from && JUMPS[square + r] < square ? w.snake : 1);
+  let u = random() * p.reduce((a, b) => a + b);
+  for (let i = 0; i < 6; i++) if ((u -= p[i]) < 0) return i + 1;
+  return 6;
 }
 
 /**
@@ -48,6 +56,3 @@ export function takeTurn(game, roll) {
   if (here.kind === 'jackpot') game.jackpot += here.n;
   return turn;
 }
-
-/** How far across the spot is at this time. It slows as it turns round. */
-export const spotAt = time => SPOT.reach * Math.sin(time * 2 * Math.PI / SPOT.seconds);

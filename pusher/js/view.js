@@ -4,15 +4,13 @@ import { M as CLASSIC, HALF, MAX, onBoard } from './physics.js';
 import { coinTexture, machineArt, PART } from './art.js';
 
 const LIGHT = norm([-.34, -.42, 1]);
-const SHADOW = 2048, SPARE = 40;       // room for coins that are drawn but are not in the physics
+const SHADOW = 2048, SHADOW_LIGHT = 1024, SPARE = 40;       // room for coins that are drawn but are not in the physics
 export function norm(v) { const l = Math.hypot(...v); return v.map(x => x / l); }
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 const LOOK = `
-uniform highp sampler2DShadow uShade; uniform vec3 uEye; uniform vec3 uSun; uniform vec4 uSpot;
-// A round spotlight shining straight down on the coins: across, away, radius and strength. No strength is no light.
-vec3 spot(vec3 p) { float d = distance(p.xy, uSpot.xy) / max(uSpot.z, .01); return uSpot.w * vec3(.10, 1., .30) * (smoothstep(1., .86, d) * .7 + 1.8 * smoothstep(.14, .05, abs(d - .9)) + .25 * smoothstep(1.7, 1., d)) * step(p.z, 5.); }
+uniform highp sampler2DShadow uShade; uniform vec3 uEye; uniform vec3 uSun;
 // The arcade around the machine, as seen in shiny metal: a warm ceiling, two strip lights and a coloured glow.
 vec3 room(vec3 d, float rough) {
   vec3 c = mix(vec3(.10,.07,.07), vec3(.50,.43,.38), smoothstep(-.5, .9, d.z));
@@ -67,7 +65,6 @@ void main() {
   float g = pow(max(dot(n, h), 0.), mix(90., 16., age)) * mix(2.6, .5, age);
   vec3 c = room(r, rough) * mix(f0, vec3(1.), fr * .35) * (.42 + .58 * lit);
   c += f0 * max(dot(n, uSun), 0.) * lit * (.62 + g);
-  if (uSpot.w > 0.) c += spot(vPos) * (.8 + .5 * max(n.z, 0.));
   c = max(mix(vec3(dot(c, vec3(.3, .6, .1))), c, 1. + uRich), 0.) * mix(vec3(1.), vec3(1.55, 1.08, 1.12), uRich);
   o = vec4(finish(c), 1.);
 }`;
@@ -91,6 +88,11 @@ float chase(float i) { return i < 0. ? 1. : smoothstep(.0, .25, 1. - abs(fract(i
 vec4 bright(float kind, vec3 n, vec3 v) {
   float edge = 1. - abs(dot(n, v));
   if (kind < 4.5) {                                      // clear plastic
+    if (vCol.r > 1.) return vec4(.93, .98, 1., vCol.g);     // a cut edge of it, which catches the light
+    if (vCol.r > 0.) {                                    // a big sheet, with soft slanting reflections across it
+      float x = vPos.x + vPos.z * 1.1, soft = smoothstep(-8.5, -7., x) * smoothstep(-3., -5.5, x) + .7 * smoothstep(-2.4, -1.9, x) * smoothstep(-.9, -1.6, x) + .8 * smoothstep(6., 8., x) * smoothstep(12., 10., x);
+      return vec4(.84, .94, 1., .10 + .17 * soft + .05 * smoothstep(2., 5.5, vPos.z));
+    }
     float streak = smoothstep(.35, .5, fract((vPos.x + vPos.z * .7) * .09)) * smoothstep(.75, .6, fract((vPos.x + vPos.z * .7) * .09));
     return vec4(.80, .93, 1., .07 + .10 * streak + .4 * edge * edge * edge);
   }
@@ -146,7 +148,6 @@ void main() {
     c = base * (.40 + .85 * lit + (kind > 2.5 ? .7 : 0.));
     c += room(reflect(-v, n), .35) * .05;
   }
-  if (uSpot.w > 0. && n.z > .5) c += spot(vPos);
   if (vPos.y > uFront) c *= smoothstep(-5.5, .3, vPos.z) * .92 + .08;   // the drop below the edge is dark
   o = vec4(finish(c), 1.);
 }`;
@@ -156,7 +157,7 @@ precision mediump float; void main() {}`;
 function program(gl, vs, fs) {
   const p = gl.createProgram();
   for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-    const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x);
+    const x = gl.createShader(t); if (!x) throw new Error('webgl2 lost'); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x);
   }
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || gl.getShaderInfoLog(gl.getAttachedShaders(p)[1]) || 'shader');
@@ -271,10 +272,16 @@ function lightMatrix(M) {
   return m;
 }
 
-/** look is a cabinet with its own shapes, pictures and lights (see piggies-cabinet.js); without one it is the plain machine. */
-export function createView(canvas, M = CLASSIC, look = null) {
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
-  if (!gl) return null;
+/** Give back a picture's memory once the graphics chip has it. Safari only allows so much for all of them, and is slow to notice that one is finished with. */
+const drop = c => { c.width = c.height = 0; };
+/** Throws an error that says what went wrong if the machine cannot be drawn. light uses less memory: no smoothed edges, a smaller picture and softer shadows. tidy gives memory back as soon as it can. look is a cabinet with its own shapes, pictures and lights (see piggies-cabinet.js); without one it is the plain machine. */
+export function createView(canvas, M = CLASSIC, look = null, { light = false, tidy = false } = {}) {
+  let why = '';                           // what the browser says when it will not give us a drawing surface
+  canvas.addEventListener('webglcontextcreationerror', e => { why = e.statusMessage; }, { once: true });
+  const gl = canvas.getContext('webgl2', light ? { antialias: false, alpha: false } : { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  if (!gl) throw new Error(`no webgl2 ${why}`);
+  if (gl.isContextLost()) throw new Error('webgl2 lost at start');
+  const shadow = light ? SHADOW_LIGHT : SHADOW;
   const coin = program(gl, COIN_V, COIN_F), box = program(gl, BOX_V, BOX_F);
   const coinS = program(gl, COIN_V, NONE_F), boxS = program(gl, BOX_V, NONE_F);
   const F = 4, buffer = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
@@ -315,11 +322,12 @@ export function createView(canvas, M = CLASSIC, look = null) {
   const parts = own ? look.setup({ gl, M, make, texture }) : null;
   const face = coinTexture();
   texture(0, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, face.width, face.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, face.data));
-  texture(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, look ? look.art() : machineArt()));
-  if (look) for (const [unit, art] of [[3, look.signArt(0)], [4, look.toyArt()]]) texture(unit, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, art));
+  for (const [unit, art] of look ? [[1, look.art], [3, () => look.signArt(0)], [4, look.toyArt]] : [[1, machineArt]]) {
+    const c = art(); texture(unit, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c)); if (tidy) drop(c);
+  }
   gl.activeTexture(gl.TEXTURE2);
   const depth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depth);
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, shadow, shadow);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
     [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -338,11 +346,14 @@ export function createView(canvas, M = CLASSIC, look = null) {
   gl.useProgram(coin.p); gl.uniform1f(coin.u.uRich, look ? .45 : 0);      // brighter copper under all those lights
   gl.useProgram(box.p); gl.uniform1f(box.u.uFront, look ? -M.frontY - .1 : -1e3); gl.uniform1f(box.u.uPace, 0);
   gl.enable(gl.DEPTH_TEST);
+  if (gl.isContextLost()) throw new Error('webgl2 lost while loading');
+  // Give the memory back at once when the page goes: iPhones are slow to, and refuse new pages when it runs out.
+  if (tidy) addEventListener('pagehide', e => { if (!e.persisted) gl.getExtension('WEBGL_lose_context')?.loseContext(); });
 
   /** Fit the machine between the bars at the top and bottom of the screen. */
   function resize(padTop = 0, padBottom = 0) {
     rect = canvas.getBoundingClientRect();
-    const w = rect.width, h = rect.height, dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = rect.width, h = rect.height, dpr = Math.min(devicePixelRatio || 1, light ? 1.5 : 2);
     if (!w || !h) return;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     const k = Math.max(0, Math.min(1, (w / (h - padTop - padBottom) - .55) / .5));
@@ -382,7 +393,7 @@ export function createView(canvas, M = CLASSIC, look = null) {
     return nx * z / cam.sx;
   }
 
-  /** held is a coin, or a list of them, that the physics does not know about. show is for a cabinet: { time, pace, lit, mood, toys: [[place, part], ...], glow, spot }. */
+  /** held is a coin, or a list of them, that the physics does not know about. show is for a cabinet: { time, pace, lit, mood, toys: [[place, part], ...], glow }. */
   function draw(w, held, show) {
     let n = 0;
     const put = (x, y, z, a, b, c, d, id) => {
@@ -414,13 +425,13 @@ export function createView(canvas, M = CLASSIC, look = null) {
         }
         if (b === box) gl.uniform1i(b.u.uArt, 1);
       }
-      if (own) { place(b, 0); parts.solid(b, b === box, show); }
+      if (own) { place(b, 0); parts.solid(b, b === box, show, eye); }
       gl.useProgram(c.p); gl.uniformMatrix4fv(c.u.uView, false, m);
       gl.bindVertexArray(coins); gl.drawElementsInstanced(gl.TRIANGLES, cm.ix.length, gl.UNSIGNED_SHORT, 0, n);
     };
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, SHADOW, SHADOW); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, shadow, shadow); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     scene(coinS, boxS, toLight);
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -429,7 +440,6 @@ export function createView(canvas, M = CLASSIC, look = null) {
     gl.clearColor(.05, .035, .05, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     for (const q of [box, coin]) { gl.useProgram(q.p); gl.uniform3fv(q.u.uEye, eye); }
     if (look) { gl.useProgram(box.p); gl.uniform1f(box.u.uTime, show.time); gl.uniform1f(box.u.uPace, show.pace); }
-    if (show?.spot) for (const q of [box, coin]) { gl.useProgram(q.p); gl.uniform4f(q.u.uSpot, ...show.spot); }
     scene(coin, box, view);
     if (!look) return;
     gl.useProgram(box.p); place(box, 0);
@@ -477,7 +487,8 @@ export function createView(canvas, M = CLASSIC, look = null) {
   }
   /** Show what the jackpot stands at. */
   function jackpot(n) {
-    gl.activeTexture(gl.TEXTURE3); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, look.signArt(n)); gl.generateMipmap(gl.TEXTURE_2D);
+    const c = look.signArt(n);
+    gl.activeTexture(gl.TEXTURE3); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); if (tidy) drop(c);
   }
   return { resize, aim, toScreen, slotAt, jackpot, draw, gl, parts };
 }

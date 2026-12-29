@@ -30,6 +30,7 @@ const stage = h('canvas', { class: 'tf-stage', tabindex: 0, role: 'application',
 const money = h('b'), won = h('b');
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const pot = h('button', { class: 'tf-pot tf-purse', type: 'button', onclick: change }, money);
+const tally = () => { won.textContent = total(); stubs.classList.toggle('long', won.textContent.length > 4); };      // smaller figures, so that the bar still fits a phone
 const stubs = h('div', { class: 'tf-pot tf-tickets', role: 'status' }, h('i', { html: icon('<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4zM14 6v12"/>') }), won);
 const printer = createPrinter(ticketPaper(), stubs, { onCount: n => { owing = Math.max(0, owing - n); paint(); if (!party) click(); }, onTorn: () => tune([1047, 1568], .05, .1) });
 const back = h('a', { class: 'lp-icon-btn', href: './', 'aria-label': 'Menu', html: icon('<path d="m15 5-7 7 7 7"/>') });
@@ -160,7 +161,7 @@ function celebrating(dt) {
     p.tick = p.time + TICK_S;
     p.left = Math.max(0, p.amount - Math.ceil(p.amount * Math.min(1, (p.time - WAIT_S + TICK_S) / COUNT_S)));
     view.jackpot(p.left); count(1 - p.left / p.amount);
-    p.sum.textContent = `${p.amount - p.left} tickets`; won.textContent = total();
+    p.sum.textContent = `${p.amount - p.left} tickets`; tally();
     if (!p.left) {
       p.done = p.time + HOLD_S; chime(2); rain(20); bump(stubs); p.sum.parentNode.classList.add('full');
       if (!reducedMotion()) for (let i = 0; i < 5; i++) fireworks.launch(bang);
@@ -190,7 +191,7 @@ const total = () => party ? party.total - party.left : tickets() - owing;
 function paint() {
   money.textContent = `\u00a3${(state.pot * 2 / 100).toFixed(2)}`;
   pot.setAttribute('aria-label', `${state.pot} 2ps. Get more from the change machine`); pot.classList.toggle('none', !state.pot);
-  won.textContent = total();
+  tally();
   stubs.setAttribute('aria-label', `${tickets()} tickets`);
   const say = resting ? 'rest' : !state.pot ? 'empty' : state.dropped < 3 ? 'how' : null;
   if (say === said) return;
