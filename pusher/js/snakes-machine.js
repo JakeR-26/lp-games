@@ -53,20 +53,32 @@ export function rolling(c) {
   return { x: p.x * s, y: p.y, z: p.z + 1, q: onEdge(a, c.turn) };
 }
 const FAN = .3, SLOW = 22, FAST = 46;                 // how far coins fan out from the mouth, and how fast they leave it
-const KICK = 36, DRAG = 8;                             // the backboard knocks them up to this hard to either side, and then they drag
-/** How it leaves the mouth, for createWorld's throwIn: it drops onto the shelf, or knocks against the backboard first. */
+// At the backboard a coin glances off and rolls on along the shelf, aiming up to this far back towards its own side or across the middle (it mostly topples sooner).
+// It turns to face the way it is going, slows as it rolls, and topples.
+const OUTWARD = 16, INWARD = 20, DRAG = 3.5, TURN_S = .06;
+/** How it leaves the mouth, for createWorld's throwIn. */
 export function leave(c, random) {
-  const p = rolling(c), v = SLOW + (FAST - SLOW) * random(), a = HEAD + (random() - .5) * FAN, tip = (random() - .5) * .3, way = c.slot ? Math.PI - a : a, q = onEdge(way, c.turn);
-  const x = v * Math.cos(way), y = v * Math.sin(way);
-  return { x: p.x, y: p.y, z: p.z, q: qmul([Math.cos(way) * Math.sin(tip / 2), Math.sin(way) * Math.sin(tip / 2), 0, Math.cos(tip / 2)], q), v: [x, y, 0], w: [-y, x, 0], kick: (random() + random() - 1) * KICK };
+  const p = rolling(c), v = SLOW + (FAST - SLOW) * random(), a = HEAD + (random() - .5) * FAN, tip = (random() - .5) * .2, way = c.slot ? Math.PI - a : a, q = onEdge(way, c.turn);
+  const x = v * Math.cos(way), y = v * Math.sin(way), s = c.slot ? -1 : 1;
+  return { x: p.x, y: p.y, z: p.z, q: qmul([Math.cos(way) * Math.sin(tip / 2), Math.sin(way) * Math.sin(tip / 2), 0, Math.cos(tip / 2)], q), v: [x, y, 0], w: [-y, x, 0], on: s * (random() * (OUTWARD + INWARD) - OUTWARD) * DRAG, turn: -s * a, turned: 0 };
 }
-/** Call every step with coin i and what leave gave, until it has landed: once it is down it drags and topples, rather than rolling away. */
+/** Call every step with coin i and what leave gave, until it has landed. */
 export function settle(w, i, out) {
   const p = i * 4;
   if (!out.down) {
     if (w.lin[p + 1] > 2) return;                          // still on its way to the backboard
     out.down = true;
-    if (w.pos[p + 1] > SNAKES.back - 2.2) w.lin[p] += out.kick;
+    if (w.pos[p + 1] < SNAKES.back - 2.2) out.turned = TURN_S;        // it dropped short, so there is nothing to glance off
+  }
+  if (out.turned < TURN_S) {
+    out.turned += STEP;
+    const share = STEP / TURN_S, h = out.turn * share / 2, z = Math.sin(h), c = Math.cos(h);
+    const q = qmul([0, 0, z, c], [w.rot[p], w.rot[p + 1], w.rot[p + 2], w.rot[p + 3]]), cos = Math.cos(2 * h), sin = Math.sin(2 * h), nx = w.nor[p], ny = w.nor[p + 1];
+    for (let k = 0; k < 4; k++) w.rot[p + k] = q[k];
+    w.nor[p] = nx * cos - ny * sin; w.nor[p + 1] = nx * sin + ny * cos;
+    const more = (out.on - w.lin[p]) * share * 3;
+    w.lin[p] += more; w.ang[p + 1] += more;                 // it speeds up along the shelf, rolling
+    return;
   }
   const k = 1 - DRAG * STEP;
   w.lin[p] *= k; w.lin[p + 1] *= k;
