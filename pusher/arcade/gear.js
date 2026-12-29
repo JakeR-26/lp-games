@@ -1,9 +1,12 @@
 // Things worn on top of the clothes or carried, drawn where they sit on the character (see BOX.all in person.js).
 // `at` is the part of that space an item fills, for showing it on its own in the shop.
-import { INK, blob, both, dark, dot, light, limb, line, oval, shape, star } from './ink.js';
+import { INK, blob, both, dark, dot, light, line, oval, shape, star } from './ink.js';
 
 const GOLD = '#ffc93a', PINK = '#ff9fc4', SHINE = '#fff6cf';
 const coin = (x, y, r) => oval(x, y, r, '#d98841', r, 3) + `<circle cx="${x}" cy="${y}" r="${r * .68}" fill="none" stroke="#f6bd7c" stroke-width="2"/>`;
+const PIPS = { 5: [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]] };
+/** One face of a dice, with its corner at x, y. */
+const die = (x, y, s, n) => `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${s * .2}" fill="#fff" stroke="${INK}" stroke-width="4"/>` + PIPS[n].map(([a, b]) => dot(x + s / 2 + a * s * .25, y + s / 2 + b * s * .25, s * .09, '#d1283f')).join('');
 const flower = (x, y, c, r = 6) => [0, 1, 2, 3, 4].map(i => oval(x + r * Math.cos(i * 1.257 - .3), y + r * Math.sin(i * 1.257 - .3), r * .8, c, r * .8, 2.5)).join('') + dot(x, y, r * .7, GOLD);
 
 // ---- hats: the brim sits just above the eyebrows. `covers` means nothing sticks out of the top ----
@@ -27,6 +30,15 @@ export const HATS = {
   unicorn: { art: both(shape('M74 60L70 26L98 44Z', '#fff') + blob('M80 51L78 37L90 45Z', '#ffb9d4')) + shape('M120 0L105 52Q120 60 135 52Z', '#ffd86b') + line('M113 24L125 18M109 38L130 28M107 50L133 40', '#e08a1e', 3) + flower(100, 56, '#7be0d4', 5) + flower(140, 56, '#ff86b8', 5) + flower(120, 60, '#b98cf0', 5) },
   halo: { art: `<ellipse cx="120" cy="18" rx="42" ry="11" fill="none" stroke="${INK}" stroke-width="15"/><ellipse cx="120" cy="18" rx="42" ry="11" fill="none" stroke="#ffe27a" stroke-width="8"/>` },
   crown: { covers: true, art: shape('M68 80L60 20L90 46L120 8L150 46L180 20L172 80Q120 66 68 80Z', GOLD) + line('M71 70Q120 56 169 70', '#e08a1e', 5) + both(oval(60, 20, 6, '#ff5a7d', 6, 3)) + oval(120, 9, 7, '#4fb8f0', 7, 3) + shape('M120 38L128 48L120 58L112 48Z', '#d1283f') + dot(94, 56, 4.5, '#4fb8f0') + dot(146, 56, 4.5, '#4fb8f0') },
+  santa: { covers: true, art: shape('M62 80Q70 22 122 18Q168 20 192 74Q196 90 184 92Q160 50 142 56Q172 64 178 80Z', '#e02f3f') + oval(188, 94, 12, '#fff') + shape('M56 72Q120 60 184 72V90Q120 80 56 90Z', '#fff') },
+  strawberry: { covers: true, art: shape('M60 84C56 44 88 22 120 22C152 22 184 44 180 84Q120 72 60 84Z', '#ef3d55') + [[82, 60], [100, 48], [120, 62], [140, 48], [158, 60], [74, 76], [166, 76]].map(([x, y]) => dot(x, y, 2.6, '#ffe27a', 4)).join('') + shape('M120 20L92 24L104 34L98 44L116 36L122 48L128 36L144 42L136 32L148 24Z', '#3f9e63') + line('M120 22V10', '#3f9e63', 6) },
+  chef: { covers: true, art: shape('M76 68C44 66 48 26 80 30C86 4 154 4 160 30C192 26 196 66 164 68Z', '#fff') + shape('M74 62Q120 54 166 62V84Q120 74 74 84Z', '#fff') + line('M98 40Q100 50 98 58M142 40Q140 50 142 58', '#c9d3ee', 4) },
+  frog: { covers: true, art: both(oval(84, 32, 17, '#6fc25a') + dot(84, 30, 9, '#fff') + dot(86, 31, 5, INK)) + shape('M60 84C56 46 86 30 120 30C154 30 184 46 180 84Q120 70 60 84Z', '#6fc25a') + line('M88 56Q120 72 152 56', INK) + both(dot(82, 62, 7, '#ff9fc4', 4)) },
+  sundae: { covers: true, art: shape('M60 82C64 66 82 58 120 58C158 58 176 66 180 82Q120 70 60 82Z', '#e3a357') + shape('M66 64Q58 44 82 42Q88 20 120 20Q152 20 158 42Q182 44 174 64Q160 78 148 64Q134 80 120 66Q106 80 92 64Q80 78 66 64Z', '#ffb9d4') + oval(120, 14, 10, '#e02f3f') + line('M90 46L96 52M112 34L106 40M136 36L142 42M150 50L156 46', '#7be0d4', 4) },
+  serpent: { covers: true, art: line('M70 74Q120 56 170 74', INK, 30) + line('M70 74Q120 56 170 74', '#58b868', 22) + line('M84 52Q120 36 156 52', INK, 28) + line('M84 52Q120 36 156 52', '#58b868', 20) + [[82, 70], [104, 65], [128, 65], [152, 69], [98, 46], [138, 45]].map(([x, y]) => dot(x, y, 5, '#ffd86b', 4)).join('') + line('M120 34Q126 26 132 26', INK, 24) + line('M120 34Q126 26 132 26', '#58b868', 16) + oval(140, 22, 18, '#58b868', 14) + dot(134, 17, 3.500, INK) + dot(147, 17, 3.5, INK) + line('M156 26L168 28L172 24M168 28L171 33', '#e8455c', 3) },
+  viking: { covers: true, art: both(shape('M70 62Q40 62 36 18Q58 24 88 42Z', '#fff4df')) + shape('M62 84C58 44 86 28 120 28C154 28 182 44 178 84Q120 72 62 84Z', '#aab4cc') + shape('M110 29H130V76H110Z', GOLD) + shape('M58 72Q120 58 182 72V90Q120 78 58 90Z', GOLD) + [74, 96, 144, 166].map(x => dot(x, 78 - Math.abs(120 - x) * -.04, 3, '#8a5a1c')).join('') },
+  dino: { covers: true, art: shape('M120 6L104 26H136ZM88 16L82 38L104 28ZM152 16L158 38L136 28ZM64 40L66 62L82 44ZM176 40L174 62L158 44Z', '#ff8a3c') + shape('M58 92C52 44 86 24 120 24C154 24 188 44 182 92Q170 70 120 70Q70 70 58 92Z', '#58b868') + both(dot(92, 50, 8, '#fff') + dot(94, 51, 4.500, INK)) + shape('M84 74L92 84L100 72L110 82L120 71L130 82L140 72L148 84L156 74Q120 64 84 74Z', '#fff') },
+  ufo: { covers: true, art: `<path d="M84 60L62 104H178L156 60Z" fill="#c8ff7a" opacity=".28"/>` + shape('M86 44Q88 8 120 8Q152 8 154 44Z', '#bfe8ff') + oval(120, 34, 13, '#8fd45a', 14, 3) + dot(115, 32, 3.500, INK, 5) + dot(125, 32, 3.500, INK, 5) + shape('M44 58Q62 38 120 38Q178 38 196 58Q178 78 120 78Q62 78 44 58Z', '#b9a5e8') + [66, 92, 120, 148, 174].map((x, i) => oval(x, 60 + (i % 4 ? 3 : 0), 5, ['#ffe27a', '#ff86d0', '#7be0d4', '#ff86d0', '#ffe27a'][i], 5, 2.5)).join('') },
 };
 
 // ---- round the neck ----
@@ -39,6 +51,10 @@ export const NECK = {
   pearls: { art: Array.from({ length: 9 }, (_, i) => { const t = i / 8 * 2 - 1; return oval(120 + t * 28, 188 - t * t * 18, 5.5, '#fff', 5.5, 2.5); }).join('') },
   medal: { art: line(V, INK, 12) + line(V, '#4379d8', 6) + oval(120, 214, 14, GOLD) + star(120, 214, 8, SHINE, 0) },
   chain: { art: line(V, INK, 10) + `<path d="${V}" fill="none" stroke="${GOLD}" stroke-width="5" stroke-dasharray="6 3"/>` + coin(120, 214, 16) + `<text x="120" y="221" text-anchor="middle" font-family="Arial Rounded MT Bold, Trebuchet MS, sans-serif" font-weight="900" font-size="19" fill="#6b2f17">2</text>` },
+  tie: { art: shape('M112 170H128L124 182L132 218L120 230L108 218L116 182Z', '#4379d8') + line('M112 200L128 194M110 214L130 206', '#ffd86b') },
+  lei: { art: Array.from({ length: 7 }, (_, i) => { const t = i / 6 * 2 - 1; return flower(120 + t * 32, 196 - t * t * 26, ['#ff86b8', '#fff4df', '#ffb35a'][i % 3], 5); }).join('') },
+  dice: { art: line(V, INK, 9) + line(V, '#d5dbe8', 4) + `<g transform="rotate(12 120 215)">${die(106, 201, 28, 5)}</g>` },
+  serpent: { art: line('M88 172Q120 196 152 172M146 178Q160 196 150 222', INK, 20) + line('M88 172Q120 196 152 172M146 178Q160 196 150 222', '#58b868', 12) + [[96, 178], [112, 184], [130, 183], [155, 200]].map(([x, y]) => dot(x, y, 3.5, '#ffd86b')).join('') + line('M148 236V244L144 248M148 244L152 248', '#e8455c', 3) + oval(149, 226, 11, '#58b868', 12) + dot(145, 223, 2.8, INK) + dot(154, 223, 2.8, INK) },
 };
 
 // ---- on the back. `front` is what shows over the clothes, `alone` how the shop shows it when that differs ----
@@ -54,6 +70,9 @@ export const BACK = {
   butterfly: { at: '0 108 240 160', behind: both(BUTTERFLY) },
   angel: { at: '0 112 240 124', behind: both(FEATHERS + line('M168 176Q196 152 220 150M172 192Q194 176 214 176M172 206Q186 198 200 198', '#c9d3ee', 4)) },
   jetpack: { at: '30 136 180 128', behind: both(JET) + shape('M76 176H164V216H76Z', '#8b93ab'), front: strap('#5c6480') },
+  shell: { at: '46 138 148 124', behind: shape('M120 146Q182 146 184 202Q182 254 120 254Q58 254 56 202Q58 146 120 146Z', '#4d8f4a') + shape('M120 172L148 186V216L120 232L92 216V186Z', '#7fbf5a') + line('M120 172V148M148 186L172 172M148 216L172 230M120 232V252M92 216L68 230M92 186L68 172', '#2f6636', 4), front: strap('#2f6636') },
+  batwings: { at: '-4 92 248 156', behind: both(shape('M144 188Q160 120 212 100Q214 116 238 126Q228 142 236 162Q216 162 212 184Q194 178 184 202Q170 194 146 214Z', '#7a35c8') + line('M150 186Q176 132 210 106M152 192Q190 156 232 160M152 198Q178 178 210 182', '#4a1488', 4)) },
+  rainbow: { at: '34 156 172 148', behind: shape('M92 168Q120 160 148 168L196 290Q174 300 158 288Q140 302 120 290Q100 302 82 288Q66 300 44 290Z', '#e8455c') + ['#ff8a3c', '#ffd23f', '#58b868', '#4fb8f0', '#8a5cc9'].map((c, i) => blob(`M${95 + i * 5} 170H${145 - i * 5}L${184 - i * 13} 288Q120 294 ${56 + i * 13} 288Z`, c)).join('') + line('M92 168L44 290M148 168L196 290', INK), front: line('M97 171Q120 186 143 171', INK, 11) + line('M97 171Q120 186 143 171', '#ffd23f', 5) + star(120, 180, 9, '#fff', 3) },
 };
 
 // ---- in the hand at 72, 232. Drawn before the hand, so the hand closes over it ----
@@ -68,6 +87,12 @@ export const HOLD = {
   pennies: { at: '26 226 92 76', art: coin(58, 254, 9) + coin(72, 251, 9) + coin(86, 254, 9) + shape('M46 256H98L92 292H52Z', '#4fb8f0') + line('M48 264H96', '#fff', 4) + `<path d="M48 256Q72 206 96 256" fill="none" stroke="${INK}" stroke-width="4"/>` },
   teddy: { at: '26 218 92 98', art: oval(56, 296, 9, '#c98a4e') + oval(88, 296, 9, '#c98a4e') + oval(72, 282, 19, '#c98a4e', 18) + dot(72, 284, 10, '#f3d3a4') + oval(56, 242, 8, '#c98a4e') + oval(88, 242, 8, '#c98a4e') + oval(72, 254, 20, '#c98a4e', 17) + dot(72, 260, 8, '#f3d3a4', 6) + dot(65, 252, 2.8, INK) + dot(79, 252, 2.8, INK) + dot(72, 258, 3, INK, 2) },
   trophy: { at: '6 150 100 104', art: line('M30 176Q14 178 22 196Q28 204 38 202M74 176Q90 178 82 196Q76 204 66 202', INK, 10) + line('M30 176Q14 178 22 196Q28 204 38 202M74 176Q90 178 82 196Q76 204 66 202', GOLD, 4) + shape('M28 164H76Q78 206 52 212Q26 206 28 164Z', GOLD) + shape('M46 210H60L66 236H40Z', GOLD) + shape('M34 234H72V246H34Z', '#6b3a22') + star(52, 184, 11, SHINE, 0) },
+  flowers: { at: '6 158 88 92', art: line('M76 242L36 196M76 242L52 188M76 242L68 190', '#3f9e63', 4) + flower(34, 192, '#ff86b8', 8) + flower(68, 184, '#b98cf0', 8) + flower(51, 174, '#ffb35a', 8) + shape('M44 212L82 204L80 246H70Z', '#fff4df') },
+  die: { at: '18 224 88 88', art: `<g transform="rotate(-10 62 266)">${die(32, 238, 56, 5)}</g>` },
+  sword: { at: '0 128 96 126', art: line('M76 240L26 148', INK, 20) + line('M76 240L26 148', '#7be0d4', 12) + line('M70 226L30 154', '#d6fff9', 3) + line('M50 224L84 206', INK, 14) + line('M50 224L84 206', '#ff8a3c', 6) },
+  ladder: { at: '0 142 106 176', art: `<g transform="rotate(-8 60 230)">${line('M44 150V310M76 150V310M44 170H76M44 194H76M44 218H76M44 242H76M44 266H76M44 290H76', INK, 11)}${line('M44 150V310M76 150V310M44 170H76M44 194H76M44 218H76M44 242H76M44 266H76M44 290H76', '#ffb347', 4)}</g>` },
+  umbrella: { at: '-28 60 128 190', art: line('M74 240L42 100', INK, 8) + line('M74 240L42 100', '#fff4df', 3) + shape('M-16 128Q-18 74 32 72Q80 74 98 106Q86 100 78 112Q64 98 52 116Q34 100 24 122Q6 108 -16 128Z', '#ff5a9d') + line('M34 74Q18 92 24 120M34 74Q50 90 52 114', '#ffc1da', 4) + oval(31, 70, 4, GOLD, 4, 3) },
+  mic: { at: '14 168 84 84', art: line('M76 242L54 206', INK, 18) + line('M76 242L54 206', '#5a3cc0', 10) + oval(46, 192, 17, '#d5dbe8') + line('M34 188L56 198M38 180L60 190M40 204L52 180', '#8b93ab', 3) + star(24, 178, 6, SHINE, 0) },
 };
 
 // ---- shoes: the left one, standing on y = 322. `c` is the shoe colour ----
@@ -79,21 +104,9 @@ export const SHOES = {
   slippers: () => shape('M92 306Q82 286 90 284Q98 286 98 304ZM104 304Q104 284 112 286Q116 292 110 306Z', '#fff') + shape('M82 322Q80 302 100 301Q118 302 118 322Z', '#fff') + dot(93, 312, 2.4, INK) + dot(107, 312, 2.4, INK) + dot(100, 316, 3, '#ff86b8', 2.2),
   skates: c => shape('M85 314Q83 300 92 298V282H117V314Z', '#fff') + lace(290, c) + lace(297, c) + line('M84 314H118', INK, 7) + line('M86 314H116', c, 3) + oval(92, 321, 5.5, c, 5.5, 3) + oval(110, 321, 5.5, c, 5.5, 3),
   winged: () => shape('M88 304Q66 300 64 284Q76 288 80 284Q86 288 94 296Z', '#fff') + shape('M86 322Q84 304 98 302H112Q116 304 116 322Z', GOLD) + blob('M87 317H115V321H87Z', '#fff') + star(101, 310, 5, SHINE, 0),
-};
-
-// ---- at the character's side, standing on y = 324 and looking towards them ----
-const eye = (x, y, r = 3) => dot(x, y, r, INK) + dot(x + r * .35, y - r * .35, r * .35, '#fff');
-const feet = (xs, c) => xs.map(x => limb(`M${x} 310V320`, c, 6)).join('');
-const ear = (d, c) => shape(d, c);
-const pig = (c, snout) => line('M12 300Q0 296 4 288Q10 284 10 292', INK, 4) + feet([20, 30, 44, 54], c) + oval(36, 302, 26, c, 17) + ear('M44 284L42 268L56 276ZM66 284L70 268L58 275Z', dark(c)) + oval(56, 290, 17, c, 15) + oval(62, 294, 8, snout, 6, 3) + dot(59.500, 294, 1.5, INK) + dot(64.500, 294, 1.5, INK) + eye(50, 287) + eye(65, 285);
-export const PALS = {
-  none: {},
-  duck: { at: '0 256 84 76', art: oval(34, 306, 24, '#ffd23f', 16) + shape('M60 286L76 291L60 298Z', '#ff8a3c') + oval(52, 286, 15, '#ffd23f', 14) + eye(56, 282) + line('M20 304Q30 314 40 304', '#e09a1a', 4) },
-  tortoise: { at: '0 256 88 76', art: feet([18, 52], '#8fbf5a') + oval(70, 300, 11, '#8fbf5a', 10) + eye(73, 297, 2.5) + shape('M8 312Q10 278 36 278Q62 278 64 312Z', '#4d8f4a') + line('M24 310L28 292H44L48 310M28 292L22 284M44 292L50 284', '#2f6636', 3.5) },
-  cat: { at: '-4 250 88 82', art: line('M14 316Q-8 306 6 284', INK, 13) + line('M14 316Q-8 306 6 284', '#f09a3e', 5) + shape('M14 323Q12 292 34 290Q56 292 54 323Z', '#f09a3e') + ear('M26 272L24 252L40 262ZM56 272L60 252L44 262Z', '#f09a3e') + oval(42, 276, 19, '#f09a3e', 16) + eye(36, 274) + eye(50, 274) + shape('M41 280H47L44 284Z', '#ff86b8') + line('M22 278L12 276M22 283L12 285', INK, 2.5) + line('M38 262V268M46 262V268', '#b9621c', 3) },
-  dog: { at: '-2 250 88 82', art: line('M10 310Q-2 300 4 290', INK, 12) + line('M10 310Q-2 300 4 290', '#fff4df', 5) + shape('M12 323Q10 292 34 290Q58 292 56 323Z', '#fff4df') + oval(44, 276, 20, '#fff4df', 17) + shape('M28 264Q14 262 16 282Q20 294 28 284ZM60 264Q74 262 72 282Q68 294 60 284Z', '#9c5a32') + dot(53, 272, 7.5, '#9c5a32') + eye(37, 273) + eye(53, 273) + dot(46, 281, 4.500, INK, 3.5) + shape('M43 287H50Q50 295 46.500 295Q43 295 43 287Z', '#ff7a92') },
-  piglet: { at: '-4 254 86 78', art: pig(PINK, '#ffc9dd') },
-  robot: { at: '-2 236 84 96', art: line('M40 262V248', INK, 5) + oval(40, 245, 5, '#ff5a7d', 5, 3) + feet([28, 52], '#8b93ab') + shape('M20 290H60V314H20Z', '#aab4cc') + line('M20 298L8 306M60 298L72 292', INK, 7) + shape('M16 262H64V290H16Z', '#d5dbe8') + shape('M22 268H58V284H22Z', '#22304f') + dot(32, 276, 4, '#7be0d4') + dot(48, 276, 4, '#7be0d4') + dot(32, 302, 3.5, '#ff5a7d') + dot(42, 302, 3.500, GOLD) },
-  dragon: { at: '-14 232 100 100', art: line('M16 314Q-8 312 -4 290', INK, 13) + line('M16 314Q-8 312 -4 290', '#58b868', 5) + shape('M-4 292L-12 282L4 282Z', '#ff8a3c') + shape('M22 296Q0 288 -4 262Q12 268 18 262Q24 272 32 276Z', '#ff8a3c') + shape('M14 323Q12 290 36 288Q60 290 58 323Z', '#58b868') + blob('M28 321Q28 298 40 298Q52 300 52 321Z', '#d9f0a8') + shape('M34 258L30 240L44 252ZM54 256L62 240L64 258Z', '#fff4df') + oval(48, 270, 21, '#58b868', 17) + oval(58, 277, 11, '#7fd08a', 8, 3) + dot(56, 275, 1.6, INK) + dot(62, 275, 1.6, INK) + eye(42, 265, 3.500) + eye(57, 263, 3.500) },
-  goldpig: { at: '-6 244 92 88', art: pig(GOLD, '#ffe9a8') + star(12, 266, 8, SHINE, 0) + star(76, 262, 5, SHINE, 0) + line('M22 296Q28 290 36 291', SHINE, 4) },
+  socks: c => shape('M88 304V262H116V304Z', '#fff') + [268, 280, 292].map(y => blob(`M90 ${y}H114V${y + 6}H90Z`, c)).join('') + shape('M86 322Q84 304 98 302H112Q116 304 116 322Z', c) + blob('M87 317H115V321H87Z', '#fff4df'),
+  flippers: c => shape('M96 300H116L116 314Q112 326 84 326Q66 328 60 318Q78 314 96 300Z', c) + line('M102 308Q92 318 74 320M108 312Q100 320 90 322', dark(c), 3),
+  piggy: () => shape('M86 308L82 294L95 302ZM114 308L117 294L105 302Z', '#ff8db8') + shape('M82 322Q80 302 100 301Q118 302 118 322Z', PINK) + dot(92, 310, 2.4, INK) + dot(109, 310, 2.4, INK) + oval(100, 316, 7, '#ffc9dd', 4.500, 2.5) + dot(98, 316, 1.2, INK) + dot(102, 316, 1.2, INK),
+  western: c => shape('M80 322Q82 306 93 302L90 270Q104 278 118 270L117 322H104L102 317L98 322Z', c) + line('M98 282Q104 292 110 282M100 294H110', GOLD, 3),
+  rocket: () => shape('M90 322L94 336L100 326L106 338L112 322Z', '#ff8a3c') + blob('M97 322L101 330L106 322Z', '#ffe27a') + shape('M84 320Q82 304 92 300V280H117V320Z', '#d5dbe8') + shape('M84 306L72 322L86 320Z', '#e8455c') + line('M93 288H115', '#e8455c', 6) + dot(104, 304, 4.500, '#4fb8f0'),
 };

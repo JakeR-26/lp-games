@@ -29,9 +29,10 @@ export function showCreator(root, { go }) {
   function tryOn(slot, id) {
     trying = { slot, id };
     const item = SLOTS[slot].find(x => x.id === id), short = item.tickets - tickets();
+    const say = item.needs ? `Win ${item.needs.map(n => SLOTS[slot].find(x => x.id === n).name).join(' and ')} first` : short > 0 ? `${count(short)} to go` : count(item.tickets);
     me.innerHTML = person({ ...look, [slot]: id }); hop(me);
-    bar.replaceChildren(h('p', {}, h('b', {}, item.name), short > 0 ? `${count(short)} to go` : count(item.tickets)),
-      h('button', { class: 'lp-btn primary', type: 'button', disabled: short > 0, onclick: buy }, 'Unlock'));
+    bar.replaceChildren(h('p', {}, h('b', {}, item.name), say),
+      item.needs ? '' : h('button', { class: 'lp-btn primary', type: 'button', disabled: short > 0, onclick: buy }, 'Unlock'));
     bar.hidden = false;
     // The bar takes some of the room, so keep the chosen picture in sight.
     options.querySelector(`[data-slot="${slot}"] :checked`)?.parentElement.scrollIntoView({ block: 'nearest' });
@@ -70,9 +71,9 @@ export function showCreator(root, { go }) {
   function fill() {
     options.replaceChildren(...tab.groups.map(g => h('fieldset', { 'data-slot': g.slot, class: g.box ? 'ar-styles' : 'ar-colours' }, h('legend', {}, g.name),
       h('div', {}, SLOTS[g.slot].map(x => { const open = isOpen(g.slot, x.id); return h('label', { title: x.name, class: g.box === 'side' && 'whole' },
-        h('input', { type: 'radio', name: `ar-${g.slot}`, value: x.id, checked: look[g.slot] === x.id, 'aria-label': open ? x.name : `${x.name}, locked, ${count(x.tickets)}`,
+        h('input', { type: 'radio', name: `ar-${g.slot}`, value: x.id, checked: look[g.slot] === x.id, 'aria-label': open ? x.name : `${x.name}, locked${x.needs ? '' : `, ${count(x.tickets)}`}`,
           onchange: () => pick(g.slot, x.id) }),
-        !open && h('em', { html: `${LOCK}${x.tickets}` }),
+        !open && h('em', { html: LOCK + (x.tickets ?? '') }),
         h('span', { style: x.colour && `background:${x.colour}` })); })))));
     pictures();
   }

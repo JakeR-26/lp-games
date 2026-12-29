@@ -172,7 +172,7 @@ PIGGIES does, and shares the pot.
 | File (`pusher/arcade/`) | What it does |
 |---|---|
 | `wardrobe.js` | `SLOTS` (every choice), `TABS` (how the creator groups them), prices (`tickets` on an item), `isOpen(slot, id)`, `unlock(slot, id)`, `getLook()`, `saveLook(look)`, `randomLook()`. Ids are saved on phones: never rename one |
-| `person.js`, `gear.js`, `ink.js` | `person(look, box) -> SVG text`, no DOM. `box` crops it to one of `BOX`. `person.js` draws the body, hair and clothes; `gear.js` hats, shoes and whatever is carried; `ink.js` holds the pens. Use it wherever the character appears |
+| `person.js`, `hair.js`, `gear.js`, `pals.js`, `toys.js`, `ink.js` | `person(look, box) -> SVG text`, no DOM. `box` crops it to one of `BOX`. `person.js` draws the body, face and clothes; `gear.js` hats, shoes and whatever is carried; `pals.js` what stands at the side; `toys.js` the stuffed toys BP and LP. An item with `needs: [ids]` in `wardrobe.js` is not sold: it opens when all of those are owned, as BP and LP together does; `ink.js` holds the pens. Use it wherever the character appears |
 | `moves.js` | `hop(el)`, `wave(el)`, `blinking(el) -> stop()` |
 | `prizes.js`, `shop.js` | the ticket shop. `PRIZES` is every prize, `prizeArt(prize)` its picture. Prizes only for the shelf are in `SHELF` in `wardrobe.js`; anything in the `hold`, `back` and `pal` slots is a prize too, owned once for both the shop and the creator |
 | `menu.js`, `creator.js`, `main.js` | the other screens and the routes `#/`, `#/character` and `#/shop`. `MODES` in `menu.js` lists the ways to play |
