@@ -5,8 +5,8 @@ import { h, dialog, reducedMotion } from '../../shared/ui.js';
 import { load, save, update, settings, buzz } from '../../shared/store.js';
 import { tickets, addTickets } from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
-import { SNAKES, putIn, rollOn, rolling, leave, landed, onSpot } from './snakes-machine.js';
-import { JACKPOT, SPOT, SHOWER, takeTurn, spotAt } from './snakes-rules.js';
+import { SNAKES, putIn, rollOn, rolling, leave, settle, landed, onSpot } from './snakes-machine.js';
+import { JACKPOT, SPOT, SHOWER, cellOf, takeTurn, spotAt } from './snakes-rules.js';
 import { createView } from './view.js';
 import { CABINET, CHIP, SPIN_S } from './snakes-cabinet.js';
 import { TILES, tile, squareAt, chip, ticketPaper } from './snakes-art.js';
@@ -41,11 +41,11 @@ root.append(stage, printer.el, pops, bar, note, sky, prize);
 
 let physics, world, view, state, frame = 0, last = 0, owed = 0, touched = 0, resting = false, dirty = false, saved = 0, said = null, picked = -1, party = null;
 let owing = 0, raining = 0, drip = 0, flash = 0;   // owing: tickets won but still to come out of the printer
-let go = null, dice = { n: 6, since: 99 }, light = [0, 0], trail = [];   // go: the turn being shown. light: where the lit square is, across and up the board
+let go = null, dice = { n: 6, since: 99 }, light = 1, trail = [];   // go: the turn being shown. light: the lit square
 const ready = [0, 0];                    // when each slot takes its next coin
 const toys = new Map();                  // the prizes in the machine: which coin place, and { chip } or { bundle }
 const rollers = [];                      // coins on the way down the channels
-const above = new Map();                 // coins rolling across the shelf that have not fallen over yet, and when to give up on them
+const above = new Map();                 // coins rolling across the shelf that have not fallen over yet: how each came out, and when to give up on it
 
 function paintSound() {
   const on = settings.get('sound');
@@ -68,7 +68,7 @@ function build() {
   world.onWin = i => { if (toys.has(i)) { wonToy(i); return; } above.delete(i); state.pot++; dirty = true; win(0); buzz(12); paint(); bump(pot); };
   world.onLost = i => { if (toys.has(i)) wonToy(i); else above.delete(i); };
   world.onHit = clink;
-  go = null; trail = []; light = squareAt(state.square); view.jackpot(state.jackpot); words();
+  go = null; trail = []; light = state.square; view.jackpot(state.jackpot); words();
 }
 function addToy(toy, x, y, z, q) {
   const s = toy.chip ? CHIP : BUNDLE, i = world.add(x, y, z, q, s.r, s.h);
@@ -163,10 +163,16 @@ function throwDice() {
   dice = { n: roll, since: 0 }; words(['ROLLING', '. . .'], turn.from); rattle();
 }
 const rattle = () => tune([330, 262, 349, 247, 311, 220, 262], .13, .12);
-function moveTo(n) { go.square = n; light = squareAt(n); trail.push({ at: light, age: 0 }); }
+function moveTo(n) { go.square = n; light = n; trail.push({ n, age: 0 }); }
+/** The squares a snake or ladder passes over, in order. */
+function squaresBetween(from, to) {
+  const [a, b] = [cellOf(from), cellOf(to)], steps = Math.abs(b[1] - a[1]) * 2, list = [];
+  for (let k = 0; k <= steps; k++) { const r = Math.round(a[1] + (b[1] - a[1]) * k / steps), c = Math.round(a[0] + (b[0] - a[0]) * k / steps), n = r * 10 + (r % 2 ? 9 - c : c) + 1; if (n !== list.at(-1)) list.push(n); }
+  return list;
+}
 const EVENTS = {
   tickets: t => { printer.print(t.n); show(`+${t.n}`, t.doubled ? 'tickets, doubled!' : t.n === 1 ? 'ticket' : 'tickets'); tune([523, 659, 784, 1047]); return ['TICKETS', `+${t.n}`, '#ffd25e']; },
-  jackpot: t => { view.jackpot(state.jackpot); show(`+${t.n}`, 'on the jackpot'); tune([784, 988, 1175, 1568], .08); return ['JACKPOT', `+${t.n}`, '#ff7a80']; },
+  jackpot: () => { view.jackpot(state.jackpot); show('Pot bonus!', 'the jackpot goes up'); tune([784, 988, 1175, 1568], .08); return ['POT', 'BONUS', '#ff7a80']; },
   again: () => { show('Roll again!', ''); tune([659, 880, 1175]); return ['ROLL', 'AGAIN', '#7fd4ff']; },
   shower: () => { rain(SHOWER, 'Coin shower!'); return ['COIN', 'SHOWER', '#6ff5e0']; },
   double: () => { show('x2', 'your next ticket square'); tune([523, 784, 1047, 1568], .09); return ['NEXT TICKETS', 'x2', '#d59bff']; },
@@ -184,12 +190,11 @@ function playTurn(dt) {
   if (go.stage === 'walk') {
     while (go.done < t.path.length && go.time >= go.done * STEP_S) { moveTo(t.path[go.done]); go.done++; words(['YOU ROLLED', t.roll], go.square); tune([523 * 2 ** (go.done * 2 / 12)], 0, .12); }
     if (go.time < t.path.length * STEP_S + .15) return;
-    if (t.jump) { const up = t.jump > go.square; words(up ? ['LADDER', 'UP!', '#8dff9a'] : ['OH NO!', 'SNAKE', '#ff7a80'], go.square); tune(up ? [523, 587, 659, 784, 880, 1047, 1175, 1319] : [880, 784, 698, 587, 523, 440, 392, 330], .09, .16); go.a = light; go.b = squareAt(t.jump); buzz(up ? 30 : [30, 40, 60]); next('jump'); } else next('land');
+    if (t.jump) { const up = t.jump > go.square; words(up ? ['LADDER', 'UP!', '#8dff9a'] : ['OH NO!', 'SNAKE', '#ff7a80'], go.square); tune(up ? [523, 587, 659, 784, 880, 1047, 1175, 1319] : [880, 784, 698, 587, 523, 440, 392, 330], .09, .16); go.way = squaresBetween(go.square, t.jump); buzz(up ? 30 : [30, 40, 60]); next('jump'); } else next('land');
   }
   if (go.stage === 'jump') {
-    const k = Math.min(1, go.time / JUMP_S), e = k * k * (3 - 2 * k), wave = t.jump < go.square ? Math.sin(k * 14) * .5 * (1 - k) : 0;
-    light = go.a.map((v, i) => v + (go.b[i] - v) * e); light[0] += wave;
-    trail.push({ at: light, age: .15 });
+    const k = Math.min(1, go.time / JUMP_S), n = go.way[Math.round(k * k * (3 - 2 * k) * (go.way.length - 1))];
+    if (n !== light) { light = n; trail.push({ n, age: 0 }); }
     if (k < 1) return;
     moveTo(t.jump); next('land');
   }
@@ -198,7 +203,7 @@ function playTurn(dt) {
       go.landed = true;
       if (t.won) { const { before } = go; go = null; celebrate(t.won, before + t.won); return; }
       words(t.kind ? EVENTS[t.kind](t) : null, go.square);
-      if (t.kind) { const [x, s] = light; pop([x, SNAKES.back + s * Math.sin(SNAKES.lean) - 1, SNAKES.lipZ + s * Math.cos(SNAKES.lean) + 1], t.kind === 'tickets' || t.kind === 'jackpot' ? `+${t.n}` : '\u2605'); }
+      if (t.kind) { const [x, s] = squareAt(light); pop([x, SNAKES.back + s * Math.sin(SNAKES.lean) - 1, SNAKES.lipZ + s * Math.cos(SNAKES.lean) + 1], t.kind === 'tickets' ? `+${t.n}` : t.kind === 'jackpot' ? 'Pot bonus!' : '\u2605'); }
     }
     if (go.time < (t.kind ? HOLD * 1.5 : HOLD / 2)) return;
     go = null; words();
@@ -234,7 +239,7 @@ function celebrating(dt) {
 }
 function endParty() {
   if (!party) return;
-  party = null; prize.replaceChildren(); light = squareAt(state.square); trail = []; view.jackpot(state.jackpot); words(); paint();
+  party = null; prize.replaceChildren(); light = state.square; trail = []; view.jackpot(state.jackpot); words(); paint();
 }
 /** The tickets to show: what has been won, less what is still being counted out. */
 const total = () => party ? party.total - party.left : tickets() - owing;
@@ -264,12 +269,12 @@ function step() {
     const c = rollers[k];
     if (!rollOn(c, STEP)) { k++; continue; }
     rollers.splice(k, 1);
-    const i = world.throwIn(leave(c, Math.random));
-    if (i < 0) state.pot++; else above.set(i, world.time + LATE_S);
+    const out = leave(c, Math.random), i = world.throwIn(out);
+    if (i < 0) state.pot++; else above.set(i, { ...out, late: world.time + LATE_S });
   }
   world.step();
-  for (const [i, late] of above) {
-    if (!landed(world, i)) { if (world.time > late) above.delete(i); continue; }
+  for (const [i, out] of above) {
+    if (!landed(world, i)) { if (world.time > out.late) above.delete(i); else settle(world, i, out); continue; }
     above.delete(i);
     if (onSpot(world, i, world.time)) hitSpot(i);
   }
@@ -281,7 +286,7 @@ function hitSpot(i) {
 
 async function openMenu() {
   const line = (a, b) => h('p', { class: 'tf-stats' }, `${a}: ${b}`);
-  const sample = { tickets: { kind: 'tickets', n: 10 }, jackpot: { kind: 'jackpot', n: 50 } };
+  const sample = { tickets: { kind: 'tickets', n: 10 } };
   const key = h('div', { class: 'sl-key' }, Object.entries(TILES).map(([kind, { face, name }]) => h('div', {}, picture(54, 38, g => {
     slab(g, 0, 0, 108, 76, 14); g.fillStyle = fade(g, 0, 0, 0, 76, ...face); g.fill(); g.translate(54, 38); g.scale(.53, .53); tile(g, sample[kind] ?? { kind });
   }), name)));
@@ -305,12 +310,11 @@ function draw() {
   scene.time = t; scene.glow = picked; scene.dice = dice;
   scene.toys = [...toys].map(([i, x]) => [i, x.chip ? 0 : 1 + x.bundle]);
   scene.spot = [spotAt(world.time), SPOT.y, SPOT.r * (1 + flash * .5), 1.7 + .3 * Math.sin(t * 5) + flash * 4];
-  if (party) for (let k = 0; k < 25; k++) { const n = (Math.floor(party.time * 24) + k * 4) % 100 + 1; lamps.push([...squareAt(n), ...[[1, .3, .3], [1, .85, .2], [.3, 1, .5], [.3, .7, 1]][k % 4], .75]); }
+  if (party) for (let k = 0; k < 25; k++) { const n = (Math.floor(party.time * 24) + k * 4) % 100 + 1; lamps.push([n, ...[[1, .3, .3], [1, .85, .2], [.3, 1, .5], [.3, .7, 1]][k % 4], .75]); }
   else {
-    for (const x of trail) lamps.push([...x.at, .5, 1, .6, .55 * (1 - x.age / .7)]);
-    lamps.push([spotAt(world.time), .65, .3, 1, .5, .5 + flash * .5]);          // and over the light, on the strip above it
+    for (const x of trail) if (x.n !== light) lamps.push([x.n, .5, 1, .6, .6 * (1 - x.age / .7)]);
     const beat = .5 + .5 * Math.sin(t * 5);
-    for (let k = 0; k < 2; k++) lamps.push([...light, 1, .95, .45, .7 + .3 * beat]);
+    lamps.push([light, 1, .9, .5, .8 + .2 * beat]);
   }
   scene.lamps = lamps;
   extra.length = 0;

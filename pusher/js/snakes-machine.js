@@ -1,7 +1,7 @@
 // The Snakes and Ladders machine: everything about its shape, so the physics, the picture and the rules agree.
-// A coin goes in a slot beside the pile, on either side, rolls down a channel along the side of the machine, turns the
-// corner at the back and rolls out across the moving shelf. If it falls over on the spot of light, the dice is thrown.
-import { M } from './physics.js';
+// A coin goes in a slot beside the pile, on either side, rolls down a straight channel towards the
+// backboard and drops onto the back of the moving shelf. If it falls over on the spot of light, the dice is thrown.
+import { M, STEP } from './physics.js';
 import { SPOT, spotAt } from './snakes-rules.js';
 
 const lean = 40 * Math.PI / 180;       // the backboard lies back to face the player
@@ -24,19 +24,13 @@ SNAKES.frame = { points: [[15.5, 5, 6], [14.2, top.y, top.z], [0, top.y, top.z],
 
 // ---- the channels ----
 // Coins on the way down a channel are not in the physics: they roll along a set path one behind another, so nothing can jam.
-const X = SNAKES.halfW + 1.7, MOUTH = 3.1;                 // how far out the channels are, and how high their mouths
-const BEND = 1.9, BACK_Y = 19.35;                       // the corner's radius, and how far back coins roll across the shelf
-export const CHANNEL = { x: X, slotY: 5.6, slotZ: 4.4, bend: BEND, backY: BACK_Y, mouth: MOUTH };
-const RUN = BACK_Y - BEND - CHANNEL.slotY, TURN = BEND * Math.PI / 2, OUT = X - BEND - (SNAKES.halfW - 1.15);
-export const PATH = RUN + TURN + OUT;
-const drop = d => MOUTH + (CHANNEL.slotZ - MOUTH) * Math.max(0, 1 - d / PATH) ** 1.25;     // the floor of the channel, levelling out at the end
+// Each is one straight line from the slot to its mouth over the back of the shelf, pointing in a little towards the middle.
+const FROM = { x: 13.1, y: 5.6, z: 4.7 }, MOUTH = { x: 7.3, y: 16.2, z: 3.3 };        // the channel's floor at each end, on the right
+const HEAD = Math.atan2(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
+export const PATH = Math.hypot(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
+const drop = d => MOUTH.z + (FROM.z - MOUTH.z) * Math.max(0, 1 - d / PATH) ** 1.25;     // levelling out at the end
 /** The left channel's floor this far along: { x, y, z }, and which way it is going across the floor. */
-export function along(d) {
-  const z = drop(d);
-  if (d < RUN) return { x: -X, y: CHANNEL.slotY + d, z, a: Math.PI / 2 };
-  const t = Math.min(1, (d - RUN) / TURN) * Math.PI / 2, on = Math.max(0, d - RUN - TURN);
-  return { x: -X + BEND * (1 - Math.cos(t)) + on, y: BACK_Y - BEND + BEND * Math.sin(t), z, a: Math.PI / 2 - t };
-}
+export const along = d => ({ x: d * Math.cos(HEAD) - FROM.x, y: FROM.y + d * Math.sin(HEAD), z: drop(d), a: HEAD });
 const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 /** A coin on its edge, heading along angle a across the floor and rolled round by r. */
 export function onEdge(a, r) {
@@ -58,10 +52,26 @@ export function rolling(c) {
   const p = along(c.d), s = c.slot ? -1 : 1, a = c.slot ? Math.PI - p.a : p.a;
   return { x: p.x * s, y: p.y, z: p.z + 1, q: onEdge(a, c.turn) };
 }
-/** How it leaves the mouth, for createWorld's throwIn. Some have lost more speed than others, and none goes quite straight or quite upright. */
+const FAN = .3, SLOW = 22, FAST = 46;                 // how far coins fan out from the mouth, and how fast they leave it
+const KICK = 36, DRAG = 8;                             // the backboard knocks them up to this hard to either side, and then they drag
+/** How it leaves the mouth, for createWorld's throwIn: it drops onto the shelf, or knocks against the backboard first. */
 export function leave(c, random) {
-  const p = rolling(c), s = c.slot ? -1 : 1, v = 14 + 32 * random(), off = (random() - .5) * .25, tip = (random() - .5) * .2;
-  return { x: p.x, y: p.y, z: p.z, q: qmul([Math.sin(tip / 2), 0, 0, Math.cos(tip / 2)], p.q), v: [s * v * Math.cos(off), v * Math.sin(off), 0], w: [0, s * v, 0] };
+  const p = rolling(c), v = SLOW + (FAST - SLOW) * random(), a = HEAD + (random() - .5) * FAN, tip = (random() - .5) * .3, way = c.slot ? Math.PI - a : a, q = onEdge(way, c.turn);
+  const x = v * Math.cos(way), y = v * Math.sin(way);
+  return { x: p.x, y: p.y, z: p.z, q: qmul([Math.cos(way) * Math.sin(tip / 2), Math.sin(way) * Math.sin(tip / 2), 0, Math.cos(tip / 2)], q), v: [x, y, 0], w: [-y, x, 0], kick: (random() + random() - 1) * KICK };
+}
+/** Call every step with coin i and what leave gave, until it has landed: once it is down it drags and topples, rather than rolling away. */
+export function settle(w, i, out) {
+  const p = i * 4;
+  if (!out.down) {
+    if (w.lin[p + 1] > 2) return;                          // still on its way to the backboard
+    out.down = true;
+    if (w.pos[p + 1] > SNAKES.back - 2.2) w.lin[p] += out.kick;
+  }
+  const k = 1 - DRAG * STEP;
+  w.lin[p] *= k; w.lin[p + 1] *= k;
+  const n = w.ang[p] * w.nor[p] + w.ang[p + 1] * w.nor[p + 1] + w.ang[p + 2] * w.nor[p + 2];      // its spin as a wheel: that is what keeps it up
+  for (let a = 0; a < 3; a++) w.ang[p + a] -= n * (1 - k) * w.nor[p + a];
 }
 
 /** Has coin i fallen over and come to rest, for the first time since it came in? This is the moment that counts for the lit spot. */

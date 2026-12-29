@@ -1,10 +1,10 @@
 // The Snakes and Ladders cabinet: its shapes, and which picture goes on each. view.js draws it, with the dice and the lit squares drawn from here.
 import { mesher, norm, cross } from './view.js';
 import { METAL, LIT, CLEAR, GLOSS, NEON, PRINT, BACKDROP, LAMP, dome, halo, disc, bundles } from './kit.js';
-import { SNAKES, CHANNEL, PATH, along, onBack } from './snakes-machine.js';
-import { PART, TOY, HALF_SQUARE, boardArt, signArt, displayArt, toyArt } from './snakes-art.js';
+import { SNAKES, PATH, along, onBack } from './snakes-machine.js';
+import { PART, TOY, HALF_SQUARE, squareAt, tileAt, boardArt, signArt, displayArt, toyArt } from './snakes-art.js';
 
-const GREEN = [.004, .155, .065], DEEP = [.004, .06, .032], NIGHT = [.004, .025, .015], GOLD = [1, .62, .12], STEEL = [.26, .36, .33], RED = [.62, .02, .04], NONE = [0, 0, 0];
+const GREEN = [.004, .155, .065], DEEP = [.004, .06, .032], NIGHT = [.004, .025, .015], GOLD = [1, .62, .12], STEEL = [.26, .36, .33], RED = [.62, .02, .04], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
 export const CHIP = { r: 1.7, h: .2 };               // the free roll chip, as the physics sees it
 const FROM = 1.7;                                      // the start of a channel is hidden in the slot's box
 const BW = SNAKES.boardW, RIM = .7, TOP = SNAKES.sign[1];
@@ -39,15 +39,15 @@ function machine(M) {
     box(s < 0 ? -W - .3 : W, s < 0 ? -W : W + .3, M.gutterY - .1, B, 1.7, 1.95, NONE, NEON);
     box(o0, o1, F - .6, B + 4, -22, 1.7, GREEN, GLOSS);
     box(s < 0 ? -O : O - .3, s < 0 ? -O + .3 : O, F - .6, B, 1.7, 1.95, NONE, NEON);
-    // The channel: a floor, a solid wall outside, and what holds it up
-    const N = 30, bit = d => { const p = along(d), nx = -Math.sin(p.a), ny = Math.cos(p.a), low = p.x < -W + .2 ? 1.6 : p.z - .4; return { z: p.z, low, out: [p.x + nx * .34, p.y + ny * .34], far: [p.x + nx * .62, p.y + ny * .62], in: [p.x - nx * .34, p.y - ny * .34] }; };
+    // The channel: a floor, a metal wall outside, and what holds it up
+    const N = 12, bit = d => { const p = along(d), nx = -Math.sin(p.a), ny = Math.cos(p.a), low = p.x < -W + .2 ? 1.6 : p.z - .4; return { z: p.z, low, out: [p.x + nx * .34, p.y + ny * .34], far: [p.x + nx * .62, p.y + ny * .62], in: [p.x - nx * .34, p.y - ny * .34] }; };
     for (let k = 0; k < N; k++) {
       const a = bit(FROM + (PATH - FROM) * k / N), b = bit(FROM + (PATH - FROM) * (k + 1) / N), H = 1.25;
-      put([...a.out, a.z], [...a.in, a.z], [...b.in, b.z], [...b.out, b.z], GOLD, METAL);
-      put([...a.in, a.low], [...b.in, b.low], [...b.in, b.z], [...a.in, a.z], RED, GLOSS);
-      put([...a.out, a.z], [...b.out, b.z], [...b.out, b.z + H], [...a.out, a.z + H], RED, GLOSS);
-      put([...a.far, a.z + H], [...a.out, a.z + H], [...b.out, b.z + H], [...b.far, b.z + H], NONE, NEON);
-      put([...b.far, b.low], [...a.far, a.low], [...a.far, a.z + H], [...b.far, b.z + H], RED, GLOSS);
+      put([...a.out, a.z], [...a.in, a.z], [...b.in, b.z], [...b.out, b.z], RAIL, METAL);
+      put([...a.in, a.low], [...b.in, b.low], [...b.in, b.z + .3], [...a.in, a.z + .3], RAIL, METAL);
+      put([...a.out, a.z], [...b.out, b.z], [...b.out, b.z + H], [...a.out, a.z + H], RAIL, METAL);
+      put([...a.far, a.z + H], [...a.out, a.z + H], [...b.out, b.z + H], [...b.far, b.z + H], [.95, .95, 1], METAL);
+      put([...b.far, b.low], [...a.far, a.low], [...a.far, a.z + H], [...b.far, b.z + H], RAIL, METAL);
     }
     // The slot's box, with the slot on its sloping top
     const [bl, br, tr, tl] = M.plates[0], q = p => [p[0], p[1], 1.6];
@@ -129,7 +129,9 @@ function setup({ gl, M, make, texture }) {
   // One lit square, about the middle of the machine's first square. The light spills over its edges.
   const l = mesher(), zero = onBack(0, .06), [w, h] = HALF_SQUARE.map(x => x * 1.55), rel = (x, s) => { const p = onBack(s, .06); return [x, p.y - zero.y, p.z - zero.z]; };
   l.quad(rel(-w, -h), rel(w, -h), rel(w, h), rel(-w, h), NONE, LAMP, [-1, -1, 2, 2]);
-  const lamp = make(l.v);
+  const lamp = make(l.v), f = mesher();
+  f.quad(P(-BW, M.board[0], .04), P(BW, M.board[0], .04), P(BW, M.board[1], .04), P(-BW, M.board[1], .04), NONE, LAMP, [0, 0, 1, 1]);
+  const shade = make(f.v);                               // the squares that are not lit are a little darker
   const a = mesher(), X = [1, 0, 0];
   all.forEach((b, i) => halo(a.quad, b.at.map((c, k) => c + b.n[k] * .35), X, norm(cross(b.n, X)), 1.25, i));
   M.plates.forEach((p, i) => halo(a.quad, p[0].map((_, k) => (p[0][k] + p[1][k] + p[2][k] + p[3][k]) / 4 + (k === 2 ? .3 : 0)), X, norm([0, 1, .35]), 3.4, i, 1));
@@ -157,10 +159,10 @@ function setup({ gl, M, make, texture }) {
     over(b, show) {
       gl.uniform1i(b.u.uArt, 5); draw(panel);
       gl.uniform1i(b.u.uArt, 1); draw(clear);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform4f(b.u.uTile, 0, 0, -1, 0); gl.uniform4f(b.u.uTint, 0, 0, 0, .3); draw(shade);
+      for (const [n, ...colour] of show.lamps) { const [x, s] = squareAt(n), p = onBack(s, .06); gl.uniform4f(b.u.uTile, ...tileAt(n)); gl.uniform3f(b.u.uAt, x, p.y, p.z); gl.uniform4f(b.u.uTint, ...colour); draw(lamp); }
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-      gl.disable(gl.DEPTH_TEST);
-      for (const [x, s, ...colour] of show.lamps) { const p = onBack(s, .06); gl.uniform3f(b.u.uAt, x, p.y, p.z); gl.uniform4f(b.u.uTint, ...colour); draw(lamp); }
-      gl.enable(gl.DEPTH_TEST);
       gl.uniform3f(b.u.uAt, 0, 0, 0); draw(lights);
       if (show.glow >= 0) for (let k = 0; k < 3; k++) draw(lights, (all.length + show.glow) * 6, 6);
     },

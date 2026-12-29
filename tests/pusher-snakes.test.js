@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createWorld, STEP } from '../pusher/js/physics.js';
 import { BEDS } from '../pusher/js/snakes-start.js';
-import { SNAKES, putIn, rollOn, leave, landed } from '../pusher/js/snakes-machine.js';
+import { SNAKES, putIn, rollOn, leave, settle, landed } from '../pusher/js/snakes-machine.js';
 import { JACKPOT, JUMPS, SQUARES, cellOf, takeTurn } from '../pusher/js/snakes-rules.js';
 
 const physics = await WebAssembly.compile(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url)));
@@ -20,10 +20,10 @@ test('the board: no two snakes or ladders share a square, and none hides a prize
 });
 
 test('a turn walks, climbs, slides, pays and doubles once', () => {
-  const g = game(1);
-  assert.deepEqual(takeTurn(g, 2), { roll: 2, from: 1, path: [2, 3], jump: 39, kind: null, n: 0, won: 0, doubled: false });
-  assert.equal(g.square, 39);
-  const s = game(28); takeTurn(s, 1); assert.equal(s.square, 9);
+  const g = game(6);
+  assert.deepEqual(takeTurn(g, 2), { roll: 2, from: 6, path: [7, 8], jump: 27, kind: null, n: 0, won: 0, doubled: false });
+  assert.equal(g.square, 27);
+  const s = game(36); takeTurn(s, 1); assert.equal(s.square, 3);
   const j = game(9), at10 = SQUARES[10].n; takeTurn(j, 1); assert.equal(j.jackpot, JACKPOT + at10);
   const d = game(15); assert.equal(takeTurn(d, 1).kind, 'double'); assert.ok(d.double);
   const t = takeTurn(d, 1); assert.equal(t.n, SQUARES[17].n * 2); assert.ok(t.doubled && !d.double);
@@ -43,16 +43,16 @@ test('a trip round the board takes about 30 rolls', () => {
   assert.ok(rolls / trips > 24 && rolls / trips < 35, `${rolls / trips}`);
 });
 
-for (const [gap, share] of [[29, .02], [90, .12]]) test(`coins put in every ${gap} steps all come out, spread over the tray and never jam`, () => {
+for (const [gap, share] of [[29, .02], [90, .03]]) test(`coins put in every ${gap} steps all come out, spread over the tray and never jam`, () => {
   const random = seeded(9), w = createWorld(physics, random, SNAKES), c = BEDS[0], rolling = [], out = new Map(), where = [0, 0, 0, 0];
   for (let i = 0; i + 6 < c.length; i += 7) { const q = c.slice(i + 3, i + 7), l = Math.hypot(...q); w.add(c[i], c[i + 1], c[i + 2], q.map(v => v / l)); }
   w.settle();
   let put = 0, settled = 0;
   for (let k = 0; k < 120 * gap + 240 * 5; k++) {
     if (k % gap === 0 && put < 120) { rolling.push(putIn(put++ % 2, random)); }
-    for (let i = 0; i < rolling.length;) { if (!rollOn(rolling[i], STEP)) { i++; continue; } const at = w.throwIn(leave(rolling.splice(i, 1)[0], random)); assert.ok(at >= 0); out.set(at, k); }
+    for (let i = 0; i < rolling.length;) { if (!rollOn(rolling[i], STEP)) { i++; continue; } const how = leave(rolling.splice(i, 1)[0], random), at = w.throwIn(how); assert.ok(at >= 0); out.set(at, how); }
     w.step();
-    for (const [i] of out) if (landed(w, i)) { out.delete(i); settled++; where[Math.max(0, Math.min(3, Math.floor((w.pos[i * 4] + 11) / 5.5)))]++; }
+    for (const [i, how] of out) if (!landed(w, i)) settle(w, i, how); else { out.delete(i); settled++; where[Math.max(0, Math.min(3, Math.floor((w.pos[i * 4] + 11) / 5.5)))]++; }
   }
   assert.equal(rolling.length, 0); assert.equal(put, 120);
   assert.ok(settled > 105, `only ${settled} came to rest`);

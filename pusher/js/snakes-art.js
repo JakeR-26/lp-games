@@ -13,6 +13,8 @@ export const PART = {
 /** The grid on the board: its edge, and the size of a square, in pixels of the picture. */
 const EDGE = 40, CW = (S - 2 * EDGE) / 10, CH = (BOARD_H - 2 * EDGE) / 10;
 const middle = n => { const [c, r] = cellOf(n); return [EDGE + (c + .5) * CW, BOARD_H - EDGE - (r + .5) * CH]; };
+/** Where a square is in the picture: its middle, and half its size. */
+export const tileAt = n => { const [x, y] = middle(n); return [x / S, y / TALL, CW / 2 / S, CH / 2 / TALL]; };
 /** The middle of a square on the machine: across, and up the backboard. And half a square's size. */
 export const squareAt = n => { const [x, y] = middle(n); return [x / U - SNAKES.boardW, SNAKES.board[1] - y / U]; };
 export const HALF_SQUARE = [CW / U / 2, CH / U / 2];
@@ -26,7 +28,7 @@ export function diceFace(g, n, r, face = '#fff', pip = '#c4161c') {
 }
 export const TILES = {
   tickets: { face: ['#ffd25e', '#f39a1c'], name: 'Win that many tickets' },
-  jackpot: { face: ['#ff5a63', '#c4122f'], name: 'Added to the jackpot' },
+  jackpot: { face: ['#ff5a63', '#c4122f'], name: 'The jackpot goes up' },
   again: { face: ['#58c4ff', '#1767d6'], name: 'Roll again' },
   shower: { face: ['#46e0c8', '#0c8f8b'], name: 'Coin shower' },
   double: { face: ['#c08bff', '#6a2bd0'], name: 'Next ticket square counts double' },
@@ -35,7 +37,7 @@ export const TILES = {
 /** What is drawn on a special square, in a space about 200 by 140 round the middle. */
 export function tile(g, { kind, n }) {
   if (kind === 'tickets') fat(g, n, 0, 4, 96, '#fff', '#8a3b00', 22);
-  if (kind === 'jackpot') fat(g, `+${n}`, 0, 4, 76, '#ffe95c', '#5c0014', 20, 180);
+  if (kind === 'jackpot') { fat(g, 'POT', 0, -27, 58, '#ffe95c', '#5c0014', 16); fat(g, 'BONUS', 0, 29, 50, '#fff', '#5c0014', 15, 172); }
   if (kind === 'double') fat(g, 'x2', 0, 2, 88, '#fff', '#32007a', 20);
   if (kind === 'again') { g.save(); g.rotate(-.18); g.fillStyle = '#07245c'; slab(g, -43, -38, 86, 86, 26); g.fill(); diceFace(g, 5, 40); g.restore(); }
   if (kind === 'shower') for (const [x, y] of [[-44, 14], [0, -20], [44, 18]]) coin2p(g, x, y, 33);
@@ -77,12 +79,12 @@ export function snakeHead(g, x, y, t, r, [skin, spots, edge], mood = 'idle') {
   g.fillStyle = spots; oval(g, r * -.55, r * .05, r * .16); g.fill(); g.restore();
 }
 function snake(g, from, to, i) {
-  const [x, y] = middle(from), [X, Z] = middle(to), long = Math.hypot(X - x, Z - y), t = Math.atan2(Z - y, X - x), N = 46, waves = Math.max(1.5, Math.round(long / 170) / 2 + .5), points = [];
-  for (let k = 0; k < N; k++) { const q = k / (N - 1), side = Math.sin(q * waves * TAU) * 27 * Math.sin(Math.min(1, q * 3) * Math.PI / 2) * (1 - q * .3); points.push([x + (X - x) * q - Math.sin(t) * side, y + (Z - y) * q + Math.cos(t) * side]); }
+  const [x, y] = middle(from), [X, Z] = middle(to), long = Math.hypot(X - x, Z - y), t = Math.atan2(Z - y, X - x), N = long > 500 ? 74 : 46, waves = Math.max(1.5, Math.round(long / 170) / 2 + .5), points = [];
+  for (let k = 0; k < N; k++) { const q = k / (N - 1), side = Math.sin(q * waves * TAU) * (long > 500 ? 36 : 27) * Math.sin(Math.min(1, q * 3) * Math.PI / 2) * (1 - q * .3); points.push([x + (X - x) * q - Math.sin(t) * side, y + (Z - y) * q + Math.cos(t) * side]); }
   const skin = SKINS[i % SKINS.length];
-  snakeOn(g, points, skin, 40);
+  snakeOn(g, points, skin, long > 500 ? 48 : 40);
   const [a, b] = points, face = Math.atan2(a[1] - b[1], a[0] - b[0]);
-  snakeHead(g, a[0], a[1], Math.cos(face) < 0 ? Math.PI + .25 : -.25, 38, skin);
+  snakeHead(g, a[0], a[1], Math.cos(face) < 0 ? Math.PI + .25 : -.25, long > 500 ? 44 : 38, skin);
 }
 function board(g) {
   const W = S, H = BOARD_H;
@@ -95,13 +97,13 @@ function board(g) {
     if (n === 100) { slab(g, l, t, w, h, 14); g.fillStyle = glow(g, x, y, CW * .6, '#fffbd0', '#ffd21f', '#ff8a00'); g.fill(); }
     if (n === 1) { slab(g, l, t, w, h, 14); g.fillStyle = fade(g, 0, t, 0, t + h, '#ffffff', '#b8f5d2'); g.fill(); }
     g.globalAlpha = .22; g.fillStyle = '#fff'; slab(g, l + 6, t + 5, w - 12, h * .3, 10); g.fill(); g.globalAlpha = 1;
-    if (n === 1 || n === 100) continue;
+    if (n === 1 || n === 100 || sq?.kind === 'jackpot') continue;      // no room for a number beside the words
     g.font = `900 ${sq ? 30 : 46}px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = sq ? 'left' : 'center';
     g.fillStyle = sq ? 'rgb(0 0 0 / .6)' : 'rgb(255 255 255 / .62)'; g.fillText(n, sq ? l + 9 : x, sq ? t + 21 : y + 2);
   }
   Object.entries(JUMPS).forEach(([a, b]) => { if (b > a) ladder(g, +a, b); });
   let i = 0; for (const [a, b] of Object.entries(JUMPS)) if (b < a) snake(g, +a, b, i++);
-  SQUARES.forEach((sq, n) => { const [x, y] = middle(n), k = Math.min(CW / 200, CH / 132); g.save(); g.translate(x + 6, y + 6); g.scale(k, k); tile(g, sq); g.restore(); });
+  SQUARES.forEach((sq, n) => { const [x, y] = middle(n), k = Math.min(CW / 200, CH / 132), off = sq.kind === 'jackpot' ? 0 : 6; g.save(); g.translate(x + off, y + off); g.scale(k, k); tile(g, sq); g.restore(); });
   const [x, y] = middle(1); fat(g, 'START', x, y + 3, 50, '#fff', '#0b7a45', 16);
   const [X, Z] = middle(100); fat(g, 'WIN!', X, Z + 3, 74, '#fff', '#c4122f', 20);
 }

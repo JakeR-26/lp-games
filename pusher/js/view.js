@@ -84,7 +84,7 @@ void main() {
 const BOX_F = `#version 300 es
 precision highp float;
 in vec3 vPos, vNor; in vec4 vCol, vSh; in vec2 vUv;
-uniform sampler2D uArt; uniform float uFront, uTime, uPace; uniform vec4 uTint; out vec4 o; ${LOOK}
+uniform sampler2D uArt; uniform float uFront, uTime, uPace; uniform vec4 uTint, uTile; out vec4 o; ${LOOK}
 /** How bright bulb number i is: every third one, moving along. */
 float chase(float i) { return i < 0. ? 1. : smoothstep(.0, .25, 1. - abs(fract(i / 3. - uTime * uPace) * 3. - 1.)); }
 /** The kinds only the cabinets with lights use. */
@@ -118,9 +118,12 @@ vec4 bright(float kind, vec3 n, vec3 v) {
     float lit = vPos.y < uFront ? 1. : sun(vSh) * smoothstep(-.1, .6, dot(n, uSun));   // the front has its own light
     return vec4(t.rgb * (.70 + .34 * lit) + room(reflect(-v, n), .2) * .035, t.a);
   }
-  if (kind > 10.5) {                                     // a square of light in any colour: a bright rim, a softer middle and a glow outside
-    vec2 q = abs(vUv) - .60; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .06;
-    return vec4(uTint.rgb, uTint.a * (smoothstep(.10, .03, abs(d + .05)) + .16 * smoothstep(.02, -.05, d) + .45 * smoothstep(.34, 0., d) * step(0., d)));
+  if (kind > 10.5) {                                     // a square of the board lit up from behind: its own picture, brighter, and a glow spilling round it
+    vec2 q = abs(vUv) - .56; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .07, in_ = smoothstep(.015, -.015, d) * step(.0001, uTile.z);
+    if (uTile.z < 0.) return uTint;
+    vec3 own = texture(uArt, uTile.xy + vec2(vUv.x, vUv.y) / .645 * uTile.zw).rgb;
+    vec3 glow = uTint.rgb * exp(-max(d, 0.) * 8.) * smoothstep(1., .7, max(abs(vUv.x), abs(vUv.y))) * .8;
+    return vec4(mix(glow, own * 1.3 + uTint.rgb * .22, in_) * uTint.a, in_ * uTint.a);          // colours here are already multiplied by how solid they are
   }
   vec2 g = vPos.xz * .11, cell = floor(g); float h = fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.5), q = fract(h * 57.3);   // lights far off across the arcade
   vec3 far = mix(vec3(.05, .015, .12), vec3(.17, .03, .24), smoothstep(-30., 50., vPos.z));
