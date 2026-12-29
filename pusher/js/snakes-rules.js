@@ -1,20 +1,20 @@
 // The board of the Snakes and Ladders machine and what happens on it. No drawing and no physics, so it can be tried out on its own.
 
 // The rules to change first.
-export const JACKPOT = 1200;                     // what the jackpot starts at
-export const SPOT = { r: 1.26, reach: 7.5, y: 18.8, seconds: 7 };   // the lit spot: its size, how far it slides each way, where on the top tray, and how long there and back takes
+export const JACKPOT = 1450;                     // what the jackpot starts at
+export const SPOT = { r: 1.26, reach: 8, y: 18.8, seconds: 7 };   // the lit spot: its size, how far it slides each way, where on the top tray, and how long there and back takes
 export const SHOWER = 40;                        // coins in a coin shower square
 
 /** Where each ladder and snake takes you: up for a ladder, down for a snake. */
-export const JUMPS = { 8: 27, 9: 51, 39: 79, 63: 97, 70: 89, 37: 3, 60: 40, 76: 15, 95: 48 };
+export const JUMPS = { 8: 27, 9: 51, 39: 79, 63: 97, 70: 89, 37: 3, 60: 40, 76: 15, 95: 48, 98: 44 };
 const kinds = {
   tickets: { 2: 3, 5: 5, 7: 6, 11: 6, 14: 8, 17: 10, 20: 8, 22: 6, 23: 12, 28: 10, 30: 8, 32: 15, 33: 10, 43: 12, 45: 18, 46: 12, 49: 8, 54: 25, 55: 12, 57: 15,
     58: 10, 61: 15, 68: 20, 69: 12, 71: 15, 73: 15, 75: 25, 77: 15, 80: 12, 83: 20, 85: 30, 87: 15, 90: 15, 91: 20, 92: 25, 94: 12, 99: 30 },
-  jackpot: { 10: 50, 19: 50, 36: 100, 44: 50, 64: 100, 82: 100, 88: 200, 96: 200 },
+  jackpot: { 10: 50, 19: 50, 36: 100, 64: 100, 82: 100, 88: 200, 96: 200 },
   again: { 4: 1, 25: 1, 38: 1, 66: 1, 81: 1 },   // another roll straight away
   shower: { 6: 1, 34: 1, 72: 1 },                // more 2ps rain onto the pile
   double: { 16: 1, 21: 1, 52: 1, 93: 1 },        // the next tickets won on a square count twice
-  bundle: { 13: 1, 47: 1, 98: 1 },               // a ticket bundle drops onto the pile, to push off
+  bundle: { 13: 1, 47: 1, 67: 1 },               // a ticket bundle drops onto the pile, to push off
 };
 /** What is on each square: { kind, n } or undefined. How much a jackpot square adds is not written on it: it only says pot bonus. */
 export const SQUARES = [];

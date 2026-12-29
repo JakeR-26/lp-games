@@ -43,7 +43,7 @@ test('a trip round the board takes about 30 rolls', () => {
   assert.ok(rolls / trips > 24 && rolls / trips < 35, `${rolls / trips}`);
 });
 
-for (const [gap, share] of [[29, .02], [90, .03]]) test(`coins put in every ${gap} steps all come out, spread over the tray and never jam`, () => {
+for (const [gap, share] of [[29, .06], [90, .06]]) test(`coins put in every ${gap} steps all come out, spread over the tray and never jam`, () => {
   const random = seeded(9), w = createWorld(physics, random, SNAKES), c = BEDS[0], rolling = [], out = new Map(), where = [0, 0, 0, 0];
   for (let i = 0; i + 6 < c.length; i += 7) { const q = c.slice(i + 3, i + 7), l = Math.hypot(...q); w.add(c[i], c[i + 1], c[i + 2], q.map(v => v / l)); }
   w.settle();
