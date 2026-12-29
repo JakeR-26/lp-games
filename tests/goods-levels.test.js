@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { CODES, decodeLevel, usesOf, getLevel, levelCount } from '../goods/js/levels.js';
+import { decodeLevel, usesOf, getLevel, levelCount } from '../goods/js/levels.js';
+import { PER_AISLE, THEMES, themeOf } from '../goods/js/themes.js';
+import { loadArt, itemURL } from '../goods/js/items.js';
 import { createGame, move, canMove } from '../goods/js/engine.js';
 import { arrange, shelfH, CELL, CHUTE, GAP_Y, PAD } from '../goods/js/layout.js';
 import { MOVE_CHARS } from '../tools/goods/solver.js';
@@ -10,7 +12,7 @@ const dir = new URL('../goods/levels/', import.meta.url);
 const read = u => JSON.parse(readFileSync(u, 'utf8'));
 const index = read(new URL('index.json', dir));
 const chunks = Array.from({ length: index.count / index.chunk }, (_, i) => read(new URL(`${i + 1}.json`, dir)));
-const texts = chunks.flat(), levels = texts.map(decodeLevel);
+const texts = chunks.flat(), levels = texts.map((t, i) => decodeLevel(t, themeOf(i + 1).goods));
 const solutions = read(new URL('../tools/goods/solutions.json', import.meta.url));
 
 test('1000 levels in chunks of 100, all different, under 1 MB', () => {
@@ -23,7 +25,20 @@ test('1000 levels in chunks of 100, all different, under 1 MB', () => {
   });
   assert.equal(new Set(boards).size, 1000);
   assert.ok(readdirSync(dir).reduce((n, f) => n + statSync(new URL(f, dir)).size, 0) < 1e6);
-  assert.equal(new Set(CODES).size, 32);
+});
+
+test('every aisle has 16 goods of its own, all drawn', async () => {
+  assert.deepEqual([1, 50, 51, 1000, 1001].map(n => THEMES.indexOf(themeOf(n))), [0, 0, 1, 19, 0]);
+  for (const [i, { name, goods }] of THEMES.entries()) {
+    assert.equal(new Set(goods).size, 16, name);
+    await loadArt(i * PER_AISLE + 1);
+    const art = goods.map(itemURL);
+    assert.ok(art.every(u => u.startsWith('data:image/svg+xml,%3Csvg')), `${name}: ${goods.filter(g => !itemURL(g).includes('%3Csvg'))}`);
+    assert.equal(new Set(art).size, 16, name);
+    // Players should meet everything in the aisle.
+    const met = new Set(levels.slice(i * PER_AISLE, (i + 1) * PER_AISLE).flatMap(usesOf));
+    assert.equal(met.size, 16, `${name}: ${goods.filter(g => !met.has(g))}`);
+  }
 });
 
 test('every level is well formed', () => {
@@ -53,7 +68,7 @@ test('every level is well formed', () => {
       if (s.w === 1 && !s.spot) assert.ok(i + 1 >= 12, `${where}: dispenser too early`);
       if (s.lock !== undefined) assert.ok(Number.isInteger(s.lock) && s.lock > 0 && i + 1 >= 20, `${where}: lock`);
       for (const k of s.wraps || []) assert.ok(s.layers.flat()[k], `${where}: empty parcel`);
-      for (const v of s.layers.flat()) if (v !== null) { assert.ok(CODES.includes(v), `${where}: item`); count[v] = (count[v] || 0) + 1; }
+      for (const v of s.layers.flat()) if (v !== null) { assert.ok(themeOf(i + 1).goods.includes(v), `${where}: item`); count[v] = (count[v] || 0) + 1; }
     }
     assert.ok(Object.values(count).every(n => n % 3 === 0), `${where}: sets of three`);
     assert.deepEqual(usesOf(l).sort(), Object.keys(count).sort());

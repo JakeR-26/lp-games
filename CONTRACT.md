@@ -31,8 +31,9 @@ Rules and level format: header of `goods/js/engine.js`. Levels are numbered from
 | `levels/index.json` | `{ "count": N, "chunk": 100 }` |
 | `levels/1.json`, `2.json`, ... | arrays of 100 levels each: levels 1-100, 101-200, ... |
 | `js/levels.js` | `levelCount(): Promise<number>`, `getLevel(n): Promise<level>`, `usesOf(level): string[]` (owner: levels) |
-| `js/items/a.js`, `b.js` | `export default { id: '<svg ...>' }` |
-| `js/items.js` | `ITEM_IDS`, `itemURL(id)` (cached data: URL), `itemName(id)` (lead) |
+| `js/themes.js` | `THEMES: [{ name, art, goods }]`, 50 levels an aisle and 16 goods each, `themeOf(level)`. Levels refer to goods by place, so make the levels again after changing a list |
+| `js/items/*.js` | `export default { id: '<svg ...>' }`, 64x80, standing on y=78. `a.js` and `b.js` always load, the rest per aisle and are drawn with `kit.js` |
+| `js/items.js` | `loadArt(level)` first, then `itemURL(id)` (cached data: URL), `itemName(id)` (lead) |
 | `js/view.js` + `css/board.css` | `createView(host, level, g) -> view` |
 | `js/stay.js` | `blockSwipes() -> off`: no swipe-back while a level is on screen. `main.js` also sends any other way back forward again, so only the arrow and the dialogs leave a level |
 | `js/layout.js` | `arrange(level, W, H, last) -> places`: picks the shape that keeps goods big on this screen. Levels hold no positions |

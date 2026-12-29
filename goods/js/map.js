@@ -3,12 +3,9 @@
 import { h, toast, settingsDialog } from '../../shared/ui.js';
 import { getProgress } from './progress.js';
 import { levelCount } from './levels.js';
+import { PER_AISLE as PER, THEMES } from './themes.js';
 
-const PER = 50;
-const NAMES = ['Fruit & Veg', 'Bakery', 'Cheese Counter', 'Tins & Jars', 'Breakfast', 'Tea & Coffee', 'Biscuits',
-  'Sweets', 'Fizzy Drinks', 'Crisps & Snacks', 'Pasta & Rice', 'Herbs & Spices', 'Home Baking', 'Deli', 'Freezers',
-  'Flowers', 'Bath & Soap', 'Cleaning', 'Stationery', 'Toys'];
-const aisleName = a => NAMES[a % NAMES.length];
+const aisleName = a => THEMES[a % THEMES.length].name;
 
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const LEFT = svg('<path d="M15 5l-7 7 7 7"/>');

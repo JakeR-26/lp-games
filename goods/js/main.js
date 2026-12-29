@@ -2,6 +2,7 @@
 import '../../shared/pwa.js';
 import { h, toast } from '../../shared/ui.js';
 import { levelCount, getLevel } from './levels.js';
+import { loadArt } from './items.js';
 import { showMap } from './map.js';
 import { startLevel } from './game.js';
 import { isOpen, testing } from './progress.js';
@@ -58,15 +59,15 @@ async function route() {
       const count = await levelCount();
       if (mine !== visit) return;
       if (n <= count && isOpen(n)) {
-        await getLevel(n);
+        await Promise.all([getLevel(n), loadArt(n)]);
         if (mine !== visit) return;
         root.replaceChildren();
         document.title = `Level ${n} - Shelf Sort`;
         screen = startLevel(root, n, { onExit: toMap, onNext: next => (next <= count ? show(`#/level/${next}`) : toMap()) });
         playing = n;
         allowSwipes = blockSwipes();
-        // Fetch the next chunk early so "Next level" is instant. Failing here does not matter.
-        if (n < count) getLevel(n + 1).catch(() => {});
+        // Fetch what the next level needs early so "Next level" is instant. Failing here does not matter.
+        if (n < count) Promise.all([getLevel(n + 1), loadArt(n + 1)]).catch(() => {});
         return;
       }
       return show('#/');

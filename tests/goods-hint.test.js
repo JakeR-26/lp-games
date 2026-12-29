@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createGame, move, canMove, isWon, isStuck } from '../goods/js/engine.js';
 import { findHint, bestRemoval, usefulShuffle } from '../goods/js/hint.js';
 import { decodeLevel } from '../goods/js/levels.js';
+import { themeOf } from '../goods/js/themes.js';
 import { findHint as fromTray } from '../goods/js/boosters.js';
 
 function random(seed) {
@@ -80,7 +81,7 @@ test('wins real levels by hints alone', { skip: !existsSync(index) }, () => {
   const { count, chunk } = JSON.parse(readFileSync(index)), n = 60, lost = [], stats = {};
   for (let i = 0; i < n; i++) {
     const at = Math.round(i * (count - 1) / (n - 1));
-    const level = decodeLevel(JSON.parse(readFileSync(new URL(`${Math.floor(at / chunk) + 1}.json`, index)))[at % chunk]);
+    const level = decodeLevel(JSON.parse(readFileSync(new URL(`${Math.floor(at / chunk) + 1}.json`, index)))[at % chunk], themeOf(at + 1).goods);
     if (!follow(level, i % 2 === 0, stats)) lost.push(at + 1);
   }
   console.log(`real levels: ${n - lost.length}/${n}, slowest hint ${stats.worst.toFixed(1)} ms${lost.length ? ', lost ' + lost : ''}`);

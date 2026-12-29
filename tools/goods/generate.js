@@ -3,13 +3,12 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { decodeLevel } from '../../goods/js/levels.js';
+import { themeOf } from '../../goods/js/themes.js';
 import { createGame, move } from '../../goods/js/engine.js';
 import { rng, winRate, solve, MOVE_CHARS } from './solver.js';
 
 const COUNT = +process.argv[2] || 1000, SEED = +process.argv[3] || 26, CHUNK = 100;
-const LETTERS = '.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef';
-// Early levels use things nobody could mix up (numbers are positions in CODES, plus one).
-const EARLY = [1, 3, 18, 19, 26, 27, 28, 21, 24, 14, 7, 30, 12, 20, 22, 29];
+const LETTERS = '.ABCDEFGHIJKLMNOP';   // places in the aisle's list of goods, plus one
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const curve = (points, n) => {
@@ -131,7 +130,8 @@ function pickSizes(p, lay, free, r) {
 
 function fill(p, lay, sz, spread, r) {
   const { n, sets } = p;
-  const pool = n < 16 ? EARLY.slice() : Array.from({ length: 32 }, (_, i) => i + 1);
+  // Early levels only use goods nobody could mix up, which come first in the list.
+  const pool = Array.from({ length: n < 16 ? 13 : 16 }, (_, i) => i + 1);
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   const types = Math.min(pool.length, sets, n < 4 || p.hard ? sets : Math.max(4, Math.round(sets * curve([[4, 1], [30, 0.85], [100, 0.8], [1000, 0.88]], n))));
   const shelves = sz.sizes.map((s, i) => ({ w: 3, lock: 0, layers: s.map(() => [0, 0, 0]), sizes: s }));
@@ -270,7 +270,7 @@ function make(n, again = 0) {
   const { text, order } = encode(p, shelves, log.length / 2);
   const moves = log.map(v => order.indexOf(shelves[Math.floor(v / 3)]) * 3 + v % 3);
   // The real rules have the last word.
-  const g = createGame(decodeLevel(text));
+  const g = createGame(decodeLevel(text, themeOf(n).goods));
   let ev = [];
   for (let i = 0; i < moves.length; i += 2) {
     const at = v => ({ shelf: Math.floor(v / 3), slot: v % 3 });
