@@ -28,7 +28,7 @@ test('ticket items stay locked until paid for, once', () => {
     assert.equal(unlock('top', 'hoodie'), false);
     saveLook({ ...getLook(), top: 'hoodie' });
     assert.notEqual(getLook().top, 'hoodie');
-    addTickets(100);
+    addTickets(SLOTS.top.find(x => x.id === 'hoodie').tickets + 20);
     assert.equal(unlock('top', 'hoodie'), true);
     assert.equal(unlock('top', 'hoodie'), true);
     assert.equal(tickets(), 20);

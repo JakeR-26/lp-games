@@ -174,6 +174,9 @@ PIGGIES does, and shares the pot.
 | `prizes.js`, `shop.js` | the ticket shop. `PRIZES` is every prize, `prizeArt(prize)` its picture. Prizes only for the shelf are in `SHELF` in `wardrobe.js`; anything in the `hold`, `back` and `pal` slots is a prize too, owned once for both the shop and the creator |
 | `menu.js`, `creator.js`, `main.js` | the other screens and the routes `#/`, `#/character` and `#/shop`. `MODES` in `menu.js` lists the ways to play |
 
+Tickets and prices are balanced by playing, not by guesswork: `tools/arcade/play.js` runs a machine's real page script in Node as different sorts of
+player, and `tools/arcade/economy.js` says how long the prizes last them. Run both after changing what a machine pays or what things cost.
+
 ## Tests
 `npm test` runs `tests/*.test.js` with Node's own runner, no packages. Browser checks are throwaway scripts kept in `/tmp`,
 using Playwright: `NODE_PATH=/opt/node22/lib/node_modules`, `require('playwright')` in a `.cjs` file, `chromium.launch()`.

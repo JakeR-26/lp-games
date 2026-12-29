@@ -20,7 +20,7 @@ import { createFireworks } from './fireworks.js';
 const PAYS = [5, 3, 2, 1, 2, 3, 5];     // tickets for lighting P I G G I E S
 const JACKPOT = 200, GROWS = 3;            // what the jackpot starts at, and how many coins make it go up by one
 const PRIZES = 4, NEXT = 10;               // how many prizes lie in the pile, and how many coins are played before a missing one is replaced
-const BADGE_EVERY = 3, AGAIN = 25;         // one prize in this many is a badge, and what a badge you already have is worth in tickets
+const BADGE_EVERY = 3, AGAIN = 50;         // one prize in this many is a badge, and what each badge won is worth in tickets
 const THIN = 390, SHOWER = 50;             // when fewer coins than this are left in the machine it showers this many in
 
 const KEY = 'piggies', BED = 1, START = 100, TOP_UP = 50, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12;
@@ -67,9 +67,10 @@ function build() {
   world.onLost = i => { if (toys.has(i)) wonToy(i); else above.delete(i); };
   world.onHit = clink;
 }
+/** Any badge that is not already in the pile, so the last few take some finding. The very first are always new. */
 const newBadge = () => {
-  const missing = BADGES.map((_, i) => i).filter(i => !state.badges.includes(i) && ![...toys.values()].some(t => t.badge === i));
-  return missing.length ? missing[Math.random() * missing.length | 0] : Math.random() * BADGES.length | 0;
+  const free = BADGES.map((_, i) => i).filter(i => ![...toys.values()].some(t => t.badge === i) && (state.badges.length > 1 || !state.badges.includes(i)));
+  return free[Math.random() * free.length | 0];
 };
 function addToy(toy, x, y, z, q) {
   const s = toy.badge === undefined ? BUNDLE : BADGE, i = world.add(x, y, z, q, s.r, s.h);
