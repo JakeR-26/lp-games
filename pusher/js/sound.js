@@ -115,13 +115,3 @@ export function tune(notes, gap = .07, loud = .18) {
 }
 /** Coins showering in: a rising whoosh of notes. */
 export const shower = () => tune([523, 659, 784, 1047, 1319, 1568, 2093, 1568, 2093], .06, .14);
-/** A motor drawing a note in, for this many seconds. */
-export function whirr(seconds) {
-  if (ctx?.state !== 'running' || !settings.get('sound')) return;
-  const t = ctx.currentTime, o = ctx.createOscillator(), low = ctx.createBiquadFilter(), g = ctx.createGain();
-  o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(150, t + seconds * .3); o.frequency.linearRampToValueAtTime(120, t + seconds);
-  low.type = 'lowpass'; low.frequency.value = 900;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.1, t + .05); g.gain.setValueAtTime(.1, t + seconds - .08); g.gain.linearRampToValueAtTime(0, t + seconds);
-  o.connect(low).connect(g).connect(out); o.start(t); o.stop(t + seconds + .02);
-  clearTimeout(idle); idle = setTimeout(rest, IDLE_MS);
-}

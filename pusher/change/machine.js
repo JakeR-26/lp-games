@@ -1,11 +1,10 @@
 // The change machine's picture, as SVG text, and the places on it that things move to and from. No DOM.
-import { person } from '../arcade/person.js';
 import { INK, star } from '../arcade/ink.js';
 
 export const W = 400, H = 712;
-export const SLOT = { y: 330 };                                                   // the mouth the note goes into: it vanishes above this line
-export const NOTE = { w: 208, h: 108, x: 96, y: 592 };
-export const TRAY = { left: 74, right: 326, top: 402, mouth: 398, floor: 505 };   // the hollow the coins drop into
+export const SLOT = { x: 200, y: 331, tall: 50 };                       // a slit, standing upright
+export const POUND = { r: 40, y: 642, xs: [96, 200, 304] };              // the £1 coins waiting on the floor
+export const POT = { rim: 436, floor: 536, top: 78, base: 60, mouth: 398 };   // its rim and floor, half its width at each, and where the coins drop from
 
 const FONT = 'font-family="Arial Rounded MT Bold, Trebuchet MS, system-ui, sans-serif" font-weight="900" text-anchor="middle"';
 const GOLD = '#ffd23f';
@@ -22,10 +21,7 @@ const hopper = (() => {
   for (let r = 0; r < 7; r++) for (let x = 78 + r % 2 * 10; x < 326; x += 20) { n++; out += coin((x + Math.sin(n * 7.1) * 5).toFixed(1), (226 + r * 8 + Math.sin(n * 3.7) * 3 + Math.abs(x - 200) * .07).toFixed(1)); }
   return out;
 })();
-const arrow = (x, k) => `<path class="ch-arrow" style="animation-delay:${-k * .25}s" d="M${x - 9} ${372 - k * 13}L${x} ${363 - k * 13}L${x + 9} ${372 - k * 13}" fill="none" stroke="#7dffb0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
-
-/** A little sign: which way round the note goes. */
-const END_ON = x => `<rect x="${x - 10}" y="303" width="20" height="36" rx="3" fill="#9fe6d3" stroke="${INK}" stroke-width="3"/><g transform="translate(${x} 330) rotate(-90)">${words(0, 5, 12, '#0d6f66', '\u00a35')}</g><circle cx="${x}" cy="312" r="5" fill="#fff5d6" stroke="#0d6f66" stroke-width="1.500"/>`;
+const arrow = (x, k, way) => `<path class="ch-arrow" style="animation-delay:${-k * .25}s" d="M${x + (k * 12 - 4) * way} 321l${9 * way} 10l${-9 * way} 10" fill="none" stroke="#7dffb0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 export const BACK = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
 <defs>
@@ -49,30 +45,27 @@ ${box(62, 124, 276, 58, 10, '#160a12')}${box(69, 131, 262, 44, 6, '#2a0f12', '')
 <g clip-path="url(#ch-glass)">${box(62, 192, 276, 88, 12, '#123a78', '')}<path d="M62 192H338V214H62Z" fill="#0b2350"/><g class="ch-hopper">${hopper}</g>
 <path d="M92 186L62 262V290L112 186ZM132 186L88 290H106L146 186Z" fill="#fff" opacity=".16"/></g>
 ${box(62, 192, 276, 88, 12, 'none')}
-${box(62, 290, 276, 98, 12, '#0d3f80')}
-<g fill="#dfe3f0" stroke="${INK}" stroke-width="2">${[[73, 301], [327, 301], [73, 377], [327, 377]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="4"/>`).join('')}</g>
-${box(126, 299, 148, 41, 10, 'url(#ch-steel)')}${box(138, 316, 124, 15, 5, '#0a0612', '')}
-${END_ON(96)}${END_ON(304)}
-<rect class="ch-slit" x="138" y="316" width="124" height="15" rx="5" fill="#46f08c"/>
-${words(200, 312.5, 11, '#35425f', '\u00a35 NOTES', 'letter-spacing="1.500"')}
-${[116, 284].map(x => arrow(x, 0) + arrow(x, 1)).join('')}${words(200, 369, 19, '#fff', 'IN HERE')}
-${box(62, 398, 276, 134, 14, 'url(#ch-deep)')}<path d="M68 412Q68 404 78 404H322Q332 404 332 412V424Q200 446 68 424Z" fill="#000" opacity=".45"/>
-<path d="M140 400H260L250 414H150Z" fill="url(#ch-steel)" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+${box(62, 290, 276, 82, 12, '#0d3f80')}
+<g fill="#dfe3f0" stroke="${INK}" stroke-width="2">${[[73, 301], [327, 301], [73, 361], [327, 361]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="4"/>`).join('')}</g>
+${[108, 292].map(x => words(x, 343, 34, '#ffe14d', '\u00a31', `stroke="${INK}" stroke-width="7" paint-order="stroke" stroke-linejoin="round"`)).join('')}
+${[0, 1].map(k => arrow(142, k, 1) + arrow(258, k, -1)).join('')}
+<circle class="ch-ring" cx="200" cy="331" r="36" fill="#46f08c"/><circle cx="200" cy="331" r="31" fill="url(#ch-steel)" stroke="${INK}" stroke-width="4"/>${box(195, 306, 10, 50, 5, '#0a0612', '')}
+${box(62, 382, 276, 166, 14, 'url(#ch-deep)')}<path d="M65 520H335V534Q335 545 324 545H76Q65 545 65 534Z" fill="#4a3d68"/><ellipse cx="200" cy="537" rx="82" ry="7" fill="#000" opacity=".45"/>
+<path d="M150 384H250L242 400H158Z" fill="url(#ch-steel)" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+<path d="M122 436L140 532Q200 548 260 532L278 436Z" fill="#ffb3dc" opacity=".2"/><ellipse cx="200" cy="436" rx="78" ry="11" fill="#1a0f2c" stroke="#ff8ac6" stroke-width="5"/>
 </svg>`;
 
-/** The lip of the tray, in front of the coins. */
+/** The front of the pot: see-through, so the coins show as it fills. */
 export const FRONT = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
-<path d="M48 508Q200 526 352 508L346 548Q200 562 54 548Z" fill="url(#ch-steel)" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
-<path d="M60 517Q200 533 340 517" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>
-${words(200, 546, 15, '#35425f', '2ps')}</svg>`;
+<path d="M122 436A78 11 0 0 0 278 436L260 532Q200 549 140 532Z" fill="#ff7dbd" opacity=".14"/>
+<path d="M122 436L140 532Q200 549 260 532L278 436" fill="none" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+<path d="M119 436A81 13 0 0 0 281 436" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round"/><path d="M119 436A81 13 0 0 0 281 436" fill="none" stroke="#ff8ac6" stroke-width="7" stroke-linecap="round"/>
+<path d="M136 462L146 520" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".55"/><path d="M149 466L153 490" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+<g class="ch-tag">${box(158, 505, 84, 27, 9, '#fffaf2', `stroke="${INK}" stroke-width="4"`)}<text class="ch-held" x="200" y="524.500" ${FONT} font-size="16" fill="#c81a72"></text></g></svg>`;
 
-/** Arcade money, with the player on it. Our own design: nothing like a real note but its colour. */
-export const note = look => {
-  const curl = (x, y, r) => Array.from({ length: 12 }, (_, i) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .38}" transform="rotate(${i * 15} ${x} ${y})"/>`).join('');
-  return `<svg viewBox="0 0 208 108" aria-hidden="true"><defs><linearGradient id="ch-paper" x2="1" y2="1"><stop stop-color="#c9f4e4"/><stop offset=".5" stop-color="#7fd9c4"/><stop offset="1" stop-color="#b4ecf0"/></linearGradient><clipPath id="ch-oval"><ellipse cx="152" cy="54" rx="34" ry="39"/></clipPath></defs>
-<rect x="2.500" y="2.500" width="203" height="103" rx="9" fill="url(#ch-paper)" stroke="${INK}" stroke-width="5"/><rect x="10" y="10" width="188" height="88" rx="5" fill="none" stroke="#1d8f82" stroke-width="2"/>
-<g fill="none" stroke="#2aa595" stroke-width=".8" opacity=".6">${curl(58, 56, 42)}</g>
-${words(56, 71, 48, '#fff', '\u00a35', 'stroke="#0d6f66" stroke-width="9" paint-order="stroke" stroke-linejoin="round"')}
-${words(58, 24, 9.5, '#0d6f66', 'ARCADE MONEY', 'letter-spacing=".8"')}${words(58, 91, 9.5, '#0d6f66', 'FIVE POUNDS', 'letter-spacing=".8"')}
-<ellipse cx="152" cy="54" rx="34" ry="39" fill="#fff5d6"/><g clip-path="url(#ch-oval)"><g transform="translate(110 14)">${person(look, 'head').replace('<svg', '<svg width="84" height="84"')}</g></g><ellipse cx="152" cy="54" rx="34" ry="39" fill="none" stroke="#0d6f66" stroke-width="3"/></svg>`;
-};
+/** A pretend £1: our own design, with the twelve sides and the two metals. */
+export const pound = (() => {
+  const sides = r => Array.from({ length: 12 }, (_, i) => { const a = (i + .5) * Math.PI / 6; return `${(50 + r * Math.cos(a)).toFixed(1)} ${(50 + r * Math.sin(a)).toFixed(1)}`; }).join('L');
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M${sides(47)}Z" fill="#f2bb35" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/><path d="M${sides(41)}Z" fill="none" stroke="#fff0b0" stroke-width="2.500"/>
+<circle cx="50" cy="50" r="30" fill="#dfe3ee" stroke="#a9781a" stroke-width="2.500"/><path d="M28 40A25 25 0 0 1 50 25" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>${words(50, 62, 33, '#4a5470', '\u00a31')}</svg>`;
+})();
