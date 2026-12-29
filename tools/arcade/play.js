@@ -7,8 +7,8 @@ const [player = 'tapper', seconds = '60', seed = '1', script = 'js/piggies.js', 
 const random = seeded(+seed * 7919), choose = seeded(+seed * 104729);      // the player's own choices are kept apart from the machine's luck
 
 const aim = (lit, slots) => slots === 3 && lit?.length === 7 ? best(lit) : choose() * slots | 0;
-// In Snakes and Ladders a coin lands on the light far more often if it goes in at the right part of the light's seven second swing: about 1 in 6.
-const GOOD = [[2.8, 3.5], [1.4, 2.1]], timed = (slot, time) => time % 7 >= GOOD[slot][0] && time % 7 < GOOD[slot][1];
+// In Snakes and Ladders a coin lands on the light more often if it goes in at the right part of the light's seven second swing: about 1 in 8.
+const GOOD = [[5.6, 6.3], [2.1, 2.8]], timed = (slot, time) => time % 7 >= GOOD[slot][0] && time % 7 < GOOD[slot][1];
 // every: seconds between coins. care: how often they pick the best slot rather than any. waits: they watch each coin down first.
 const PLAYERS = {
   masher: { every: .13, care: 0, one: true }, tapper: { every: .4, care: 0 }, casual: { every: .9, care: .5 }, careful: { every: .4, care: 1, waits: true },
