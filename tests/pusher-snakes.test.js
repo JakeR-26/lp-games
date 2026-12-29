@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createWorld, STEP } from '../pusher/js/physics.js';
+import { BEDS } from '../pusher/js/snakes-start.js';
+import { SNAKES, putIn, rollOn, leave, landed } from '../pusher/js/snakes-machine.js';
+import { JACKPOT, JUMPS, SQUARES, cellOf, takeTurn } from '../pusher/js/snakes-rules.js';
+
+const physics = await WebAssembly.compile(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url)));
+const seeded = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const game = (square, more) => ({ square, jackpot: JACKPOT, double: false, ...more });
+
+test('the board: no two snakes or ladders share a square, and none hides a prize', () => {
+  const ends = Object.entries(JUMPS).flatMap(([a, b]) => [+a, b]);
+  assert.equal(new Set(ends).size, ends.length);
+  for (const n of ends) { assert.ok(n > 1 && n < 100); assert.equal(SQUARES[n], undefined, `square ${n}`); }
+  assert.equal(new Set(Array.from({ length: 100 }, (_, i) => String(cellOf(i + 1)))).size, 100);
+  assert.deepEqual([cellOf(1), cellOf(10), cellOf(11), cellOf(100)], [[0, 0], [9, 0], [9, 1], [0, 9]]);
+  SQUARES.forEach(s => { if (s.kind === 'tickets') assert.ok(s.n >= 2 && s.n <= 30); });
+});
+
+test('a turn walks, climbs, slides, pays and doubles once', () => {
+  const g = game(1);
+  assert.deepEqual(takeTurn(g, 2), { roll: 2, from: 1, path: [2, 3], jump: 39, kind: null, n: 0, won: 0, doubled: false });
+  assert.equal(g.square, 39);
+  const s = game(28); takeTurn(s, 1); assert.equal(s.square, 9);
+  const j = game(9), at10 = SQUARES[10].n; takeTurn(j, 1); assert.equal(j.jackpot, JACKPOT + at10);
+  const d = game(15); assert.equal(takeTurn(d, 1).kind, 'double'); assert.ok(d.double);
+  const t = takeTurn(d, 1); assert.equal(t.n, SQUARES[17].n * 2); assert.ok(t.doubled && !d.double);
+});
+
+test('reaching the end wins the jackpot without an exact roll, and starts again', () => {
+  for (const [from, roll] of [[99, 1], [96, 6], [98, 5]]) {
+    const g = game(from, { jackpot: JACKPOT + 70, double: true }), t = takeTurn(g, roll);
+    assert.equal(t.won, JACKPOT + 70); assert.equal(t.path.at(-1), 100);
+    assert.deepEqual(g, { square: 1, jackpot: JACKPOT, double: false });
+  }
+});
+
+test('a trip round the board takes about 30 rolls', () => {
+  const random = seeded(4), g = game(1); let rolls = 0, trips = 0;
+  while (trips < 4000) { const t = takeTurn(g, 1 + Math.floor(random() * 6)); if (t.kind !== 'again') rolls++; if (t.won) trips++; }
+  assert.ok(rolls / trips > 24 && rolls / trips < 35, `${rolls / trips}`);
+});
+
+for (const [gap, share] of [[29, .02], [90, .12]]) test(`coins put in every ${gap} steps all come out, spread over the tray and never jam`, () => {
+  const random = seeded(9), w = createWorld(physics, random, SNAKES), c = BEDS[0], rolling = [], out = new Map(), where = [0, 0, 0, 0];
+  for (let i = 0; i + 6 < c.length; i += 7) { const q = c.slice(i + 3, i + 7), l = Math.hypot(...q); w.add(c[i], c[i + 1], c[i + 2], q.map(v => v / l)); }
+  w.settle();
+  let put = 0, settled = 0;
+  for (let k = 0; k < 120 * gap + 240 * 5; k++) {
+    if (k % gap === 0 && put < 120) { rolling.push(putIn(put++ % 2, random)); }
+    for (let i = 0; i < rolling.length;) { if (!rollOn(rolling[i], STEP)) { i++; continue; } const at = w.throwIn(leave(rolling.splice(i, 1)[0], random)); assert.ok(at >= 0); out.set(at, k); }
+    w.step();
+    for (const [i] of out) if (landed(w, i)) { out.delete(i); settled++; where[Math.max(0, Math.min(3, Math.floor((w.pos[i * 4] + 11) / 5.5)))]++; }
+  }
+  assert.equal(rolling.length, 0); assert.equal(put, 120);
+  assert.ok(settled > 105, `only ${settled} came to rest`);
+  for (const n of where) assert.ok(n / settled > share, `uneven: ${where}`);
+  for (let k = 0; k < w.count; k++) { const p = w.order[k] * 4; assert.ok(Number.isFinite(w.pos[p]) && Math.abs(w.pos[p]) < 14 && w.pos[p + 2] < 9); }
+});

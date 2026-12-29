@@ -152,6 +152,12 @@ Every file here is kept offline, so run `npm run build:offline` after a change, 
 | `js/printer.js` | The strip of paper tickets that prints out and is torn off |
 | `js/fireworks.js` | Fireworks for a jackpot. `piggies.html?celebrate` sets off the whole celebration with the first coin, winning nothing |
 | `js/piggies-machine.js` | Its shape, for the physics, the picture and the rules: `PIG`, the `LANES`, and `launch(slot)`, the throw from a slot onto the clear tray |
+| `snakes.html`, `js/snakes.js` | Snakes and Ladders: a 2p that lands on the sliding light throws the dice and moves the lit square. On no menu yet. `snakes.html?celebrate` shows the jackpot party, winning nothing |
+| `js/snakes-rules.js` | Its board: snakes, ladders, what is on each square, the starting jackpot and the size, place and speed of the light. `takeTurn(game, roll)` does one turn, with no drawing |
+| `js/snakes-machine.js` | Its shape: `SNAKES`, the slots, and the channels. Coins in a channel roll along a set path outside the physics, so they cannot jam; `leave` hands them over. `landed` and `onSpot` decide whether a coin throws the dice |
+| `js/snakes-cabinet.js`, `js/snakes-art.js` | Its look, and the dice, display and lit squares (`setup`, which `view.js` calls for a cabinet that draws its own moving parts) |
+| `js/kit.js`, `js/pens.js` | Shapes and drawing tools shared by the cabinets, with the ticket bundles |
+| `js/snakes-start.js` | Its starting piles: `node tools/pusher-start.js 420 snakes`, then raise `BED` in `js/snakes.js` |
 | `js/start.js` | Starting piles, made by `node tools/pusher-start.js`. Make them again after changing `M` or `physics.c`, and raise `BED` in `js/main.js` so old saved piles are swapped |
 
 `pusher/machine.html?debug` (or `piggies.html?debug`) puts the parts on `window.tf`.

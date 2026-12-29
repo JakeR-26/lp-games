@@ -65,3 +65,21 @@ body { padding: 0; position: fixed; inset: 0; }
 .pg-badges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 4px; margin: 10px 0 16px; font-size: 12px; line-height: 1.2; justify-items: center; text-align: center; }
 .pg-badges canvas { display: block; margin: 0 auto 3px; }
 .pg-badges i { display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 3px; border-radius: 50%; background: #dccbe8; color: #8d6ca3; font: 900 26px system-ui; }
+
+/* Snakes and Ladders */
+.snakes { --accent: #c4122f; --bg: #04301f; }
+.snakes .tf-pot, .snakes .tf-top .lp-icon-btn { background: linear-gradient(#128a50, #06422a); border: 2px solid #ffd23f; color: #fff; }
+.snakes .tf-pot { padding: 2px 14px; }
+.snakes .tf-pot b { text-shadow: 0 2px 0 rgb(0 0 0 / .35); font-weight: 900; }
+.snakes .tf-tickets b, .snakes .tf-tickets i { color: #ffe14d; }
+.snakes .tf-note p { background: #ffe14d; color: #06281c; font-weight: 800; border: 3px solid #06281c; }
+.snakes .tf-prize b { font-weight: 900; color: #ffe95c; text-shadow: 0 2px 0 #6b0515; }
+.snakes .tf-prize div:not(.jackpot) { background: linear-gradient(#f2414e, #b40f2b); border: 3px solid #ffe14d; }
+.snakes .tf-prize .jackpot { background: linear-gradient(#f2414e, #0a6b40); }
+.snakes .tf-prize .pg-won { flex-direction: column; align-items: center; gap: 4px; border-radius: 28px; padding: 14px 26px 16px; animation-duration: 3s; }
+.snakes .pg-pops b { -webkit-text-stroke-color: #06281c; }
+.snakes .pg-mouth { border-color: #06281c; }
+.sl-key { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 12px; margin: 4px 0 12px; font-size: 14px; line-height: 1.2; }
+.sl-key div { display: flex; align-items: center; gap: 8px; }
+.sl-key canvas { flex: none; }
+.snakes .lp-dialog p, .sl-key { text-align: left; }

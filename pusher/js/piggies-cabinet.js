@@ -1,12 +1,12 @@
 // The PIGGIES cabinet: its shapes, and which picture goes on each. view.js draws it.
 import { onBoard } from './physics.js';
 import { mesher, norm, cross } from './view.js';
-import { PART, TOY, MOODS, BUNDLES, BADGES, pigArt, pigSign, toyArt } from './piggies-art.js';
+import { PAINT, METAL, LIT, CLEAR, BULB, GLOSS, NEON, PRINT, BACKDROP, dome, halo, disc, bundles } from './kit.js';
+import { PART, TOY, MOODS, BADGES, pigArt, pigSign, toyArt } from './piggies-art.js';
 
 const PINK = [.80, .035, .30], PURPLE = [.16, .03, .42], NIGHT = [.03, .008, .07], GOLD = [1, .62, .12], STEEL = [.30, .24, .52], CHROME = [.95, .95, 1], NONE = [0, 0, 0];
-const PAINT = 0, METAL = 1, LIT = 3, CLEAR = 4, BULB = 5, HALO = 6, GLOSS = 7, NEON = 8, PRINT = 9, BACKDROP = 10;
 const SIGN = 6.4;                      // height of the sign
-export const BADGE = { r: 1.7, h: .2 }, BUNDLE = { r: 1.7, h: .32 };   // the prizes, as the physics sees them
+export const BADGE = { r: 1.7, h: .2 };   // a badge, as the physics sees it
 
 /** Where the light bulbs are: round the sign, then along the front. */
 function bulbs(M) {
@@ -20,20 +20,6 @@ function bulbs(M) {
   for (let i = 0; i <= 24; i++) list.push({ at: [-15.6 + i * 1.3, -M.frontY - .3, -2.36], n, r: .33 });
   return list;
 }
-function dome(quad, { at, n, r }, id) {
-  const u = norm(cross(Math.abs(n[2]) > .9 ? [0, 1, 0] : [0, 0, 1], n)), w = cross(n, u), N = 10;
-  const p = (a, e) => at.map((c, i) => c + r * (Math.cos(e) * (Math.cos(a) * u[i] + Math.sin(a) * w[i]) + Math.sin(e) * n[i]));
-  for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) {
-    const a = i / N * 2 * Math.PI, b = (i + 1) / N * 2 * Math.PI, e = k * Math.PI / 6, f = (k + 1) * Math.PI / 6 - (k === 2 ? .02 : 0);
-    quad(p(a, e), p(b, e), p(b, f), p(a, f), NONE, BULB, [id, 0, 0, 0]);
-  }
-}
-/** A soft light round a point. id is its place in the chase, or -1 for steady; hue 0 is warm, 1 is for the slots. */
-function halo(quad, c, u, w, r, id, hue = 0) {
-  const p = (a, b) => c.map((x, i) => x + r * (a * u[i] + b * w[i]));
-  quad(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), [id, hue, 0], HALO, [-1, -1, 2, 2]);
-}
-
 function machine(M) {
   const { v, quad, box, tri } = mesher(), W = M.halfW, G = W + M.gutterW, F = -M.frontY, B = M.back, Y = M.rampY, Z = M.rampZ;
   const { low, high } = M.top, O = G + 2.6, ey = high[0], ez = high[1];
@@ -133,27 +119,10 @@ function halos(M) {
 }
 /** Badges, then bundles of tickets, each lying flat about its middle. */
 function toys() {
-  const { v, quad, tri } = mesher(), parts = [];
-  BADGES.forEach((_, id) => {
-    const from = v.length / 12, { r, h } = BADGE, N = 28, [u, w, U] = TOY.badge(id);
-    for (let i = 0; i < N; i++) {
-      const a = i / N * 2 * Math.PI, b = (i + 1) / N * 2 * Math.PI, p = (t, q, z) => [Math.cos(t) * q, Math.sin(t) * q, z], uv = (t, s) => [u + U / 2 + s * Math.cos(t) * U / 2, w + U / 2 - Math.sin(t) * U / 2], q = r - .05;
-      tri([0, 0, h], p(a, q, h), p(b, q, h), PRINT, [[u + U / 2, w + U / 2], uv(a, 1), uv(b, 1)]);
-      tri([0, 0, -h], p(b, q, -h), p(a, q, -h), PRINT, [[u + U / 2, w + U / 2], uv(b, -1), uv(a, -1)]);
-      quad(p(a, r, -h * .6), p(b, r, -h * .6), p(b, r, h * .6), p(a, r, h * .6), GOLD, METAL);
-      quad(p(a, r, h * .6), p(b, r, h * .6), p(b, q, h), p(a, q, h), GOLD, METAL); quad(p(a, q, -h), p(b, q, -h), p(b, r, -h * .6), p(a, r, -h * .6), GOLD, METAL);
-    }
-    parts.push([from, v.length / 12 - from]);
-  });
-  BUNDLES.forEach((_, i) => {
-    const from = v.length / 12, X = 1.62, Y = 1.09, h = BUNDLE.h, top = TOY.bundle(i), side = TOY.edge;
-    quad([-X, -Y, h], [X, -Y, h], [X, Y, h], [-X, Y, h], NONE, PRINT, top);
-    quad([X, -Y, -h], [-X, -Y, -h], [-X, Y, -h], [X, Y, -h], NONE, PRINT, top);
-    quad([-X, -Y, -h], [X, -Y, -h], [X, -Y, h], [-X, -Y, h], NONE, PRINT, side); quad([X, Y, -h], [-X, Y, -h], [-X, Y, h], [X, Y, h], NONE, PRINT, side);
-    quad([X, -Y, -h], [X, Y, -h], [X, Y, h], [X, -Y, h], NONE, PRINT, side); quad([-X, Y, -h], [-X, -Y, -h], [-X, -Y, h], [-X, Y, h], NONE, PRINT, side);
-    parts.push([from, v.length / 12 - from]);
-  });
-  return { v, parts };
+  const m = mesher(), parts = [];
+  BADGES.forEach((_, id) => parts.push(disc(m, TOY.badge(id), BADGE, GOLD)));
+  parts.push(...bundles(m));
+  return { v: m.v, parts };
 }
 
 export const CABINET = { machine, shelf, sign, letters, clear, pig, halos, toys, art: pigArt, toyArt, signArt: pigSign, signHeight: SIGN };

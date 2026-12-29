@@ -61,8 +61,8 @@ export function createWorld(module, random = Math.random, m = M) {
   const lin = floats(C.lin(), MAX * 4), ang = floats(C.ang(), MAX * 4);
   const order = new Int16Array(buf, C.order(), MAX), live = new Uint8Array(buf, C.live(), MAX);
   const hits = floats(C.hits(), 128), gone = new Int16Array(buf, C.gone(), 64);
-  const ramp = Math.atan2(M.rampZ, M.rampY);
-  floats(C.config(), 24).set([M.halfW, M.gutterY, M.gutterW, M.frontY, M.back, M.shelfZ, M.lipZ, sL, cL, M.glass, M.glassFrom, M.pegR, M.mu, M.muBed, M.muBoard, m.pegs.length, M.rampY, M.rampZ, Math.sin(ramp), Math.cos(ramp),
+  const ramp = Math.atan2(m.rampZ, m.rampY);
+  floats(C.config(), 24).set([m.halfW, m.gutterY, m.gutterW, m.frontY, m.back, m.shelfZ, m.lipZ, Math.sin(m.lean), Math.cos(m.lean), m.glass, m.glassFrom, m.pegR, m.mu, m.muBed, m.muBoard, m.pegs.length, m.rampY, m.rampZ, Math.sin(ramp), Math.cos(ramp),
     m.top ? m.boardLen : 1e3, m.slabs?.length ?? 0, m.ghosts ? 1 : 0]);
   floats(C.pegs(), m.pegs.length * 4).set(m.pegs.flatMap(p => [p.x, p.s, p.to ?? p.s, p.r ?? M.pegR]));
   if (m.slabs) floats(C.slabs(), m.slabs.length * 8).set(m.slabs.flatMap(b => [...b.at, ...b.along, b.len, ...b.face, b.mu ?? M.muBoard]));
@@ -118,7 +118,7 @@ export function createWorld(module, random = Math.random, m = M) {
       C.step(from, shelfAt(w.time), ++ticks % 50 === 0);
       if (w.onHit) for (let k = C.hitCount() - 1; k >= 0; k--) w.onHit(hits[k * 2], hits[k * 2 + 1]);
       for (let k = C.goneCount() - 1; k >= 0; k--) {
-        const i = gone[k], won = pos[i * 4 + 1] < 0 && Math.abs(pos[i * 4]) < M.halfW + 1;
+        const i = gone[k], won = pos[i * 4 + 1] < 0 && Math.abs(pos[i * 4]) < m.halfW + 1;
         (won ? w.onWin : w.onLost)?.(i);
       }
     },

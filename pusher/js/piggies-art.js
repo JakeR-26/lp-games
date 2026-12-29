@@ -1,35 +1,7 @@
 // Every picture on the PIGGIES machine, drawn on the spot: the pigs, the sign, the board, the front, the letters, the badges and the tickets.
 import { LETTERS, PIG } from './piggies-machine.js';
 
-const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const FONT = 'ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif';
-const INK = '#3d0b3a', GOLD = '#ffd23f';
-const TAU = Math.PI * 2;
-
-const fade = (g, x0, y0, x1, y1, ...stops) => { const f = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => f.addColorStop(i / (stops.length - 1), c)); return f; };
-const glow = (g, x, y, r, ...stops) => { const f = g.createRadialGradient(x, y, 0, x, y, r); stops.forEach((c, i) => f.addColorStop(i / (stops.length - 1), c)); return f; };
-const oval = (g, x, y, a, b = a, t = 0) => { g.beginPath(); g.ellipse(x, y, a, b, t, 0, TAU); };
-const slab = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-function star(g, x, y, r, points = 5, inner = .48, turn = 0) {
-  g.beginPath();
-  for (let i = 0; i < points * 2; i++) { const a = turn - Math.PI / 2 + i * Math.PI / points, q = i % 2 ? r * inner : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
-  g.closePath();
-}
-/** Fat lettering: a thick dark edge, dropped a little for depth, and a bright face. */
-function fat(g, text, x, y, size, face, edge = INK, width = size * .2, most = 1e4) {
-  g.font = `900 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.strokeStyle = edge; g.lineWidth = width;
-  for (let d = Math.round(size * .07); d >= 0; d -= 2) g.strokeText(text, x, y + d, most);
-  g.fillStyle = face; g.fillText(text, x, y, most);
-}
-function coin2p(g, x, y, r, tilt = 1) {
-  g.save(); g.translate(x, y); g.scale(1, tilt);
-  oval(g, 0, r * .12, r); g.fillStyle = '#8a4a12'; g.fill();
-  oval(g, 0, 0, r); g.fillStyle = fade(g, -r, -r, r, r, '#ffe08a', '#f0a03a', '#c96f1d'); g.fill();
-  g.lineWidth = r * .1; g.strokeStyle = '#fff0b8'; oval(g, 0, 0, r * .8); g.stroke();
-  g.font = `900 ${r * .95}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#8a4212'; g.fillText('2p', 0, r * .05);
-  g.restore();
-}
+import { canvas, FONT, INK, GOLD, TAU, fade, glow, oval, slab, star, fat, coin2p, bundleArt, BUNDLE_AT, EDGE_AT } from './pens.js';
 
 // ---- pigs ----
 /** What each badge's pig is called and wears. Kept on phones by place in this list: only add to the end. */
@@ -205,22 +177,12 @@ export function pigSign(jackpot) {
 // ---- the pig on the board, the badges and the ticket bundles: another picture, partly clear ----
 const T = 1024, on = (x, y, w, h) => [x / T, y / T, w / T, h / T];
 export const MOODS = ['idle', 'blink', 'happy', 'wow'];
-export const BUNDLES = [10, 25, 50];
-export const TOY = { badge: i => on(i % 4 * 256 + 1, (i >> 2) * 256 + 1, 254, 254), pig: i => on(i * 256, 512, 256, 256), bundle: i => on(i * 340 + 2, 770, 336, 226), edge: on(2, 1002, 1020, 18) };
-const PAPER = [['#fff0a0', '#ffb62e', '#d13b1e'], ['#c8f7ff', '#38c3ff', '#14409e'], ['#ffd0ea', '#ff57a8', '#8a0f5c']];
+export const TOY = { badge: i => on(i % 4 * 256 + 1, (i >> 2) * 256 + 1, 254, 254), pig: i => on(i * 256, 512, 256, 256), bundle: BUNDLE_AT, edge: EDGE_AT };
 export function toyArt() {
   const c = canvas(T, T), g = c.getContext('2d');
   BADGES.forEach((_, i) => { g.save(); g.beginPath(); g.rect(i % 4 * 256, (i >> 2) * 256, 256, 256); g.clip(); g.translate(i % 4 * 256 + 128, (i >> 2) * 256 + 128); badge(g, i, 128); g.restore(); });
   MOODS.forEach((m, i) => { g.save(); g.translate(i * 256 + 128, 512 + 134); g.scale(1.08, 1.08); pigFace(g, m); g.restore(); });
-  BUNDLES.forEach((n, i) => {
-    const [light, main, dark] = PAPER[i];
-    g.save(); g.translate(i * 340 + 170, 883);
-    g.fillStyle = main; g.fillRect(-170, -115, 340, 230); slab(g, -154, -99, 308, 198, 22); g.fillStyle = light; g.fill(); g.lineWidth = 7; g.strokeStyle = dark; g.stroke();
-    g.fillStyle = dark; g.fillRect(-170, -30, 340, 82); g.fillStyle = '#fff'; g.fillRect(-170, -24, 340, 4); g.fillRect(-170, 42, 340, 4);
-    fat(g, n, 0, 8, 128, '#fff', dark, 26);
-    g.font = `900 36px ${FONT}`; g.fillStyle = dark; g.fillText('TICKETS', 0, -74); g.fillText('TICKETS', 0, 82);
-    g.restore();
-  });
+  bundleArt(g);
   for (let y = 1000; y < 1024; y += 4) { g.fillStyle = y % 8 ? '#fff3d0' : '#e07aa8'; g.fillRect(0, y, T, 4); }
   return c;
 }
