@@ -1,12 +1,11 @@
-// The clear cover over the shelf and the drop tray, which are only on the trial page for now.
+// The clear cover over the shelf, the drop tray and the dice drum.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-globalThis.TRIAL = true;
-const { createWorld, STEP } = await import('../pusher/js/physics.js');
-const { BEDS } = await import('../pusher/js/snakes-start.js');
-const { SNAKES, putIn, rollOn, blocked, leave, settle } = await import('../pusher/js/snakes-machine.js');
+import { createWorld, STEP } from '../pusher/js/physics.js';
+import { BEDS } from '../pusher/js/snakes-start.js';
+import { SNAKES, putIn, rollOn, blocked, leave, settle } from '../pusher/js/snakes-machine.js';
 const physics = await WebAssembly.compile(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url)));
 const seeded = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 

@@ -10,9 +10,7 @@ export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 const LOOK = `
-uniform highp sampler2DShadow uShade; uniform vec3 uEye; uniform vec3 uSun; uniform vec4 uSpot;
-// A round spotlight shining straight down on the coins: across, away, radius and strength. No strength is no light.
-vec3 spot(vec3 p) { float d = distance(p.xy, uSpot.xy) / max(uSpot.z, .01); return uSpot.w * vec3(.10, 1., .30) * (smoothstep(1., .86, d) * .7 + 1.8 * smoothstep(.14, .05, abs(d - .9)) + .25 * smoothstep(1.7, 1., d)) * step(p.z, 5.); }
+uniform highp sampler2DShadow uShade; uniform vec3 uEye; uniform vec3 uSun;
 // The arcade around the machine, as seen in shiny metal: a warm ceiling, two strip lights and a coloured glow.
 vec3 room(vec3 d, float rough) {
   vec3 c = mix(vec3(.10,.07,.07), vec3(.50,.43,.38), smoothstep(-.5, .9, d.z));
@@ -67,7 +65,6 @@ void main() {
   float g = pow(max(dot(n, h), 0.), mix(90., 16., age)) * mix(2.6, .5, age);
   vec3 c = room(r, rough) * mix(f0, vec3(1.), fr * .35) * (.42 + .58 * lit);
   c += f0 * max(dot(n, uSun), 0.) * lit * (.62 + g);
-  if (uSpot.w > 0.) c += spot(vPos) * (.8 + .5 * max(n.z, 0.));
   c = max(mix(vec3(dot(c, vec3(.3, .6, .1))), c, 1. + uRich), 0.) * mix(vec3(1.), vec3(1.55, 1.08, 1.12), uRich);
   o = vec4(finish(c), 1.);
 }`;
@@ -151,7 +148,6 @@ void main() {
     c = base * (.40 + .85 * lit + (kind > 2.5 ? .7 : 0.));
     c += room(reflect(-v, n), .35) * .05;
   }
-  if (uSpot.w > 0. && n.z > .5) c += spot(vPos);
   if (vPos.y > uFront) c *= smoothstep(-5.5, .3, vPos.z) * .92 + .08;   // the drop below the edge is dark
   o = vec4(finish(c), 1.);
 }`;
@@ -397,7 +393,7 @@ export function createView(canvas, M = CLASSIC, look = null, { light = false, ti
     return nx * z / cam.sx;
   }
 
-  /** held is a coin, or a list of them, that the physics does not know about. show is for a cabinet: { time, pace, lit, mood, toys: [[place, part], ...], glow, spot }. */
+  /** held is a coin, or a list of them, that the physics does not know about. show is for a cabinet: { time, pace, lit, mood, toys: [[place, part], ...], glow }. */
   function draw(w, held, show) {
     let n = 0;
     const put = (x, y, z, a, b, c, d, id) => {
@@ -444,7 +440,6 @@ export function createView(canvas, M = CLASSIC, look = null, { light = false, ti
     gl.clearColor(.05, .035, .05, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     for (const q of [box, coin]) { gl.useProgram(q.p); gl.uniform3fv(q.u.uEye, eye); }
     if (look) { gl.useProgram(box.p); gl.uniform1f(box.u.uTime, show.time); gl.uniform1f(box.u.uPace, show.pace); }
-    if (show?.spot) for (const q of [box, coin]) { gl.useProgram(q.p); gl.uniform4f(q.u.uSpot, ...show.spot); }
     scene(coin, box, view);
     if (!look) return;
     gl.useProgram(box.p); place(box, 0);

@@ -1,12 +1,9 @@
 // The board of the Snakes and Ladders machine and what happens on it. No drawing and no physics, so it can be tried out on its own.
 
 // The rules to change first.
-export const JACKPOT = 1450;                     // what the jackpot starts at
-export const BOOST = ['bonus', 'booster'];        // what a pot square is called, pot bonus or, on the trial page, pot booster
-export const TRIAL_JACKPOT = 850;                // and on the trial page
-export const WEIGHT = { from: 89, snake: 2 };    // on the trial page: from this square on, a throw that lands on a snake is this many times as likely as any other
-export const SPOT = { r: 1.2, reach: 8, y: 18.8, seconds: 7 };   // the lit spot: its size, how far it slides each way, where on the top tray, and how long there and back takes
-export const PUSH = { roll: 8, twice: 20, gap: .6 };          // on the trial page: how many 2ps off the front in one push throw the dice, how many throw it again, and the longest wait between two of them, in seconds
+export const JACKPOT = 850;                      // what the jackpot starts at
+export const WEIGHT = { from: 89, snake: 2 };    // from this square on, a throw that lands on a snake is this many times as likely as any other
+export const PUSH = { roll: 8, twice: 20, gap: .6 };          // how many 2ps off the front in one push throw the dice, how many throw it again, and the longest wait between two of them, in seconds
 export const SHOWER = 40;                        // coins in a coin shower square
 
 /** Where each ladder and snake takes you: up for a ladder, down for a snake. */
@@ -20,7 +17,7 @@ const kinds = {
   double: { 16: 1, 21: 1, 52: 1, 93: 1 },        // the next tickets won on a square count twice
   bundle: { 13: 1, 47: 1, 67: 1 },               // a ticket bundle drops onto the pile, to push off
 };
-/** What is on each square: { kind, n } or undefined. How much a jackpot square adds is not written on it: it only says pot bonus, or booster. */
+/** What is on each square: { kind, n } or undefined. How much a jackpot square adds is not written on it: it only says pot booster. */
 export const SQUARES = [];
 for (const [kind, on] of Object.entries(kinds)) for (const [at, n] of Object.entries(on)) SQUARES[at] = { kind, n };
 
@@ -41,9 +38,8 @@ export function rollDice(square, random = Math.random, w = WEIGHT) {
 /**
  * Move the light. game has square, jackpot and double, and is changed. Returns what happened, for showing:
  * { roll, from, path (squares passed one by one), jump (where a snake or ladder led, or 0), kind, n, won (the jackpot, or 0) }
- * start is what the jackpot goes back to once it is won.
  */
-export function takeTurn(game, roll, start = JACKPOT) {
+export function takeTurn(game, roll) {
   const from = game.square, path = [];
   for (let k = 1; k <= roll && from + k <= 100; k++) path.push(from + k);
   let at = path[path.length - 1];
@@ -51,7 +47,7 @@ export function takeTurn(game, roll, start = JACKPOT) {
   if (jump) at = jump;
   const turn = { roll, from, path, jump, kind: null, n: 0, won: 0, doubled: false };
   game.square = at;
-  if (at === 100) { turn.won = game.jackpot; game.jackpot = start; game.square = 1; game.double = false; return turn; }
+  if (at === 100) { turn.won = game.jackpot; game.jackpot = JACKPOT; game.square = 1; game.double = false; return turn; }
   const here = SQUARES[at];
   if (!here) return turn;
   turn.kind = here.kind; turn.n = here.n;
@@ -60,6 +56,3 @@ export function takeTurn(game, roll, start = JACKPOT) {
   if (here.kind === 'jackpot') game.jackpot += here.n;
   return turn;
 }
-
-/** How far across the spot is at this time. It slows as it turns round. */
-export const spotAt = time => SPOT.reach * Math.sin(time * 2 * Math.PI / SPOT.seconds);

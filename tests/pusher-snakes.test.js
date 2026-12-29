@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createWorld, STEP } from '../pusher/js/physics.js';
 import { BEDS } from '../pusher/js/snakes-start.js';
-import { SNAKES, putIn, rollOn, leave, settle, landed } from '../pusher/js/snakes-machine.js';
+import { SNAKES, putIn, rollOn, leave, blocked, settle, landed } from '../pusher/js/snakes-machine.js';
 import { JACKPOT, JUMPS, SQUARES, cellOf, takeTurn, rollDice } from '../pusher/js/snakes-rules.js';
 
 const physics = await WebAssembly.compile(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url)));
@@ -48,9 +48,10 @@ for (const [gap, share] of [[29, .06], [90, .06]]) test(`coins put in every ${ga
   for (let i = 0; i + 6 < c.length; i += 7) { const q = c.slice(i + 3, i + 7), l = Math.hypot(...q); w.add(c[i], c[i + 1], c[i + 2], q.map(v => v / l)); }
   w.settle();
   let put = 0, settled = 0;
-  for (let k = 0; k < 120 * gap + 240 * 5; k++) {
+  for (let k = 0, after = 0; after < 240 * 5 && k < 240 * 120; k++) {      // however long the coins that wait for the pile behind the screen take
+    if (put === 120 && !rolling.length) after++;
     if (k % gap === 0 && put < 120) { rolling.push(putIn(put++ % 2, random)); }
-    for (let i = 0; i < rolling.length;) { if (!rollOn(rolling[i], STEP, rolling.slice(0, i).findLast(o => o.slot === rolling[i].slot))) { i++; continue; } const how = leave(rolling.splice(i, 1)[0]), at = w.throwIn(how); assert.ok(at >= 0); out.set(at, how); }
+    for (let i = 0; i < rolling.length;) { if (!rollOn(rolling[i], STEP, rolling.slice(0, i).findLast(o => o.slot === rolling[i].slot) ?? blocked(w, rolling[i].slot))) { i++; continue; } const how = leave(rolling.splice(i, 1)[0]), at = w.throwIn(how); assert.ok(at >= 0); out.set(at, how); }
     w.step();
     for (const [i, how] of out) if (!landed(w, i)) settle(w, i, how); else { out.delete(i); settled++; where[Math.max(0, Math.min(3, Math.floor((w.pos[i * 4] + 11) / 5.5)))]++; }
   }
@@ -67,7 +68,7 @@ test('coins roll out of the channels and fall over: many reach the backboard, bu
   let back = 0, reached = 0, high = 0;
   for (let k = 0, put = 0; k < 60 * 45 + 960; k++) {
     if (k % 45 === 0 && put < 60) rolling.push(putIn(put++ % 2, random));
-    for (let i = 0; i < rolling.length;) { if (!rollOn(rolling[i], STEP, rolling.slice(0, i).findLast(o => o.slot === rolling[i].slot))) { i++; continue; } const how = leave(rolling.splice(i, 1)[0]); out.set(w.throwIn(how), { how, turn: 0 }); }
+    for (let i = 0; i < rolling.length;) { if (!rollOn(rolling[i], STEP, rolling.slice(0, i).findLast(o => o.slot === rolling[i].slot) ?? blocked(w, rolling[i].slot))) { i++; continue; } const how = leave(rolling.splice(i, 1)[0]); out.set(w.throwIn(how), { how, turn: 0 }); }
     const before = [...out].map(([i, o]) => [i, o, w.nor.slice(i * 4, i * 4 + 3), w.lin[i * 4 + 1]]);
     w.step();
     for (const [i, o, n, fast] of before) {
@@ -84,11 +85,11 @@ test('coins roll out of the channels and fall over: many reach the backboard, bu
   assert.ok(turned[turned.length >> 1] < 5.5, `half turn over more than ${turned[turned.length >> 1]}`);
 });
 
-test('the trial dice is fair until the last snakes are in reach, then leans towards them and still throws every number', () => {
+test('the dice is fair until the last snakes are in reach, then leans towards them and still throws every number', () => {
   const odds = square => { const n = Array(7).fill(0), N = 8400; for (let i = 0; i < N; i++) n[rollDice(square, () => (i + .5) / N)]++; return n.slice(1).map(x => x / N); };
   for (const square of [1, 33, 70, 88]) for (const p of odds(square)) assert.ok(Math.abs(p - 1 / 6) < .001);
   assert.deepEqual(odds(90).map(p => Math.round(p * 7)), [1, 1, 1, 1, 2, 1]);      // 95 is five on
   assert.deepEqual(odds(94).map(p => Math.round(p * 8)), [2, 1, 1, 2, 1, 1]);      // 95 and 98
   assert.deepEqual(odds(98).map(p => Math.round(p * 6)), [1, 1, 1, 1, 1, 1]);
-  const g = game(97, { jackpot: 900 }); takeTurn(g, 3, 850); assert.equal(g.jackpot, 850);
+  const g = game(97, { jackpot: 900 }); takeTurn(g, 3); assert.equal(g.jackpot, JACKPOT);
 });

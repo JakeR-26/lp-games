@@ -1,15 +1,15 @@
-// Every picture on the Snakes and Ladders machine, drawn on the spot: the board, the sign, the dice display, the slots and the tickets.
+// Every picture on the Snakes and Ladders machine, drawn on the spot: the board, the sign, the dice display, the chutes and the tickets.
 import { canvas, FONT, GOLD, TAU, fade, glow, oval, slab, star, fat, coin2p, bundleArt, BUNDLE_AT } from './pens.js';
 import { SNAKES } from './snakes-machine.js';
-import { BOOST, PUSH, SQUARES, JUMPS, cellOf } from './snakes-rules.js';
+import { PUSH, SQUARES, JUMPS, cellOf } from './snakes-rules.js';
 
 const INK = '#06281c';
 const S = 2048, U = S / (2 * SNAKES.boardW);                                  // pixels for one unit of the machine
-const BOARD_H = Math.round((SNAKES.board[1] - SNAKES.board[0]) * U), TALL = BOARD_H + 640 + (SNAKES.screen ? 760 : 0);
+const BOARD_H = Math.round((SNAKES.board[1] - SNAKES.board[0]) * U), TALL = BOARD_H + 850;
 const at = (x, y, w, h) => [x / S, y / TALL, w / S, h / TALL], Y = BOARD_H + 10;
 export const PART = {
-  says: at(530, Y + 642, 1516, 82), chute: at(2, Y + 642, 396, 476), side: at(2, Y + 1134, S - 4, 252 - 4), slide: at(410, Y + 742, 1080, 170), funnel: at(1502, Y + 742, 540, 170), tray: at(410, Y + 932, 700, 190), lip: at(1122, Y + 932, 400, 190), wall: at(1534, Y + 932, 508, 60),
-  board: at(0, 2, S, BOARD_H - 4), slot: at(2, Y + 2, 516, 556), shelf: at(530, Y + 2, 1516, 74), rail: at(530, Y + 92, 1200, 86), base: at(530, Y + 192, 1516, 82), front: at(530, Y + 322, 1516, 302),
+  board: at(0, 2, S, BOARD_H - 4), shelf: at(530, Y + 2, 1516, 74),
+  says: at(530, Y + 92, 1516, 82), chute: at(2, Y + 92, 396, 476), side: at(2, Y + 584, S - 4, 252 - 4), slide: at(410, Y + 192, 1080, 170), funnel: at(1502, Y + 192, 540, 170), tray: at(410, Y + 382, 700, 190), lip: at(1122, Y + 382, 400, 190), wall: at(1534, Y + 382, 508, 60),
 };
 /** Where the bulbs that count a push are, across the machine. */
 export const LAMPS = Array.from({ length: PUSH.roll }, (_, i) => (i - (PUSH.roll - 1) / 2) * 1.72);
@@ -40,7 +40,7 @@ export const TILES = {
 /** What is drawn on a special square, in a space about 200 by 140 round the middle. */
 export function tile(g, { kind, n }) {
   if (kind === 'tickets') fat(g, n, 0, 4, 96, '#fff', '#8a3b00', 22);
-  if (kind === 'jackpot') { fat(g, 'POT', 0, -27, 58, '#ffe95c', '#5c0014', 16); if (SNAKES.screen) fat(g, BOOST[1].toUpperCase(), 0, 30, 60, '#fff', '#5c0014', 10, 190); else fat(g, BOOST[0].toUpperCase(), 0, 29, 50, '#fff', '#5c0014', 15, 172); }
+  if (kind === 'jackpot') { fat(g, 'POT', 0, -27, 58, '#ffe95c', '#5c0014', 16); fat(g, 'BOOSTER', 0, 30, 60, '#fff', '#5c0014', 10, 190); }
   if (kind === 'double') fat(g, 'x2', 0, 2, 88, '#fff', '#32007a', 20);
   if (kind === 'again') { g.save(); g.rotate(-.18); g.fillStyle = '#07245c'; slab(g, -43, -38, 86, 86, 26); g.fill(); diceFace(g, 5, 40); g.restore(); }
   if (kind === 'shower') for (const [x, y] of [[-44, 14], [0, -20], [44, 18]]) coin2p(g, x, y, 33);
@@ -110,17 +110,6 @@ function board(g) {
   const [x, y] = middle(1); fat(g, 'START', x, y + 3, 50, '#fff', '#0b7a45', 16);
   const [X, Z] = middle(100); fat(g, 'WIN!', X, Z + 3, 74, '#fff', '#c4122f', 20);
 }
-/** A slot: tap here. */
-function slot(g) {
-  const W = 520, H = 560;
-  g.fillStyle = '#5c0014'; g.fillRect(0, 0, W, H);
-  slab(g, 8, 8, W - 16, H - 16, 60); g.fillStyle = fade(g, 0, 0, 0, H, '#fff6c2', '#ffc93a', '#f08a1c'); g.fill();
-  slab(g, 40, 40, W - 80, H - 80, 44); g.fillStyle = fade(g, 0, 0, 0, H, '#ff6a5e', '#d3122f', '#8d0826'); g.fill(); g.lineWidth = 10; g.strokeStyle = '#5c0014'; g.stroke();
-  coin2p(g, W / 2, 168, 100);
-  g.fillStyle = '#fff'; g.strokeStyle = '#5c0014'; g.lineWidth = 12; g.lineJoin = 'round'; g.beginPath(); g.moveTo(W / 2, 352); g.lineTo(W / 2 - 58, 292); g.lineTo(W / 2 + 58, 292); g.closePath(); g.stroke(); g.fill();
-  slab(g, 88, 378, W - 176, 108, 34); g.fillStyle = fade(g, 0, 378, 0, 486, '#ffffff', '#b9bfd6', '#eef1ff', '#7f86a5'); g.fill(); g.lineWidth = 9; g.stroke();
-  slab(g, 126, 414, W - 252, 36, 18); g.fillStyle = '#12060a'; g.fill();
-}
 /** The top of a chute: bare steel, with a slot for a coin on its edge, lit from inside. It narrows into the channel at the top of the picture. */
 function chute(g) {
   const W = 400, H = 480;
@@ -155,33 +144,20 @@ function sidePanel(g, W, H) {
 export function boardArt() {
   const c = canvas(S, TALL), g = c.getContext('2d'), part = (x, y, w, h, draw) => { g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(); g.restore(); };
   board(g);
-  part(0, Y, 520, 560, () => slot(g));
   part(528, Y, 1520, 78, () => { g.fillStyle = GOLD; g.fillRect(0, 0, 1520, 78); g.fillStyle = '#0a7a45'; for (let x = 0; x < 1560; x += 76) { g.beginPath(); g.moveTo(x, 78); g.lineTo(x + 38, 0); g.lineTo(x + 76, 78); g.fill(); } });
-  part(528, Y + 90, 1204, 92, () => { g.fillStyle = '#0a5a38'; g.fillRect(0, 0, 1204, 92); for (let x = 0; x < 1204; x += 100) { g.fillStyle = x % 200 ? '#ffd23f' : '#ff5a4e'; g.save(); g.translate(x + 50, 46); g.rotate(Math.PI / 4); g.fillRect(-24, -24, 48, 48); g.restore(); } });
-  // The strip under the dice, over the moving shelf
-  const strip = (y, text) => part(528, y, 1520, 86, () => { g.fillStyle = fade(g, 0, 0, 0, 86, '#0d6b42', '#042a1a'); g.fillRect(0, 0, 1520, 86); fat(g, text, 760, 45, 72, '#ecffd2', '#02180e', 14, 1190); });
-  strip(Y + 190, 'LAND A 2p ON THE LIGHT TO ROLL');
-if (SNAKES.screen) {
-    part(528, Y + 640, 1520, 86, () => {       // the bulbs that count a push go between the words
-      g.fillStyle = fade(g, 0, 0, 0, 86, '#3a0610', '#12030a'); g.fillRect(0, 0, 1520, 86); g.fillStyle = GOLD; g.fillRect(0, 0, 1520, 5); g.fillRect(0, 81, 1520, 5);
-      fat(g, 'PUSH', 178, 45, 62, '#ffe95c', '#5c0014', 12, 230); fat(g, 'ROLL!', 1520 - 178, 45, 62, '#ffe95c', '#5c0014', 12, 230);
-      for (const [x, d] of [[316, 1], [1204, 1]]) { g.fillStyle = '#ff9a1f'; g.beginPath(); g.moveTo(x - 10, 26); g.lineTo(x + 12 * d, 44); g.lineTo(x - 10, 62); g.fill(); }
-      for (const x of LAMPS) { const p = (x / SNAKES.boardW + 1) * 760; oval(g, p, 43, 38); g.fillStyle = fade(g, 0, 5, 0, 81, '#fff1b0', '#a86a10'); g.fill(); oval(g, p, 43, 32); g.fillStyle = '#1a0408'; g.fill(); }
-    });
-    part(0, Y + 640, 400, 480, () => chute(g));
-    part(406, Y + 738, 1090, 182, () => steel(g, 1090, 182, ['#7a818f', '#c3c9d4', '#a3aab7', '#868d9b'], true));
-    part(1498, Y + 738, 550, 182, () => steel(g, 550, 182, ['#aeb5c1', '#e3e7ee', '#c4cad5', '#9ca3b0']));
-    part(406, Y + 928, 708, 200, () => steel(g, 708, 200, ['#3a3f4a', '#59606c', '#6d7481', '#565c69']));
-    part(1118, Y + 928, 410, 200, () => steel(g, 410, 200, ['#f4f6fa', '#8f96a4', '#4c525e', '#2e323b']));
-    part(1530, Y + 928, 518, 68, () => wall(g, 518, 68));
-    part(0, Y + 1130, S, 256, () => sidePanel(g, S, 256));
-  }
-  part(528, Y + 320, 1520, 306, () => {
-    g.fillStyle = fade(g, 0, 0, 0, 306, '#0f8f56', '#053a25'); g.fillRect(0, 0, 1520, 306);
-    g.fillStyle = 'rgb(255 255 255 / .07)'; for (let x = -300; x < 1520; x += 110) { g.beginPath(); g.moveTo(x, 306); g.lineTo(x + 50, 306); g.lineTo(x + 240, 0); g.lineTo(x + 190, 0); g.fill(); }
-    fat(g, 'GET TO THE TOP', 700, 84, 88, '#fff', '#02180e', 20); fat(g, 'WIN THE JACKPOT!', 700, 206, 112, fade(g, 0, 150, 0, 260, '#fff7b0', '#ffd02e', '#ff8a1a'), '#5c0014', 24);
-    for (const x of [130, 1270]) { star(g, x, 150, 56); g.lineWidth = 14; g.lineJoin = 'round'; g.strokeStyle = '#02180e'; g.stroke(); g.fillStyle = GOLD; g.fill(); }
+  part(528, Y + 90, 1520, 86, () => {       // the bulbs that count a push go between the words
+    g.fillStyle = fade(g, 0, 0, 0, 86, '#3a0610', '#12030a'); g.fillRect(0, 0, 1520, 86); g.fillStyle = GOLD; g.fillRect(0, 0, 1520, 5); g.fillRect(0, 81, 1520, 5);
+    fat(g, 'PUSH', 178, 45, 62, '#ffe95c', '#5c0014', 12, 230); fat(g, 'ROLL!', 1520 - 178, 45, 62, '#ffe95c', '#5c0014', 12, 230);
+    for (const [x, d] of [[316, 1], [1204, 1]]) { g.fillStyle = '#ff9a1f'; g.beginPath(); g.moveTo(x - 10, 26); g.lineTo(x + 12 * d, 44); g.lineTo(x - 10, 62); g.fill(); }
+    for (const x of LAMPS) { const p = (x / SNAKES.boardW + 1) * 760; oval(g, p, 43, 38); g.fillStyle = fade(g, 0, 5, 0, 81, '#fff1b0', '#a86a10'); g.fill(); oval(g, p, 43, 32); g.fillStyle = '#1a0408'; g.fill(); }
   });
+  part(0, Y + 90, 400, 480, () => chute(g));
+  part(406, Y + 188, 1090, 182, () => steel(g, 1090, 182, ['#7a818f', '#c3c9d4', '#a3aab7', '#868d9b'], true));
+  part(1498, Y + 188, 550, 182, () => steel(g, 550, 182, ['#aeb5c1', '#e3e7ee', '#c4cad5', '#9ca3b0']));
+  part(406, Y + 378, 708, 200, () => steel(g, 708, 200, ['#3a3f4a', '#59606c', '#6d7481', '#565c69']));
+  part(1118, Y + 378, 410, 200, () => steel(g, 410, 200, ['#f4f6fa', '#8f96a4', '#4c525e', '#2e323b']));
+  part(1530, Y + 378, 518, 68, () => wall(g, 518, 68));
+  part(0, Y + 580, S, 256, () => sidePanel(g, S, 256));
   return c;
 }
 
@@ -247,10 +223,9 @@ export function tillArt(text, some) {
 // ---- the faces of the dice, the free roll chip and the ticket bundles ----
 const T = 1024, on = (x, y, w, h) => [x / T, y / T, w / T, h / T];
 const DRUM_AT = 450;
-export const TOY = { face: n => on((n - 1) * 168 + 3, 3, 162, 162), drum: n => on((n - 1) * 168 + 2, DRUM_AT + 2, 164, 134), white: on(20, 20, 2, 2), chip: on(1, 181, 254, 254), bundle: BUNDLE_AT };
+export const TOY = { drum: n => on((n - 1) * 168 + 2, DRUM_AT + 2, 164, 134), chip: on(1, 181, 254, 254), bundle: BUNDLE_AT };
 export function toyArt() {
   const c = canvas(T, T), g = c.getContext('2d');
-  for (let n = 1; n <= 6; n++) { g.save(); g.translate((n - 1) * 168 + 84, 84); g.fillStyle = '#fff8ee'; g.fillRect(-84, -84, 168, 168); diceFace(g, n, 84, '#fff8ee', n === 1 ? '#e3123a' : '#1b1030'); g.restore(); }
   for (let n = 1; n <= 6; n++) { g.save(); g.translate((n - 1) * 168 + 84, DRUM_AT + 69); g.fillStyle = '#d8101c'; g.fillRect(-84, -69, 168, 138); g.lineWidth = 5; g.strokeStyle = '#7a0008'; slab(g, -66, -54, 132, 108, 20); g.stroke(); g.scale(66, 54); diceFace(g, n, 1, '#fff', '#111'); g.restore(); }
   g.save(); g.translate(128, 308); chip(g, 127); g.restore();
   bundleArt(g);
