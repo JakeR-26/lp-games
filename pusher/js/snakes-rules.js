@@ -2,6 +2,7 @@
 
 // The rules to change first.
 export const JACKPOT = 1450;                     // what the jackpot starts at
+export const BOOST = ['bonus', 'booster'];        // what a pot square is called, pot bonus or, on the trial page, pot booster
 export const TRIAL_JACKPOT = 850;                // and on the trial page
 export const WEIGHT = { from: 89, snake: 2 };    // on the trial page: from this square on, a throw that lands on a snake is this many times as likely as any other
 export const SPOT = { r: 1.2, reach: 8, y: 18.8, seconds: 7 };   // the lit spot: its size, how far it slides each way, where on the top tray, and how long there and back takes
@@ -19,7 +20,7 @@ const kinds = {
   double: { 16: 1, 21: 1, 52: 1, 93: 1 },        // the next tickets won on a square count twice
   bundle: { 13: 1, 47: 1, 67: 1 },               // a ticket bundle drops onto the pile, to push off
 };
-/** What is on each square: { kind, n } or undefined. How much a jackpot square adds is not written on it: it only says pot bonus. */
+/** What is on each square: { kind, n } or undefined. How much a jackpot square adds is not written on it: it only says pot bonus, or booster. */
 export const SQUARES = [];
 for (const [kind, on] of Object.entries(kinds)) for (const [at, n] of Object.entries(on)) SQUARES[at] = { kind, n };
 

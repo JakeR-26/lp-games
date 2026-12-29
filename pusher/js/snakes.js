@@ -6,7 +6,7 @@ import { load, save, update, settings, buzz } from '../../shared/store.js';
 import * as wallet from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
 import { SNAKES, TRIAL, APRON, putIn, rollOn, rolling, blocked, leave, settle, landed, onSpot } from './snakes-machine.js';
-import { JACKPOT, TRIAL_JACKPOT, SPOT, PUSH, SHOWER, cellOf, takeTurn, rollDice, spotAt } from './snakes-rules.js';
+import { BOOST, JACKPOT, TRIAL_JACKPOT, SPOT, PUSH, SHOWER, cellOf, takeTurn, rollDice, spotAt } from './snakes-rules.js';
 import { createView } from './view.js';
 import { visitChange } from './purse.js';
 import { CABINET, CHIP, SPIN_S } from './snakes-cabinet.js';
@@ -27,6 +27,7 @@ const KEY = 'snakes', BED = 2, START = 100, BUSY = 4 / 60, IDLE_S = 90, GAP_S = 
 // On the trial page nothing is saved or won.
 let play = 0;
 const FULL = 70;                           // the most 2ps lying in the drop tray. More are still counted, but the ones at the bottom are taken out of sight
+const boost = BOOST[+TRIAL];                // the name of the squares that make the jackpot bigger
 const POT = TRIAL ? TRIAL_JACKPOT : JACKPOT;   // what the jackpot starts at
 const { tickets, addTickets } = TRIAL ? { tickets: () => play, addTickets: n => { play += n; } } : wallet;
 const root = document.getElementById('app');
@@ -193,7 +194,7 @@ function squaresBetween(from, to) {
 }
 const EVENTS = {
   tickets: t => { printer.print(t.n); show(`+${t.n}`, t.doubled ? 'tickets, doubled!' : t.n === 1 ? 'ticket' : 'tickets'); tune([523, 659, 784, 1047]); return ['TICKETS', `+${t.n}`, '#ffd25e']; },
-  jackpot: () => { view.jackpot(state.jackpot); show('Pot bonus!', 'the jackpot goes up'); tune([784, 988, 1175, 1568], .08); return ['POT', 'BONUS', '#ff7a80']; },
+  jackpot: () => { view.jackpot(state.jackpot); show(`Pot ${boost}!`, 'the jackpot goes up'); tune([784, 988, 1175, 1568], .08); return ['POT', boost.toUpperCase(), '#ff7a80']; },
   again: () => { show('Roll again!', ''); tune([659, 880, 1175]); return ['ROLL', 'AGAIN', '#7fd4ff']; },
   shower: () => { rain(SHOWER, 'Coin shower!'); return ['COIN', 'SHOWER', '#6ff5e0']; },
   double: () => { show('x2', 'your next ticket square'); tune([523, 784, 1047, 1568], .09); return ['NEXT TICKETS', 'x2', '#d59bff']; },
@@ -224,7 +225,7 @@ function playTurn(dt) {
       go.landed = true;
       if (t.won) { const { before } = go; go = null; celebrate(t.won, before + t.won); return; }
       words(t.kind ? EVENTS[t.kind](t) : null, go.square);
-      if (t.kind) { const [x, s] = squareAt(light); pop([x, SNAKES.back + s * Math.sin(SNAKES.lean) - 1, SNAKES.lipZ + s * Math.cos(SNAKES.lean) + 1], t.kind === 'tickets' ? `+${t.n}` : t.kind === 'jackpot' ? 'Pot bonus!' : '\u2605'); }
+      if (t.kind) { const [x, s] = squareAt(light); pop([x, SNAKES.back + s * Math.sin(SNAKES.lean) - 1, SNAKES.lipZ + s * Math.cos(SNAKES.lean) + 1], t.kind === 'tickets' ? `+${t.n}` : t.kind === 'jackpot' ? `Pot ${boost}!` : '\u2605'); }
     }
     if (go.time < (t.kind ? HOLD * 1.5 : HOLD / 2)) return;
     go = null; words();

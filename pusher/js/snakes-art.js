@@ -1,7 +1,7 @@
 // Every picture on the Snakes and Ladders machine, drawn on the spot: the board, the sign, the dice display, the slots and the tickets.
 import { canvas, FONT, GOLD, TAU, fade, glow, oval, slab, star, fat, coin2p, bundleArt, BUNDLE_AT } from './pens.js';
 import { SNAKES } from './snakes-machine.js';
-import { PUSH, SQUARES, JUMPS, cellOf } from './snakes-rules.js';
+import { BOOST, PUSH, SQUARES, JUMPS, cellOf } from './snakes-rules.js';
 
 const INK = '#06281c';
 const S = 2048, U = S / (2 * SNAKES.boardW);                                  // pixels for one unit of the machine
@@ -40,7 +40,7 @@ export const TILES = {
 /** What is drawn on a special square, in a space about 200 by 140 round the middle. */
 export function tile(g, { kind, n }) {
   if (kind === 'tickets') fat(g, n, 0, 4, 96, '#fff', '#8a3b00', 22);
-  if (kind === 'jackpot') { fat(g, 'POT', 0, -27, 58, '#ffe95c', '#5c0014', 16); fat(g, 'BONUS', 0, 29, 50, '#fff', '#5c0014', 15, 172); }
+  if (kind === 'jackpot') { fat(g, 'POT', 0, -27, 58, '#ffe95c', '#5c0014', 16); if (SNAKES.screen) fat(g, BOOST[1].toUpperCase(), 0, 30, 60, '#fff', '#5c0014', 10, 190); else fat(g, BOOST[0].toUpperCase(), 0, 29, 50, '#fff', '#5c0014', 15, 172); }
   if (kind === 'double') fat(g, 'x2', 0, 2, 88, '#fff', '#32007a', 20);
   if (kind === 'again') { g.save(); g.rotate(-.18); g.fillStyle = '#07245c'; slab(g, -43, -38, 86, 86, 26); g.fill(); diceFace(g, 5, 40); g.restore(); }
   if (kind === 'shower') for (const [x, y] of [[-44, 14], [0, -20], [44, 18]]) coin2p(g, x, y, 33);
