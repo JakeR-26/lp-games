@@ -229,18 +229,18 @@ export function displayArt(left, right) {
   return shown;
 }
 
-// ---- on the front of the machine: the collect button on the left, and what is in the tray on the right ----
+// ---- on the panels beside the tray: the collect button on the left, and what is in the tray on the right ----
 let front = null;
 export function tillArt(text, some) {
-  front ??= canvas(1024, 172);
-  const g = front.getContext('2d'), H = 172;
+  front ??= canvas(1024, 204);
+  const g = front.getContext('2d'), H = 204;
   g.fillStyle = some ? fade(g, 0, 0, 0, H, '#ff9a7a', '#ff2f3f', '#d4001f') : fade(g, 0, 0, 0, H, '#8f2230', '#6a0c1a', '#4a0510'); g.fillRect(0, 0, 512, H);
-  if (some) { const l = g.createRadialGradient(256, 96, 10, 256, 96, 250); l.addColorStop(0, 'rgb(255 226 120 / .95)'); l.addColorStop(.55, 'rgb(255 140 60 / .55)'); l.addColorStop(1, 'rgb(255 60 50 / 0)'); g.fillStyle = l; g.fillRect(0, 0, 512, H); }
+  if (some) { const l = g.createRadialGradient(256, 112, 10, 256, 112, 250); l.addColorStop(0, 'rgb(255 226 120 / .95)'); l.addColorStop(.55, 'rgb(255 140 60 / .55)'); l.addColorStop(1, 'rgb(255 60 50 / 0)'); g.fillStyle = l; g.fillRect(0, 0, 512, H); }
   g.globalAlpha = some ? .45 : .16; g.fillStyle = '#fff'; slab(g, 34, 12, 444, 40, 20); g.fill(); g.globalAlpha = 1;
-  fat(g, 'COLLECT', 256, 94, 98, some ? '#fff' : '#c9929a', some ? '#7a0016' : '#2c0209', 18, 440);
+  fat(g, 'COLLECT', 256, 112, 104, some ? '#fff' : '#c9929a', some ? '#7a0016' : '#2c0209', 18, 440);
   g.fillStyle = '#140306'; g.fillRect(512, 0, 512, H);
   g.fillStyle = 'rgb(255 120 60 / .10)'; for (let y = 8; y < H - 6; y += 11) for (let x = 520; x < 1018; x += 11) g.fillRect(x, y, 5, 5);
-  g.font = `900 136px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#ff7a1a'; g.shadowBlur = some ? 24 : 0; g.fillStyle = some ? '#ffe14d' : '#7a4a22'; g.fillText(text, 768, 93, 450); g.shadowBlur = 0;
+  g.font = `900 150px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#ff7a1a'; g.shadowBlur = some ? 24 : 0; g.fillStyle = some ? '#ffe14d' : '#7a4a22'; g.fillText(text, 768, 110, 460); g.shadowBlur = 0;
   return front;
 }
 
