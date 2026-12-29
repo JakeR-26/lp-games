@@ -120,7 +120,9 @@ export async function openChange(have, add) {
   const wait = s => new Promise(r => setTimeout(r, s * 1000));
 
   let x = 0, y = 0;                        // where the note has been slid to, in the picture's units
-  const put = () => { paper.style.transform = `translate(${x * unit}px, ${y * unit}px) rotate(${y || x ? 0 : -3}deg)`; };
+  // It lies flat, and turns end on as it is lifted: a note goes in short edge first.
+  const put = () => { paper.style.transform = `translate(${x * unit}px, ${y * unit}px) rotate(${-3 - 87 * Math.max(0, Math.min(1, -y / 90))}deg)`; };
+  const mouth = SLOT.y + NOTE.w / 2 - NOTE.y - NOTE.h / 2;   // how far up its leading edge meets the slot
   const slide = (to, ms, easing) => {
     const from = paper.style.transform;
     [x, y] = to; put();
@@ -132,13 +134,12 @@ export async function openChange(have, add) {
     if (busy) return;
     busy = true; unlockAudio(); paper.disabled = true;
     // Up to the mouth of the slot, then drawn in slowly by the machine.
-    const mouth = SLOT.y - NOTE.y;
-    if (y > mouth) await slide([0, mouth], 230, 'ease-out');
+    if (y > mouth) await slide([0, mouth], y > -90 ? 420 : 200, 'ease-in-out');
     if (!open) return;
-    say('THANK YOU', '\u00a35.00', 'eat'); whirr(.8); buzz(15);
+    say('THANK YOU', '\u00a35.00', 'eat'); whirr(1); buzz(15);
     // Theirs from here on, whatever happens to the picture.
     owing += COINS; add(COINS); paint(); said.textContent = `${COINS} 2ps added`;
-    await slide([0, mouth - NOTE.h - 14], 800, 'linear');
+    await slide([0, mouth - NOTE.w - 14], 1000, 'linear');
     if (!open) return;
     tune([1047, 1568], .09, .14);
     if (still) { owing = 0; paint(); }
@@ -169,14 +170,14 @@ export async function openChange(have, add) {
     if (held?.id !== e.pointerId) return;
     held.far = Math.max(held.far, Math.hypot(e.clientX - held.x, e.clientY - held.y));
     if (held.far < 8) return;
-    x = (e.clientX - held.x) / unit; y = Math.max(SLOT.y - NOTE.y - 26, (e.clientY - held.y) / unit); put();
+    x = (e.clientX - held.x) / unit; y = Math.max(mouth - 20, (e.clientY - held.y) / unit); put();
     // Near enough: the machine takes it out of your hand.
-    if (y <= SLOT.y - NOTE.y + 6 && Math.abs(x) < 70) { held = null; feed(); }
+    if (y <= mouth + 6 && Math.abs(x) < 70) { held = null; feed(); }
   });
   paper.addEventListener('pointerup', e => {
     if (held?.id !== e.pointerId) return;
     const { far } = held; held = null;
-    if (far < 8 || y < (SLOT.y - NOTE.y) * .45) feed(); else home();
+    if (far < 8 || y < mouth * .45) feed(); else home();
   });
   paper.addEventListener('pointercancel', e => { if (held?.id === e.pointerId) { held = null; home(); } });
   paper.addEventListener('click', e => { if (!e.detail) feed(); });            // the keyboard, and screen readers

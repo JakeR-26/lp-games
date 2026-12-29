@@ -24,6 +24,9 @@ const hopper = (() => {
 })();
 const arrow = (x, k) => `<path class="ch-arrow" style="animation-delay:${-k * .25}s" d="M${x - 9} ${372 - k * 13}L${x} ${363 - k * 13}L${x + 9} ${372 - k * 13}" fill="none" stroke="#7dffb0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
 
+/** A little sign: which way round the note goes. */
+const END_ON = x => `<rect x="${x - 10}" y="303" width="20" height="36" rx="3" fill="#9fe6d3" stroke="${INK}" stroke-width="3"/><g transform="translate(${x} 330) rotate(-90)">${words(0, 5, 12, '#0d6f66', '\u00a35')}</g><circle cx="${x}" cy="312" r="5" fill="#fff5d6" stroke="#0d6f66" stroke-width="1.500"/>`;
+
 export const BACK = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
 <defs>
 <linearGradient id="ch-body" x2="1"><stop stop-color="#0f63bd"/><stop offset=".12" stop-color="#2b8ff0"/><stop offset=".85" stop-color="#1c7ade"/><stop offset="1" stop-color="#0c4f9c"/></linearGradient>
@@ -48,8 +51,9 @@ ${box(62, 124, 276, 58, 10, '#160a12')}${box(69, 131, 262, 44, 6, '#2a0f12', '')
 ${box(62, 192, 276, 88, 12, 'none')}
 ${box(62, 290, 276, 98, 12, '#0d3f80')}
 <g fill="#dfe3f0" stroke="${INK}" stroke-width="2">${[[73, 301], [327, 301], [73, 377], [327, 377]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="4"/>`).join('')}</g>
-${box(82, 300, 236, 40, 10, 'url(#ch-steel)')}${box(92, 316, 216, 15, 5, '#0a0612', '')}
-<rect class="ch-slit" x="92" y="316" width="216" height="15" rx="5" fill="#46f08c"/>
+${box(126, 299, 148, 41, 10, 'url(#ch-steel)')}${box(138, 316, 124, 15, 5, '#0a0612', '')}
+${END_ON(96)}${END_ON(304)}
+<rect class="ch-slit" x="138" y="316" width="124" height="15" rx="5" fill="#46f08c"/>
 ${words(200, 312.5, 11, '#35425f', '\u00a35 NOTES', 'letter-spacing="1.500"')}
 ${[116, 284].map(x => arrow(x, 0) + arrow(x, 1)).join('')}${words(200, 369, 19, '#fff', 'IN HERE')}
 ${box(62, 398, 276, 134, 14, 'url(#ch-deep)')}<path d="M68 412Q68 404 78 404H322Q332 404 332 412V424Q200 446 68 424Z" fill="#000" opacity=".45"/>
