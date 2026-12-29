@@ -2,14 +2,14 @@
 
 // The rules to change first.
 export const JACKPOT = 1450;                     // what the jackpot starts at
-export const SPOT = { r: 1.16, reach: 8, y: 19.3, seconds: 7 };   // the lit spot: its size, how far it slides each way, where on the top tray, and how long there and back takes
+export const SPOT = { r: 1.2, reach: 8, y: 18.8, seconds: 7 };   // the lit spot: its size, how far it slides each way, where on the top tray, and how long there and back takes
 export const SHOWER = 40;                        // coins in a coin shower square
 
 /** Where each ladder and snake takes you: up for a ladder, down for a snake. */
 export const JUMPS = { 8: 27, 9: 51, 39: 79, 63: 97, 70: 89, 37: 3, 60: 40, 76: 15, 95: 48, 98: 44 };
 const kinds = {
-  tickets: { 2: 3, 5: 5, 7: 6, 11: 6, 14: 8, 17: 10, 20: 8, 22: 6, 23: 12, 28: 10, 30: 8, 32: 15, 33: 10, 43: 12, 45: 18, 46: 12, 49: 8, 54: 25, 55: 12, 57: 15,
-    58: 10, 61: 15, 68: 20, 69: 12, 71: 15, 73: 15, 75: 25, 77: 15, 80: 12, 83: 20, 85: 30, 87: 15, 90: 15, 91: 20, 92: 25, 94: 12, 99: 30 },
+  tickets: { 2: 2, 5: 3, 7: 3, 11: 3, 14: 4, 17: 5, 20: 4, 22: 3, 23: 6, 28: 5, 30: 4, 32: 8, 33: 5, 43: 6, 45: 9, 46: 6, 49: 4, 54: 13, 55: 6, 57: 8,
+    58: 5, 61: 8, 68: 10, 69: 6, 71: 8, 73: 8, 75: 13, 77: 8, 80: 6, 83: 10, 85: 20, 87: 8, 90: 8, 91: 10, 92: 13, 94: 6, 99: 30 },
   jackpot: { 10: 50, 19: 50, 36: 100, 64: 100, 82: 100, 88: 200, 96: 200 },
   again: { 4: 1, 25: 1, 38: 1, 66: 1, 81: 1 },   // another roll straight away
   shower: { 6: 1, 34: 1, 72: 1 },                // more 2ps rain onto the pile

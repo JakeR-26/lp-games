@@ -19,11 +19,11 @@ import { unlockAudio, clink, win, chime, bang, count, tick as click, tune, showe
 import { createFireworks } from './fireworks.js';
 
 // More rules to change. The board's own are at the top of snakes-rules.js.
-const PRIZES = 7, NEXT = 5;                // how many prizes lie in the pile, and how many coins are played before a missing one is replaced
+const PRIZES = 4, NEXT = 10;               // how many prizes lie in the pile, and how many coins are played before a missing one is replaced
 const CHIP_EVERY = 6;                      // one prize in this many is a free roll chip
-const THIN = 380;                          // when fewer coins than this are left in the machine it showers more in
+const THIN = 250;                          // when fewer coins than this are left in the machine it showers more in
 
-const KEY = 'snakes', BED = 1, START = 100, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12, LATE_S = 4;
+const KEY = 'snakes', BED = 2, START = 100, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12, LATE_S = 4;
 const root = document.getElementById('app');
 const stage = h('canvas', { class: 'tf-stage', tabindex: 0, role: 'application', 'aria-label': 'Coin pusher with a snakes and ladders board. Press 1 or 2 to put a coin in the left or right slot.' });
 const money = h('b'), won = h('b');
@@ -100,7 +100,7 @@ const dropBundle = n => addToy({ bundle: n }, (Math.random() - .5) * 15, 9.5, 13
 /** Replace prizes that have been won, and top up the coins when the pile gets thin. */
 function stock(dt) {
   if (toys.size < PRIZES && state.dropped - state.stocked >= NEXT) {
-    const i = Math.random() * CHIP_EVERY < 1 ? addToy({ chip: true }, (Math.random() - .5) * 15, 9.5, 13) : dropBundle([0, 0, 1, 1, 1, 2][Math.random() * 6 | 0]);
+    const i = Math.random() * CHIP_EVERY < 1 ? addToy({ chip: true }, (Math.random() - .5) * 15, 9.5, 13) : dropBundle([0, 0, 0, 0, 1, 1][Math.random() * 6 | 0]);
     if (i >= 0) { state.stocked = state.dropped; tune([1319, 1047, 784], .08, .1); }
   }
   if (!raining && !party && world.count < THIN) rain(SHOWER, 'Coin shower!');
@@ -177,7 +177,7 @@ const EVENTS = {
   again: () => { show('Roll again!', ''); tune([659, 880, 1175]); return ['ROLL', 'AGAIN', '#7fd4ff']; },
   shower: () => { rain(SHOWER, 'Coin shower!'); return ['COIN', 'SHOWER', '#6ff5e0']; },
   double: () => { show('x2', 'your next ticket square'); tune([523, 784, 1047, 1568], .09); return ['NEXT TICKETS', 'x2', '#d59bff']; },
-  bundle: () => { dropBundle(1 + (Math.random() * 2 | 0)); show('Ticket bundle!', 'on the pile'); tune([1319, 1047, 784, 1047], .08); return ['TICKET', 'BUNDLE', '#ff9fd8']; },
+  bundle: () => { dropBundle(1); show('Ticket bundle!', 'on the pile'); tune([1319, 1047, 784, 1047], .08); return ['TICKET', 'BUNDLE', '#ff9fd8']; },
 };
 /** Show the turn a little further on: the dice spins, the light steps along, a snake or ladder carries it, then the square does its thing. */
 function playTurn(dt) {
@@ -268,9 +268,9 @@ function insert(slot) {
 function step() {
   for (let k = 0; k < rollers.length;) {
     const c = rollers[k];
-    if (!rollOn(c, STEP)) { k++; continue; }
+    if (!rollOn(c, STEP, rollers.slice(0, k).findLast(o => o.slot === c.slot))) { k++; continue; }
     rollers.splice(k, 1);
-    const out = leave(c, Math.random), i = world.throwIn(out);
+    const out = leave(c), i = world.throwIn(out);
     if (i < 0) state.pot++; else above.set(i, { ...out, late: world.time + LATE_S });
   }
   world.step();
