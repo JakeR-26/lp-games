@@ -62,8 +62,9 @@ export function createWorld(module, random = Math.random, m = M) {
   const order = new Int16Array(buf, C.order(), MAX), live = new Uint8Array(buf, C.live(), MAX);
   const hits = floats(C.hits(), 128), gone = new Int16Array(buf, C.gone(), 64);
   const ramp = Math.atan2(m.rampZ, m.rampY);
-  floats(C.config(), 24).set([m.halfW, m.gutterY, m.gutterW, m.frontY, m.back, m.shelfZ, m.lipZ, Math.sin(m.lean), Math.cos(m.lean), m.glass, m.glassFrom, m.pegR, m.mu, m.muBed, m.muBoard, m.pegs.length, m.rampY, m.rampZ, Math.sin(ramp), Math.cos(ramp),
-    m.top ? m.boardLen : 1e3, m.slabs?.length ?? 0, m.ghosts ? 1 : 0]);
+  const z = m.screen, screen = z ? [z.y, z.lo, z.hi, z.x, z.w, z.from, z.to, Math.sin(z.lean), Math.cos(z.lean)] : [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  floats(C.config(), 32).set([m.halfW, m.gutterY, m.gutterW, m.frontY, m.back, m.shelfZ, m.lipZ, Math.sin(m.lean), Math.cos(m.lean), m.glass, m.glassFrom, m.pegR, m.mu, m.muBed, m.muBoard, m.pegs.length, m.rampY, m.rampZ, Math.sin(ramp), Math.cos(ramp),
+    m.top ? m.boardLen : 1e3, m.slabs?.length ?? 0, m.ghosts ? 1 : 0, ...screen]);
   floats(C.pegs(), m.pegs.length * 4).set(m.pegs.flatMap(p => [p.x, p.s, p.to ?? p.s, p.r ?? M.pegR]));
   if (m.slabs) floats(C.slabs(), m.slabs.length * 8).set(m.slabs.flatMap(b => [...b.at, ...b.along, b.len, ...b.face, b.mu ?? M.muBoard]));
   C.reseed(random() * 2 ** 32);

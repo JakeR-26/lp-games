@@ -4,14 +4,17 @@
 import { M, STEP } from './physics.js';
 import { SPOT, spotAt } from './snakes-rules.js';
 
-/** snakes.html?try: things to roll a coin into instead of the light, to try side by side (snakes-gates.js). The backboard is moved up to make room for them. */
+/** snakes.html?try: a clear screen across the back of the shelf, as on a real machine, a drum for a dice, and windows that light up to throw it (snakes-lights.js). */
 export const TRIAL = globalThis.TRIAL ?? new URLSearchParams(globalThis.location?.search).has('try');
 const lean = 40 * Math.PI / 180;       // the backboard lies back to face the player
 export const SNAKES = {
   ...M, halfW: 11, gutterY: 5.6, gutterW: 2, lean, lipZ: 1.6, glassFrom: 1e3, pegs: [], boardLen: 40, muBoard: .1,
   // Up the backboard: the dice display, the game board and the sign.
   boardW: 12.4, dice: [1.3, 6], board: [6.1, 23.9], sign: [24.1, 28.6],
-  ...(TRIAL && { lane: 3.8, dice: [4.9, 9.2], board: [9.3, 25.8], sign: [26, 30] }),
+  drum: TRIAL, ...(TRIAL && { base: 2.1, dice: [3.4, 7.9], board: [8, 25.6], sign: [25.8, 30.1] }),      // moved up to clear the windows
+  // Coins roll through a window at the end of each channel, so all of them come down on the shelf. The gap under the screen's edge lets the shelf carry out only a layer or two.
+  // y: just behind where the shelf's front edge gets to. lo and hi: its bottom and top. lean: how far back. x, w, from, to: each window's middle, half its width, and its bottom and top.
+  ...(TRIAL && { screen: { y: 16.3, lo: M.shelfZ + .7, hi: 7.2, x: 6.7, w: 1.8, from: 2.8, to: 6.2, lean: 25 * Math.PI / 180 } }),
 };
 /** A place on the backboard: up it, and out from it. */
 export const onBack = (s, off = 0) => ({ y: SNAKES.back + s * Math.sin(lean) - off * Math.cos(lean), z: SNAKES.lipZ + s * Math.cos(lean) + off * Math.sin(lean) });
@@ -29,7 +32,7 @@ SNAKES.frame = { points: [[15.5, 5, 6], [14.2, top.y, top.z], [0, top.y, top.z],
 // Coins on the way down a channel are not in the physics: they roll along a set path one behind another, so nothing can jam.
 // Each is one straight line from the slot to its mouth over the back of the shelf, pointing in a little towards the middle.
 // It ends near the front of the shelf's travel, so where the shelf is when a coin comes out decides how far the coin gets.
-const FROM = { x: 13.1, y: 5.6, z: 4.7 }, MOUTH = { x: 8.6, y: 13.8, z: 3.3 };        // the channel's floor at each end, on the right
+const FROM = { x: 13.1, y: 5.6, z: 4.7 }, MOUTH = TRIAL ? { x: 7.28, y: 16.2, z: 3.3 } : { x: 8.6, y: 13.8, z: 3.3 };        // the channel's floor at each end, on the right. With the screen it carries on along the same line, up to the window
 const HEAD = Math.atan2(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
 export const PATH = Math.hypot(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
 const drop = d => MOUTH.z + (FROM.z - MOUTH.z) * Math.max(0, 1 - d / PATH) ** 1.25;     // levelling out at the end
@@ -57,6 +60,15 @@ export function rollOn(c, dt, ahead) {
   c.d += c.v * dt; c.turn += c.v * dt;
   if (ahead && ahead.d - c.d < 2.1) { c.d = Math.max(was, ahead.d - 2.1); c.pace = Math.min(c.pace, ahead.pace); return false; }
   return c.d >= PATH;
+}
+/** What a coin in this channel has to wait for: a pile that has grown up to its window. For rollOn's ahead. */
+export function blocked(w, slot) {
+  const g = SNAKES.screen;
+  if (!g) return undefined;
+  for (let k = 0; k < w.count; k++) {
+    const p = w.order[k] * 4, x = slot ? w.pos[p] : -w.pos[p];
+    if (w.pos[p + 2] > g.from - .1 && Math.abs(x - g.x) < 1.7 && w.pos[p + 1] > g.y - .2 && w.pos[p + 1] < g.y + 3) return { d: PATH + 2, pace: 9 };
+  }
 }
 /** Where it is, for drawing: { x, y, z, q }, and a, the way it is going. */
 export function rolling(c) {

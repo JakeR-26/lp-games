@@ -2,7 +2,7 @@
 import { mesher, norm, cross } from './view.js';
 import { METAL, LIT, CLEAR, GLOSS, NEON, PRINT, BACKDROP, LAMP, dome, halo, disc, bundles } from './kit.js';
 import { SNAKES, PATH, along, onBack } from './snakes-machine.js';
-import { gateLook } from './snakes-gates-look.js';
+import { lightsLook } from './snakes-lights-look.js';
 import { PART, TOY, HALF_SQUARE, squareAt, tileAt, boardArt, signArt, displayArt, toyArt } from './snakes-art.js';
 
 const GREEN = [.004, .155, .065], DEEP = [.004, .06, .032], NIGHT = [.004, .025, .015], GOLD = [1, .62, .12], STEEL = [.26, .36, .33], RED = [.62, .02, .04], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
@@ -63,7 +63,8 @@ function machine(M) {
   }
   quad([-W, B, 0], [W, B, 0], [W, B, M.lipZ], [-W, B, M.lipZ], NIGHT);
   const back = (a, b, part, kind = PRINT) => quad(P(-BW, a), P(BW, a), P(BW, b), P(-BW, b), NONE, kind, part);
-  if (!M.lane) back(-.05, M.dice[0], PART.base);
+  back(M.base ?? -.05, M.dice[0], PART.base);
+  if (M.base) quad(P(-BW, -.05), P(BW, -.05), P(BW, M.base), P(-BW, M.base), NIGHT);
   quad(P(-BW, M.dice[1]), P(BW, M.dice[1]), P(BW, M.board[0]), P(-BW, M.board[0]), GOLD, METAL);
   back(M.board[0], M.board[1], PART.board);
   quad(P(-BW, M.board[1]), P(BW, M.board[1]), P(BW, M.sign[0]), P(-BW, M.sign[0]), GOLD, METAL);
@@ -115,6 +116,26 @@ const spin = (x, y, z, a) => { const s = Math.sin(a / 2); return [x * s, y * s, 
 const H = Math.PI / 2, SHOW = { 1: spin(1, 0, 0, 0), 6: spin(1, 0, 0, 2 * H), 2: spin(1, 0, 0, -H), 5: spin(1, 0, 0, H), 3: spin(0, 1, 0, -H), 4: spin(0, 1, 0, H) };
 const FACE = mul(spin(1, 0, 0, .46), spin(0, 1, 0, .2));     // towards the player, turned a little so its sides show
 const AXES = [[.8, .36, .48], [-.6, .64, .48], [.48, -.8, .36], [.36, .48, -.8]];
+// Or a drum, as on a real machine: red, with a white face for each number, turning between two white domes.
+const DRUM = { r: 2, w: 1.25 }, TILT = .46;
+function drumMeshes() {
+  const v = [], dome = [], N = 48;
+  // Round the machine's left to right line. a: how far round, from facing out. p and q: [across, how far from the middle, how much its surface faces across].
+  const at = (a, [x, r, lean]) => { const k = Math.sqrt(1 - lean * lean), s = Math.sin(a), c = Math.cos(a); return [x, -r * s, r * c, lean, -k * s, k * c]; };
+  const strip = (out, a, b, p, q, col, kind, [u, t, U, T] = [0, 0, 0, 0]) => { const c = [[...at(b, p), ...col, kind, u, t + T], [...at(b, q), ...col, kind, u + U, t + T], [...at(a, q), ...col, kind, u + U, t], [...at(a, p), ...col, kind, u, t]]; for (const i of [0, 1, 2, 0, 2, 3]) out.push(...c[i]); };
+  for (let n = 1; n <= 6; n++) for (let k = 0; k < 8; k++) { const [u, t, U, T] = TOY.drum(n), a = (1 - n) * H * 2 / 3 + (k / 8 - .5) * H * 2 / 3; strip(v, a, a + H / 12, [-DRUM.w, DRUM.r, 0], [DRUM.w, DRUM.r, 0], NONE, PRINT, [u, t + T * k / 8, U, T / 8]); }
+  for (const s of [-1, 1]) {
+    const go = (a, b, p, q, col) => { const m = ([x, r, l]) => [s * x, r, s * l]; strip(dome, a, b, ...(s > 0 ? [m(p), m(q)] : [m(q), m(p)]), col, GLOSS); };
+    for (let k = 0; k < N; k++) {
+      const a = k / N * 4 * H, b = (k + 1) / N * 4 * H, col = k % 6 ? [.9, .92, .95] : [.01, .01, .015], w = DRUM.w, R = DRUM.r + .2;
+      go(a, b, [w, DRUM.r - .1, -1], [w, R, -1], [.01, .01, .015]); go(a, b, [w, R, 0], [w + .1, R, 0], [.01, .01, .015]); go(a, b, [w + .1, R, 0], [w + .38, R, 0], col); go(a, b, [w + .38, R, .7], [w + .46, 1.8, .7], [.01, .01, .015]);
+      for (let j = 0; j < 7; j++) { const e = t => { const q = t / 7 * H; return [w + .42 + 1.15 * Math.sin(q), 1.8 * Math.cos(q), Math.sin(q)]; }; go(a, b, e(j), e(j + 1), [.86, .88, .92]); }
+    }
+  }
+  return [v, dome];
+}
+/** How far round the drum is this long after being set off, on its way to showing n. */
+const turned = (n, since) => spin(1, 0, 0, TILT + (n - 1) * H * 2 / 3 - Math.max(0, 1 - since / SPIN_S) ** 1.7 * 19);
 /** How the dice lies this long after being thrown, on its way to showing n. */
 function lie(n, since, idle) {
   const left = Math.max(0, 1 - since / SPIN_S), axis = AXES[n % 4];
@@ -124,7 +145,7 @@ function lie(n, since, idle) {
 
 /** What moves: the dice, its display, and the lights on the squares. */
 function setup({ gl, M, make, texture }) {
-  const die = make(dieMesh()), at = (M.dice[0] + M.dice[1]) / 2, all = bulbs(M);
+  const [drum, domes] = M.drum ? drumMeshes().map(make) : [], die = M.drum ? null : make(dieMesh()), at = (M.dice[0] + M.dice[1]) / 2, all = bulbs(M);
   const d = mesher(); d.quad(P(-BW, M.dice[0]), P(BW, M.dice[0]), P(BW, M.dice[1]), P(-BW, M.dice[1]), NONE, LIT, [0, 0, 1, 1]);
   const panel = make(d.v);
   // One lit square, about the middle of the machine's first square. The light spills over its edges.
@@ -143,8 +164,12 @@ function setup({ gl, M, make, texture }) {
     const p = [k, k + 1].map(i => { const o = along(FROM + (PATH - FROM) * i / 24); return [s * (o.x + Math.sin(o.a) * .34), o.y - Math.cos(o.a) * .34, o.z]; });
     c.quad(p[0], p[1], [p[1][0], p[1][1], p[1][2] + 1.1], [p[0][0], p[0][1], p[0][2] + 1.1], NONE, CLEAR);
   }
-  const clear = make(c.v);
-  const gate = M.lane ? gateLook({ gl, make }) : null;
+  if (M.screen) {
+    const { y, lo, hi, x, w, from, to, lean } = M.screen, W = M.halfW, k = Math.tan(lean), p = (a, z) => [a, y + (z - lo) * k, z], sheet = (a, b, z, Z) => c.quad(p(a, z), p(b, z), p(b, Z), p(a, Z), NONE, CLEAR);
+    sheet(-W, W, lo, from); sheet(-W, W, to, hi); sheet(-W, -x - w, from, to); sheet(-x + w, x - w, from, to); sheet(x + w, W, from, to);
+    sheet(-W, W, lo, lo + .12); sheet(-W, W, lo, lo + .12); sheet(-W, W, hi - .1, hi); sheet(-W, W, hi - .1, hi);      // its edges catch the light
+  }
+  const clear = make(c.v), lit = M.screen ? lightsLook({ gl, M, make }) : null;
   const blank = displayArt(['', ''], ['', '']);
   texture(5, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, blank));
   const draw = (m, from = 0, n = m.n) => { gl.bindVertexArray(m.a); gl.drawArrays(gl.TRIANGLES, from, n); };
@@ -152,10 +177,12 @@ function setup({ gl, M, make, texture }) {
     /** Put words on the display each side of the dice. */
     say(left, right) { gl.activeTexture(gl.TEXTURE5); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, displayArt(left, right)); gl.generateMipmap(gl.TEXTURE_2D); },
     solid(b, seen, show) {
-      if (gate) gate(b, show);
-      const { q, up } = lie(show.dice.n, show.dice.since, show.time), p = onBack(at + .3, 1.7 + up);
+      lit?.solid(b, seen, show);
+      if (seen && lit) { gl.uniform1f(b.u.uTime, show.time); gl.uniform1f(b.u.uPace, show.pace); }
+      const { q, up } = drum ? { q: turned(show.dice.n, show.dice.since), up: -.7 } : lie(show.dice.n, show.dice.since, show.time), p = onBack(at + (drum ? 0 : .3), 1.7 + up);
       if (seen) gl.uniform1i(b.u.uArt, 4);
-      gl.uniform3f(b.u.uAt, 0, p.y, p.z); gl.uniform4f(b.u.uTurn, ...q); draw(die);
+      gl.uniform3f(b.u.uAt, 0, p.y, p.z); gl.uniform4f(b.u.uTurn, ...q); draw(drum ?? die);
+      if (drum) { gl.uniform4f(b.u.uTurn, 0, 0, 0, 0); draw(domes); }
       if (seen) gl.uniform1i(b.u.uArt, 1);
       gl.uniform3f(b.u.uAt, 0, 0, 0); gl.uniform4f(b.u.uTurn, 0, 0, 0, 0);
     },
@@ -165,8 +192,9 @@ function setup({ gl, M, make, texture }) {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform4f(b.u.uTile, 0, 0, -1, 0); gl.uniform4f(b.u.uTint, 0, 0, 0, .3); draw(shade);
       for (const [n, ...colour] of show.lamps) { const [x, s] = squareAt(n), p = onBack(s, .06); gl.uniform4f(b.u.uTile, ...tileAt(n)); gl.uniform3f(b.u.uAt, x, p.y, p.z); gl.uniform4f(b.u.uTint, ...colour); draw(lamp); }
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-      gl.uniform3f(b.u.uAt, 0, 0, 0); draw(lights);
+      gl.uniform3f(b.u.uAt, 0, 0, 0);
+      if (lit) { lit.over(b, show); gl.uniform1f(b.u.uTime, show.time); gl.uniform1f(b.u.uPace, show.pace); }
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE); draw(lights);
       if (show.glow >= 0) for (let k = 0; k < 3; k++) draw(lights, (all.length + show.glow) * 6, 6);
     },
   };

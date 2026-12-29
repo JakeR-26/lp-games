@@ -1,15 +1,15 @@
 // Every picture on the Snakes and Ladders machine, drawn on the spot: the board, the sign, the dice display, the slots and the tickets.
 import { canvas, FONT, GOLD, TAU, fade, glow, oval, slab, star, fat, coin2p, bundleArt, BUNDLE_AT } from './pens.js';
 import { SNAKES } from './snakes-machine.js';
-import { GATES } from './snakes-gates.js';
+import { IDEAS } from './snakes-lights.js';
 import { SQUARES, JUMPS, cellOf } from './snakes-rules.js';
 
 const INK = '#06281c';
 const S = 2048, U = S / (2 * SNAKES.boardW);                                  // pixels for one unit of the machine
-const BOARD_H = Math.round((SNAKES.board[1] - SNAKES.board[0]) * U), TALL = BOARD_H + 640 + (SNAKES.lane ? 640 : 0);
+const BOARD_H = Math.round((SNAKES.board[1] - SNAKES.board[0]) * U), TALL = BOARD_H + 640 + (SNAKES.screen ? 280 : 0);
 const at = (x, y, w, h) => [x / S, y / TALL, w / S, h / TALL], Y = BOARD_H + 10;
 export const PART = {
-  says: GATES.map((_, i) => at(2, Y + 642 + i * 84, S - 4, 74)), lane: at(2, Y + 900, S - 4, 320),
+  says: IDEAS.map((_, i) => at(530, Y + 642 + i * 90, 1516, 82)),
   board: at(0, 2, S, BOARD_H - 4), slot: at(2, Y + 2, 516, 556), shelf: at(530, Y + 2, 1516, 74), rail: at(530, Y + 92, 1200, 86), base: at(530, Y + 192, 1516, 82), front: at(530, Y + 322, 1516, 302),
 };
 /** The grid on the board: its edge, and the size of a square, in pixels of the picture. */
@@ -127,20 +127,15 @@ export function boardArt() {
   part(528, Y, 1520, 78, () => { g.fillStyle = GOLD; g.fillRect(0, 0, 1520, 78); g.fillStyle = '#0a7a45'; for (let x = 0; x < 1560; x += 76) { g.beginPath(); g.moveTo(x, 78); g.lineTo(x + 38, 0); g.lineTo(x + 76, 78); g.fill(); } });
   part(528, Y + 90, 1204, 92, () => { g.fillStyle = '#0a5a38'; g.fillRect(0, 0, 1204, 92); for (let x = 0; x < 1204; x += 100) { g.fillStyle = x % 200 ? '#ffd23f' : '#ff5a4e'; g.save(); g.translate(x + 50, 46); g.rotate(Math.PI / 4); g.fillRect(-24, -24, 48, 48); g.restore(); } });
   // The strip under the dice, over the moving shelf
-  part(528, Y + 190, 1520, 86, () => { g.fillStyle = fade(g, 0, 0, 0, 86, '#0d6b42', '#042a1a'); g.fillRect(0, 0, 1520, 86); fat(g, 'LAND A 2p ON THE LIGHT TO ROLL', 760, 45, 72, '#ecffd2', '#02180e', 14, 1190); });
+  const strip = (y, text) => part(528, y, 1520, 86, () => { g.fillStyle = fade(g, 0, 0, 0, 86, '#0d6b42', '#042a1a'); g.fillRect(0, 0, 1520, 86); fat(g, text, 760, 45, 72, '#ecffd2', '#02180e', 14, 1190); });
+  strip(Y + 190, 'LAND A 2p ON THE LIGHT TO ROLL');
+  if (SNAKES.screen) IDEAS.forEach((e, i) => strip(Y + 640 + i * 90, e.say));
   part(528, Y + 320, 1520, 306, () => {
     g.fillStyle = fade(g, 0, 0, 0, 306, '#0f8f56', '#053a25'); g.fillRect(0, 0, 1520, 306);
     g.fillStyle = 'rgb(255 255 255 / .07)'; for (let x = -300; x < 1520; x += 110) { g.beginPath(); g.moveTo(x, 306); g.lineTo(x + 50, 306); g.lineTo(x + 240, 0); g.lineTo(x + 190, 0); g.fill(); }
     fat(g, 'GET TO THE TOP', 700, 84, 88, '#fff', '#02180e', 20); fat(g, 'WIN THE JACKPOT!', 700, 206, 112, fade(g, 0, 150, 0, 260, '#fff7b0', '#ffd02e', '#ff8a1a'), '#5c0014', 24);
     for (const x of [130, 1270]) { star(g, x, 150, 56); g.lineWidth = 14; g.lineJoin = 'round'; g.strokeStyle = '#02180e'; g.stroke(); g.fillStyle = GOLD; g.fill(); }
   });
-  if (SNAKES.lane) {
-    GATES.forEach((e, i) => part(0, Y + 638 + i * 84, S, 82, () => { g.fillStyle = fade(g, 0, 0, 0, 82, '#0d6b42', '#042a1a'); g.fillRect(0, 0, S, 82); fat(g, e.say, S / 2, 43, 72, '#ecffd2', '#02180e', 14, 1500); for (const x of [190, S - 190]) { star(g, x, 42, 26); g.fillStyle = GOLD; g.fill(); } }));
-    part(0, Y + 896, S, 328, () => {      // long grass, in the dark, for things to slide along in front of
-      g.fillStyle = fade(g, 0, 0, 0, 328, '#02180e', '#063a24', '#0a5a34'); g.fillRect(0, 0, S, 328);
-      for (const [colour, n, tall] of [['#0a5230', 90, 270], ['#0f7a42', 70, 190], ['#1aa258', 60, 110]]) { g.fillStyle = colour; for (let i = 0; i < n; i++) { const x = (i + .5) * S / n, h = tall * (.7 + .3 * Math.sin(i * 7.3)), t = Math.sin(i * 3.1) * 26; g.beginPath(); g.moveTo(x - 17, 328); g.quadraticCurveTo(x - 5, 328 - h * .6, x + t, 328 - h); g.quadraticCurveTo(x + 9, 328 - h * .5, x + 17, 328); g.fill(); } }
-    });
-  }
   return c;
 }
 
@@ -190,13 +185,26 @@ export function displayArt(left, right) {
 
 // ---- the faces of the dice, the free roll chip and the ticket bundles ----
 const T = 1024, on = (x, y, w, h) => [x / T, y / T, w / T, h / T];
-export const TOY = { face: n => on((n - 1) * 168 + 3, 3, 162, 162), white: on(20, 20, 2, 2), chip: on(1, 181, 254, 254), bundle: BUNDLE_AT };
+const DRUM_AT = 450;
+export const TOY = { face: n => on((n - 1) * 168 + 3, 3, 162, 162), drum: n => on((n - 1) * 168 + 2, DRUM_AT + 2, 164, 134), snake: open => on(open * 256 + 2, 594, 250, 172), white: on(20, 20, 2, 2), chip: on(1, 181, 254, 254), bundle: BUNDLE_AT };
 export function toyArt() {
   const c = canvas(T, T), g = c.getContext('2d');
   for (let n = 1; n <= 6; n++) { g.save(); g.translate((n - 1) * 168 + 84, 84); g.fillStyle = '#fff8ee'; g.fillRect(-84, -84, 168, 168); diceFace(g, n, 84, '#fff8ee', n === 1 ? '#e3123a' : '#1b1030'); g.restore(); }
+  for (let n = 1; n <= 6; n++) { g.save(); g.translate((n - 1) * 168 + 84, DRUM_AT + 69); g.fillStyle = '#d8101c'; g.fillRect(-84, -69, 168, 138); g.lineWidth = 5; g.strokeStyle = '#7a0008'; slab(g, -66, -54, 132, 108, 20); g.stroke(); g.scale(66, 54); diceFace(g, n, 1, '#fff', '#111'); g.restore(); }
+  for (const open of [0, 1]) { g.save(); g.translate(open * 256 + 127, 680); neonHead(g, open); g.restore(); }
   g.save(); g.translate(128, 308); chip(g, 127); g.restore();
   bundleArt(g);
   return c;
+}
+/** A snake's head bent out of neon tube, looking right, about 250 by 172. */
+function neonHead(g, open) {
+  const line = (colour, wide, draw) => { g.lineCap = g.lineJoin = 'round'; g.shadowColor = colour; g.shadowBlur = 12; g.strokeStyle = colour; g.lineWidth = wide; draw(); g.stroke(); g.shadowBlur = 0; g.strokeStyle = '#fffffa'; g.lineWidth = wide * .32; g.stroke(); };
+  const head = () => { g.beginPath(); if (open) { g.moveTo(-92, -8); g.bezierCurveTo(-70, -74, 40, -92, 84, -58); g.quadraticCurveTo(50, -26, -14, 2); g.quadraticCurveTo(44, 22, 70, 58); g.bezierCurveTo(20, 80, -72, 60, -92, 8); } else { g.moveTo(-92, -8); g.bezierCurveTo(-72, -66, 50, -62, 82, -12); g.quadraticCurveTo(90, 12, 62, 28); g.bezierCurveTo(10, 56, -72, 46, -92, 8); } g.closePath(); };
+  head(); g.fillStyle = open ? '#0b4a12' : '#0d5a18'; g.fill(); line('#58ff2a', 13, head);
+  if (open) { line('#ff2f86', 9, () => { g.beginPath(); g.moveTo(-4, 4); g.lineTo(58, 6); g.lineTo(80, -8); g.moveTo(58, 6); g.lineTo(80, 22); }); g.fillStyle = '#fff'; for (const [x, y, s] of [[58, -46, 1], [30, -34, 1], [46, 40, -1]]) { g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x + 9, y - 4 * s); g.lineTo(x + 1, y + 22 * s); g.fill(); } }
+  else line('#ff2f86', 8, () => { g.beginPath(); g.moveTo(84, 10); g.lineTo(106, 12); g.lineTo(118, 2); g.moveTo(106, 12); g.lineTo(118, 24); });
+  const [x, y] = open ? [4, -46] : [18, -18];
+  oval(g, x, y, 19); g.fillStyle = '#fff'; g.fill(); oval(g, x + 6, y + 2, 10); g.fillStyle = '#111'; g.fill();
 }
 /** The prize that gives a free roll. */
 export function chip(g, r) {

@@ -35,7 +35,8 @@ typedef struct { float x, y, z; } P;
 #define R2 .70710678f
 
 // Set by physics.js before anything moves.
-static struct { float halfW, gutterY, gutterW, frontY, back, shelfZ, lipZ, sL, cL, glass, glassFrom, pegR, mu, muBed, muBoard, pegs, rampY, rampZ, rampS, rampC, boardLen, slabs, ghosts; } M;
+static struct { float halfW, gutterY, gutterW, frontY, back, shelfZ, lipZ, sL, cL, glass, glassFrom, pegR, mu, muBed, muBoard, pegs, rampY, rampZ, rampS, rampC, boardLen, slabs, ghosts,
+  screenY, screenLo, screenHi, holeX, holeW, holeLo, holeHi, screenS, screenC; } M;   // a clear screen across the machine, leaning back, with a window each side: its middle, half its width, its bottom and top
 static struct { float x, from, to, r; } pegs[64];     // across, up the board, and radius. A peg, or a thin wall when from < to
 // Flat parts that run the full width of the machine: a point, the way they run (y, z), how far, and the way they face.
 static struct { float y, z, uy, uz, len, ny, nz, mu; } slabs[8];
@@ -225,7 +226,7 @@ static void coins(int a, int b) {
 }
 
 // Parts of the machine. The number is also what last step's pushes are remembered under.
-enum { BED = 940, RAMP, BED_EDGE, BED_FRONT, BED_SIDE, BED_FLANK, GUTTER, SHELF, SHELF_EDGE, SHELF_FRONT, WALL, WALL_END, BACK, LIP, BOARD, GLASS, PANEL, SLAB, PEG = SLAB + 8 };
+enum { BED = 940, RAMP, BED_EDGE, BED_FRONT, BED_SIDE, BED_FLANK, GUTTER, SHELF, SHELF_EDGE, SHELF_FRONT, WALL, WALL_END, BACK, LIP, BOARD, GLASS, PANEL, SCREEN, SCREEN_EDGE, SLAB, PEG = SLAB + 8 };
 static inline float slope(P p) { return (p.y - M.back) * M.sL + (p.z - M.lipZ) * M.cL; }
 /** Is a point touching this surface really on it? */
 static inline int inside(int part, P p) {
@@ -242,6 +243,7 @@ static inline int inside(int part, P p) {
     case BOARD: { float s = slope(p); return s > 0 && s < M.boardLen; }
     case GLASS: { float s = slope(p); return s > M.glassFrom && s < M.boardLen + .5f; }
     case PANEL: return p.z < -2.2f;
+    case SCREEN: return p.z > M.screenLo && p.z < M.screenHi && !(mag(mag(p.x) - M.holeX) < M.holeW && p.z > M.holeLo && p.z < M.holeHi);
   }
   if (part >= SLAB && part < PEG) { int k = part - SLAB; float t = (p.y - slabs[k].y) * slabs[k].uy + (p.z - slabs[k].z) * slabs[k].uz; return t > 0 && t < slabs[k].len; }
   return 1;
@@ -325,6 +327,11 @@ static void machine(int a, int jolt) {
   if (X > W - reach && c.y > M.gutterY - reach) {
     if (X < W + .3f) plane(a, WALL, (P){ -s, 0, 0 }, -W, 0, M.mu);
     if (c.y < M.gutterY + reach) edge(a, WALL_END, (P){ s * W, M.gutterY, 0 }, (P){ 0, 0, 1 }, (P){ -s * R2, -R2, 0 }, 0, 9, 0, M.mu);
+  }
+  if (M.screenHi > 0 && mag((c.y - M.screenY) * M.screenC - (c.z - M.screenLo) * M.screenS) < reach + .05f && c.z < M.screenHi + reach) {
+    const float off = M.screenY * M.screenC - M.screenLo * M.screenS, t = c.y * M.screenC - c.z * M.screenS < off ? -1 : 1;                 // it can be touched from either side
+    plane(a, SCREEN, (P){ 0, t * M.screenC, -t * M.screenS }, t * off + .05f, 0, .02f);
+    if (c.z < M.screenLo + reach) edge(a, SCREEN_EDGE, (P){ 0, M.screenY, M.screenLo }, RIGHT, (P){ 0, 0, -1 }, -W, W, 0, .02f);
   }
   if (c.y > M.back - reach) {
     if (c.z < M.lipZ + reach) {
