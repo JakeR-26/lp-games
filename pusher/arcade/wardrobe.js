@@ -1,5 +1,6 @@
 // Everything the character can wear, and the saved look. Ids are saved on phones, so never rename one.
-// Prices: PIGGIES gives about 380 tickets for every 100 coins, before ticket bundles, so 40 is a minute's play and 1000 an evening's goal.
+// Prices were set by playing the machines with tools/arcade/: at an easy pace PIGGIES gives about 280 tickets a minute, so the first prize
+// takes under a minute, ten minutes wins about 20 things, the dearest take an hour each and everything together about 13 hours.
 // Anything with a `tickets` price stays locked until it is bought; everything else is there from the start.
 import { load, update } from '../../shared/store.js';
 
@@ -14,35 +15,35 @@ export const SLOTS = {
     o('bronze', 'Bronze', '#b4733f'), o('brown', 'Brown', '#8d5430'), o('deep', 'Deep brown', '#673a24'), o('ebony', 'Ebony', '#4a2a1e')],
   hair: [o('short', 'Short'), o('buzz', 'Buzz cut'), o('spiky', 'Spiky'), o('curly', 'Curly'), o('afro', 'Afro'), o('bob', 'Bob'), o('long', 'Long'),
     o('ponytail', 'Ponytail'), o('bunches', 'Bunches'), o('bun', 'Bun'), o('locs', 'Locs'), o('scarf', 'Headscarf'), o('none', 'None'),
-    won('quiff', 'Quiff', 90), won('plaits', 'Plaits', 150), won('spacebuns', 'Space buns', 220), won('waves', 'Mermaid waves', 300), won('mohawk', 'Mohawk', 400)],
+    won('quiff', 'Quiff', 270), won('plaits', 'Plaits', 460), won('spacebuns', 'Space buns', 690), won('waves', 'Mermaid waves', 950), won('mohawk', 'Mohawk', 1300)],
   hairColour: [o('black', 'Black', '#3a3038'), o('brown', 'Dark brown', '#6b412c'), o('chestnut', 'Chestnut', '#9c5a32'), o('ginger', 'Ginger', '#dc7434'), o('blonde', 'Blonde', '#f1c65d'),
     o('grey', 'Grey', '#c3c0c8'), o('pink', 'Pink', '#f07fae'), o('purple', 'Purple', '#8a5cc9'), o('blue', 'Blue', '#4379d8'), o('teal', 'Teal', '#249aa3')],
   eyes: [o('round', 'Round'), o('lashes', 'Lashes'), o('happy', 'Happy'), o('wink', 'Winking'), o('sleepy', 'Sleepy')],
   mouth: [o('smile', 'Smile'), o('grin', 'Grin'), o('cheeky', 'Cheeky'), o('smirk', 'Smirk'), o('ooh', 'Surprised')],
   extra: [o('none', 'None'), o('blush', 'Rosy cheeks'), o('freckles', 'Freckles'), o('moustache', 'Moustache'), o('beard', 'Beard'),
-    won('plaster', 'Plaster', 20), won('hearts', 'Heart cheeks', 35), won('stars', 'Star cheeks', 50), won('whiskers', 'Cat face', 70), won('nose', 'Clown nose', 120)],
-  glasses: [o('none', 'None'), o('round', 'Round'), o('square', 'Square'), won('shades', 'Sunglasses', 40), won('hearts', 'Heart glasses', 90), won('stars', 'Star glasses', 160), won('eyepatch', 'Eye patch', 200), won('monocle', 'Monocle', 350)],
-  top: [o('tee', 'T-shirt'), o('stripes', 'Stripy'), won('shirt', 'Shirt', 50), won('hoodie', 'Hoodie', 80), won('heart', 'Heart T-shirt', 100), won('coin', '2p T-shirt', 120),
-    won('football', 'Football shirt', 200), won('flowers', 'Holiday shirt', 280), won('pig', 'Piggy jumper', 380), won('varsity', 'Team jacket', 500), won('suit', 'Smart suit', 900), won('gold', 'Solid gold top', 2500)],
+    won('plaster', 'Plaster', 55), won('hearts', 'Heart cheeks', 100), won('stars', 'Star cheeks', 140), won('whiskers', 'Cat face', 210), won('nose', 'Clown nose', 360)],
+  glasses: [o('none', 'None'), o('round', 'Round'), o('square', 'Square'), won('shades', 'Sunglasses', 110), won('hearts', 'Heart glasses', 270), won('stars', 'Star glasses', 490), won('eyepatch', 'Eye patch', 620), won('monocle', 'Monocle', 1100)],
+  top: [o('tee', 'T-shirt'), o('stripes', 'Stripy'), won('shirt', 'Shirt', 140), won('hoodie', 'Hoodie', 240), won('heart', 'Heart T-shirt', 300), won('coin', '2p T-shirt', 360),
+    won('football', 'Football shirt', 620), won('flowers', 'Holiday shirt', 880), won('pig', 'Piggy jumper', 1200), won('varsity', 'Team jacket', 1650), won('suit', 'Smart suit', 3000), won('gold', 'Solid gold top', 9000)],
   topColour: CLOTH,
-  bottoms: [o('trousers', 'Trousers'), o('shorts', 'Shorts'), o('skirt', 'Skirt'), won('joggers', 'Joggers', 90), won('dungarees', 'Dungarees', 100),
-    won('ripped', 'Ripped jeans', 140), won('pinafore', 'Pinafore dress', 240), won('tutu', 'Tutu', 320), won('kilt', 'Kilt', 420), won('goldies', 'Solid gold trousers', 1800)],
+  bottoms: [o('trousers', 'Trousers'), o('shorts', 'Shorts'), o('skirt', 'Skirt'), won('joggers', 'Joggers', 270), won('dungarees', 'Dungarees', 300),
+    won('ripped', 'Ripped jeans', 430), won('pinafore', 'Pinafore dress', 750), won('tutu', 'Tutu', 1000), won('kilt', 'Kilt', 1350), won('goldies', 'Solid gold trousers', 6000)],
   bottomsColour: CLOTH,
-  shoes: [o('trainers', 'Trainers'), won('wellies', 'Wellies', 60), won('boots', 'Boots', 130), won('slippers', 'Bunny slippers', 250), won('skates', 'Roller skates', 700), won('winged', 'Winged gold trainers', 2200)],
+  shoes: [o('trainers', 'Trainers'), won('wellies', 'Wellies', 180), won('boots', 'Boots', 400), won('slippers', 'Bunny slippers', 790), won('skates', 'Roller skates', 2300), won('winged', 'Winged gold trainers', 7500)],
   shoeColour: CLOTH,
-  hat: [o('none', 'None'), won('bow', 'Bow', 40), won('party', 'Party hat', 60), won('beanie', 'Bobble hat', 80), won('cap', 'Cap', 120), won('bucket', 'Sun hat', 150), won('flowers', 'Flower crown', 180),
-    won('cat', 'Cat ears', 220), won('headphones', 'Headphones', 260), won('propeller', 'Propeller cap', 320), won('cowboy', 'Cowboy hat', 450), won('pirate', 'Pirate hat', 600), won('piggy', 'Piggy hat', 750),
-    won('tophat', 'Top hat', 900), won('wizard', 'Wizard hat', 1100), won('unicorn', 'Unicorn horn', 1300), won('halo', 'Halo', 1600), won('crown', 'Crown', 3000)],
-  neck: [o('none', 'None'), won('bowtie', 'Bow tie', 45), won('bandana', 'Bandana', 70), won('scarf', 'Scarf', 110), won('pearls', 'Pearls', 240), won('medal', 'Medal', 500), won('chain', '2p gold chain', 1500)],
+  hat: [o('none', 'None'), won('bow', 'Bow', 110), won('party', 'Party hat', 180), won('beanie', 'Bobble hat', 240), won('cap', 'Cap', 360), won('bucket', 'Sun hat', 460), won('flowers', 'Flower crown', 560),
+    won('cat', 'Cat ears', 690), won('headphones', 'Headphones', 820), won('propeller', 'Propeller cap', 1000), won('cowboy', 'Cowboy hat', 1450), won('pirate', 'Pirate hat', 1950), won('piggy', 'Piggy hat', 2500),
+    won('tophat', 'Top hat', 3000), won('wizard', 'Wizard hat', 3700), won('unicorn', 'Unicorn horn', 4450), won('halo', 'Halo', 5500), won('crown', 'Crown', 10500)],
+  neck: [o('none', 'None'), won('bowtie', 'Bow tie', 130), won('bandana', 'Bandana', 210), won('scarf', 'Scarf', 330), won('pearls', 'Pearls', 750), won('medal', 'Medal', 1650), won('chain', '2p gold chain', 5000)],
   // These three are also prizes in the ticket shop.
-  hold: [o('none', 'None'), won('lolly', 'Lollipop', 30), won('balloon', 'Balloon', 75), won('icecream', 'Ice cream', 90), won('floss', 'Candyfloss', 140), won('wand', 'Magic wand', 260), won('pennies', 'Bucket of 2ps', 350), won('teddy', 'Teddy', 480), won('trophy', 'Gold trophy', 2000)],
-  back: [o('none', 'None'), won('backpack', 'Backpack', 200), won('cape', 'Hero cape', 550), won('butterfly', 'Butterfly wings', 1200), won('angel', 'Angel wings', 1800), won('jetpack', 'Jetpack', 2800)],
-  pal: [o('none', 'None'), won('duck', 'Duck', 120), won('tortoise', 'Tortoise', 220), won('cat', 'Cat', 400), won('dog', 'Dog', 400), won('piglet', 'Piglet', 650), won('robot', 'Robot', 1500), won('dragon', 'Baby dragon', 2400), won('goldpig', 'Golden pig', 4000)],
+  hold: [o('none', 'None'), won('lolly', 'Lollipop', 85), won('balloon', 'Balloon', 220), won('icecream', 'Ice cream', 270), won('floss', 'Candyfloss', 430), won('wand', 'Magic wand', 820), won('pennies', 'Bucket of 2ps', 1100), won('teddy', 'Teddy', 1550), won('trophy', 'Gold trophy', 7000)],
+  back: [o('none', 'None'), won('backpack', 'Backpack', 620), won('cape', 'Hero cape', 1800), won('butterfly', 'Butterfly wings', 4100), won('angel', 'Angel wings', 6000), won('jetpack', 'Jetpack', 10000)],
+  pal: [o('none', 'None'), won('duck', 'Duck', 360), won('tortoise', 'Tortoise', 690), won('cat', 'Cat', 1300), won('dog', 'Dog', 1300), won('piglet', 'Piglet', 2150), won('robot', 'Robot', 5000), won('dragon', 'Baby dragon', 8500), won('goldpig', 'Golden pig', 14500)],
 };
 /** Ticket shop prizes that go on the shelf and are not worn. Bought with unlock('prize', id). */
-export const SHELF = [won('gobstopper', 'Gobstopper', 10), won('pencil', 'Pencil', 15), won('ball', 'Bouncy ball', 20), won('marbles', 'Marbles', 25), won('yoyo', 'Yo-yo', 45), won('top', 'Spinning top', 55), won('whoopee', 'Whoopee cushion', 65), won('cards', 'Playing cards', 85),
-  won('spring', 'Rainbow spring', 100), won('kaleidoscope', 'Kaleidoscope', 160), won('splasher', 'Water squirter', 190), won('snowglobe', 'Snow globe', 300), won('lava', 'Lava lamp', 420), won('radio', 'Radio', 620),
-  won('disco', 'Disco ball', 850), won('guitar', 'Guitar', 1000), won('jukebox', 'Jukebox', 2000), won('cabinet', 'Your own arcade machine', 2800), won('penny', 'Giant 2p', 3500), won('neon', 'Neon pig sign', 5000)];
+export const SHELF = [won('gobstopper', 'Gobstopper', 25), won('pencil', 'Pencil', 40), won('ball', 'Bouncy ball', 55), won('marbles', 'Marbles', 70), won('yoyo', 'Yo-yo', 130), won('top', 'Spinning top', 160), won('whoopee', 'Whoopee cushion', 190), won('cards', 'Playing cards', 250),
+  won('spring', 'Rainbow spring', 300), won('kaleidoscope', 'Kaleidoscope', 490), won('splasher', 'Water squirter', 590), won('snowglobe', 'Snow globe', 950), won('lava', 'Lava lamp', 1350), won('radio', 'Radio', 2050),
+  won('disco', 'Disco ball', 2850), won('guitar', 'Guitar', 3350), won('jukebox', 'Jukebox', 7000), won('cabinet', 'Your own arcade machine', 10000), won('penny', 'Giant 2p', 12500), won('neon', 'Neon pig sign', 18000)];
 const listOf = slot => slot === 'prize' ? SHELF : SLOTS[slot];
 /** The creator's tabs. `box` is the part of the character its pictures show, and `without` what they leave off to be clearer. */
 export const TABS = [
