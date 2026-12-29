@@ -1,8 +1,7 @@
 // The Snakes and Ladders cabinet: its shapes, and which picture goes on each. view.js draws it, with the dice and the lit squares drawn from here.
 import { mesher, norm, cross } from './view.js';
 import { METAL, LIT, CLEAR, GLOSS, NEON, PRINT, BACKDROP, LAMP, dome, halo, disc, bundles } from './kit.js';
-import { SNAKES, PATH, along, onBack } from './snakes-machine.js';
-import { lightsLook } from './snakes-lights-look.js';
+import { SNAKES, PATH, APRON, along, onBack } from './snakes-machine.js';
 import { PART, TOY, HALF_SQUARE, squareAt, tileAt, boardArt, signArt, displayArt, toyArt } from './snakes-art.js';
 
 const GREEN = [.004, .155, .065], DEEP = [.004, .06, .032], NIGHT = [.004, .025, .015], GOLD = [1, .62, .12], STEEL = [.26, .36, .33], RED = [.62, .02, .04], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
@@ -18,15 +17,23 @@ function bulbs(M) {
   for (let s = 1; s < TOP + .5; s += 1.5) put(-X, s);
   for (let i = 0; i <= 18; i++) put(-X + i * X / 9, TOP + .75);
   for (let s = 1 + 1.5 * Math.floor((TOP - .5) / 1.5); s >= 1; s -= 1.5) put(X, s);
-  for (let i = 0; i <= 22; i++) list.push({ at: [-14.3 + i * 1.3, -M.frontY - .3, -2.36], n: norm([0, -.6, .8]), r: .33 });
+  for (let i = 0; i <= 22; i++) list.push({ at: [-14.3 + i * 1.3, -M.frontY - .3, (M.trayZ ? APRON[0][1] : -2.4) + .04], n: norm([0, -.6, .8]), r: .33 });
   return list;
+}
+/** The clear cover over the shelf, as places away and up: the bottom and top of its front, and where its lid meets the backboard. */
+function coverOf(M) {
+  const g = M.screen, end = onBack(.25, .1);
+  return { low: [g.y, g.lo], high: [g.y + (g.hi - g.lo) * Math.tan(g.lean), g.hi], back: [end.y, end.z] };
 }
 function machine(M) {
   const { v, quad, box } = mesher(), W = M.halfW, G = W + M.gutterW, F = -M.frontY, B = M.back, Y = M.rampY, Z = M.rampZ, O = G + 2.6, R = BW + 2.1;
-  quad([-W, Y, 0], [W, Y, 0], [W, B, 0], [-W, B, 0], STEEL, METAL);
-  quad([-W, 0, Z], [W, 0, Z], [W, Y, 0], [-W, Y, 0], STEEL, METAL);
+  const real = !!M.trayZ, DECK = real ? [.30, .02, .025] : STEEL, RZ = real ? APRON[0][1] : -2.4;
+  quad([-W, Y, 0], [W, Y, 0], [W, B, 0], [-W, B, 0], DECK, METAL);
+  quad([-W, 0, Z], [W, 0, Z], [W, Y, 0], [-W, Y, 0], DECK, METAL);
   quad([-W, 0, -7], [W, 0, -7], [W, 0, Z - .3], [-W, 0, Z - .3], DEEP);
   quad([-W, -.01, Z - .3], [W, -.01, Z - .3], [W, 0, Z], [-W, 0, Z], GOLD, METAL);
+  // The part of the side panels' picture for a piece of them, from a to b across and c to d away. The picture lies on its side: away from the player is to its right.
+  const side = (a, b, c, d) => { const [u, w, U, T] = PART.side, from = a < 0 ? -O : W, k = O - W, f = y => (y - F + .6) / (B + 4.5 - F); return [u + U * f(c), w + T * (a - from) / k, U * (f(d) - f(c)), T * (b - a) / k]; };
   for (const s of [-1, 1]) {
     // Shapes are given for the left and mirrored for the right, which turns their corners the other way round.
     const put = (a, b, c, d, ...look) => { const m = p => [-s * p[0], p[1], p[2]]; if (s < 0) quad(a, b, c, d, ...look); else quad(m(b), m(a), m(d), m(c), ...look); };
@@ -36,7 +43,8 @@ function machine(M) {
     put([-G, F, -7], [-G, M.gutterY, -7], [-G, M.gutterY, 1.7], [-G, F, 1.7], GREEN);
     quad([x0, M.gutterY, -7], [x1, M.gutterY, -7], [x1, M.gutterY, 1.7], [x0, M.gutterY, 1.7], DEEP);
     box(x0, x1, M.gutterY, B, -1, 1.7, DEEP);
-    quad([x1, M.gutterY, 1.71], [x1, B, 1.71], [x0, B, 1.71], [x0, M.gutterY, 1.71], NONE, PRINT, PART.rail);
+    if (real) for (const [a, b, c, d] of [[x0, x1, M.gutterY, B], [o0, o1, F - .6, B + 3.9]]) quad([b, c, 1.72], [b, d, 1.72], [a, d, 1.72], [a, c, 1.72], NONE, PRINT, side(a, b, c, d));
+    else quad([x1, M.gutterY, 1.71], [x1, B, 1.71], [x0, B, 1.71], [x0, M.gutterY, 1.71], NONE, PRINT, PART.rail);
     box(s < 0 ? -W - .3 : W, s < 0 ? -W : W + .3, M.gutterY - .1, B, 1.7, 1.95, NONE, NEON);
     box(o0, o1, F - .6, B + 4, -22, 1.7, GREEN, GLOSS);
     box(s < 0 ? -O : O - .3, s < 0 ? -O + .3 : O, F - .6, B, 1.7, 1.95, NONE, NEON);
@@ -52,9 +60,9 @@ function machine(M) {
     }
     // The slot's box, with the slot on its sloping top
     const [bl, br, tr, tl] = M.plates[0], q = p => [p[0], p[1], 1.6];
-    put(q(bl), q(br), br, bl, RED, GLOSS); put(q(br), q(tr), tr, br, RED, GLOSS); put(q(tl), q(bl), bl, tl, RED, GLOSS); put(q(tr), q(tl), tl, tr, RED, GLOSS);
+    for (const e of [[bl, br], [br, tr], [tr, tl], [tl, bl]]) put(q(e[0]), q(e[1]), e[1], e[0], real ? RAIL : RED, real ? METAL : GLOSS);
     const m = p => [-s * p[0], p[1], p[2]], top = s < 0 ? [bl, br, tr, tl] : [m(br), m(bl), m(tl), m(tr)];
-    quad(...top, NONE, PRINT, PART.slot);
+    quad(...top, NONE, PRINT, real ? PART.chute : PART.slot);
     // The frame beside the backboard
     const L = (x, a, off) => P(x, a, off);
     put(L(-R, -1, RIM), L(-BW, -1, RIM), L(-BW, TOP, RIM), L(-R, TOP, RIM), GREEN, GLOSS);
@@ -63,23 +71,41 @@ function machine(M) {
   }
   quad([-W, B, 0], [W, B, 0], [W, B, M.lipZ], [-W, B, M.lipZ], NIGHT);
   const back = (a, b, part, kind = PRINT) => quad(P(-BW, a), P(BW, a), P(BW, b), P(-BW, b), NONE, kind, part);
-  back(M.base ?? -.05, M.dice[0], PART.base);
-  if (M.base) quad(P(-BW, -.05), P(BW, -.05), P(BW, M.base), P(-BW, M.base), NIGHT);
+  back(M.base ?? -.05, M.dice[0], real ? PART.says : PART.base);
+  if (M.base) quad(P(-BW, -.05), P(BW, -.05), P(BW, M.base), P(-BW, M.base), DEEP);
   quad(P(-BW, M.dice[1]), P(BW, M.dice[1]), P(BW, M.board[0]), P(-BW, M.board[0]), GOLD, METAL);
   back(M.board[0], M.board[1], PART.board);
   quad(P(-BW, M.board[1]), P(BW, M.board[1]), P(BW, M.sign[0]), P(-BW, M.sign[0]), GOLD, METAL);
   quad(P(-R, TOP, RIM), P(R, TOP, RIM), P(R, TOP + 1.5, RIM), P(-R, TOP + 1.5, RIM), GREEN, GLOSS);
   quad(P(-BW, TOP, 0), P(BW, TOP, 0), P(BW, TOP, RIM), P(-BW, TOP, RIM), NONE, NEON);
   // The front rail
-  box(-O, O, F - .6, F, -22, -2.4, GREEN, GLOSS, GOLD, METAL);
-  quad([-O, F - .62, -15], [O, F - .62, -15], [O, F - .62, -2.7], [-O, F - .62, -2.7], NONE, PRINT, PART.front);
+  box(-O, O, F - .6, F, -22, RZ, GREEN, GLOSS, GOLD, METAL);
+  if (real) {
+    // Sloping metal under the edge, the metal tray it leads to, and the sloping panel in front
+    const { y, z, drop } = M.slide, T = M.trayZ, [[ay, az], [by, bz]] = APRON, SHEEN = [.40, .42, .46], DARK = [.13, .135, .155];
+    quad([-G, -y, z - drop], [G, -y, z - drop], [G, 0, z], [-G, 0, z], NONE, PRINT, PART.slide);
+    quad([-G, -y, T], [G, -y, T], [G, -y, z - drop], [-G, -y, z - drop], DARK, GLOSS);
+    quad([-G, F, T], [G, F, T], [G, -y, T], [-G, -y, T], NONE, PRINT, PART.tray);
+    for (const s of [-1, 1]) { const a = s < 0 ? -G : W, b = s < 0 ? -W : G; quad([a, .01, -9], [b, .01, -9], [b, .01, 0], [a, .01, 0], SHEEN, GLOSS); }
+    quad([-O, by, bz], [O, by, bz], [O, ay, az], [-O, ay, az], GREEN, GLOSS);
+    quad([-O, by, bz], [O, by, bz], [O, by, bz + .12], [-O, by, bz + .12], GOLD, METAL);
+    quad([-O, by, -22], [O, by, -22], [O, by, bz], [-O, by, bz], DEEP, GLOSS);
+    // What holds the clear cover: metal along its sides, white arms across its top, and bolts
+    const c = coverOf(M), EDGE = [.75, .78, .84], arm = (x, w, p, q, colour, kind) => quad([x - w, p[0], p[1] + .05], [x + w, p[0], p[1] + .05], [x + w, q[0], q[1] + .05], [x - w, q[0], q[1] + .05], colour, kind);
+    for (const x of [-W + .16, W - .16]) { arm(x, .16, c.low, c.high, EDGE, METAL); arm(x, .16, c.high, c.back, EDGE, METAL); }
+    for (const x of [-2.9, 2.9]) { arm(x, .1, c.high, c.back, [.9, .92, .95], GLOSS); }
+    quad([-W, c.high[0] - .02, c.high[1] - .1], [W, c.high[0] - .02, c.high[1] - .1], [W, c.high[0], c.high[1] + .04], [-W, c.high[0], c.high[1] + .04], EDGE, METAL);
+    // Thin white frames round the windows
+    const g = M.screen, k = Math.tan(g.lean), p = (x, z) => [x, g.y + (z - g.lo) * k - .04, z], f = .13, line = (x, X, z, Z) => quad(p(x, z), p(X, z), p(X, Z), p(x, Z), [.92, .94, .97], GLOSS);
+    for (const s of [-1, 1]) { const x = s * g.x, l = x - g.w, r = x + g.w; line(l - f, l, g.from - f, g.to + f); line(r, r + f, g.from - f, g.to + f); line(l, r, g.to, g.to + f); line(l, r, g.from - f, g.from); }
+  } else quad([-O, F - .62, -15], [O, F - .62, -15], [O, F - .62, -2.7], [-O, F - .62, -2.7], NONE, PRINT, PART.front);
   bulbs(M).forEach((b, i) => dome(quad, b, i));
   quad([-160, 12, -62], [160, 12, -62], [160, 78, 66], [-160, 78, 66], NONE, BACKDROP);
   return v;
 }
 function shelf(M) {
   const { v, quad } = mesher(), W = M.halfW - .02, Z = M.shelfZ;
-  quad([-W, 0, Z], [W, 0, Z], [W, 11, Z], [-W, 11, Z], STEEL, METAL);
+  quad([-W, 0, Z], [W, 0, Z], [W, 11, Z], [-W, 11, Z], M.trayZ ? [.42, .03, .035] : STEEL, METAL);
   quad([-W, 0, .03], [W, 0, .03], [W, 0, Z - .07], [-W, 0, Z - .07], NONE, PRINT, PART.shelf);
   quad([-W, -.01, Z - .09], [W, -.01, Z - .09], [W, -.01, Z], [-W, -.01, Z], GOLD, METAL);
   return v;
@@ -156,7 +182,7 @@ function setup({ gl, M, make, texture }) {
   const shade = make(f.v);                               // the squares that are not lit are a little darker
   const a = mesher(), X = [1, 0, 0];
   all.forEach((b, i) => halo(a.quad, b.at.map((c, k) => c + b.n[k] * .35), X, norm(cross(b.n, X)), 1.25, i));
-  M.plates.forEach((p, i) => halo(a.quad, p[0].map((_, k) => (p[0][k] + p[1][k] + p[2][k] + p[3][k]) / 4 + (k === 2 ? .3 : 0)), X, norm([0, 1, .35]), 3.4, i, 1));
+  M.plates.forEach((p, i) => halo(a.quad, p[0].map((_, k) => (p[0][k] + p[1][k] + p[2][k] + p[3][k]) / 4 + (k === 2 ? .3 : 0)), X, norm([0, 1, .35]), M.trayZ ? 2.3 : 3.4, i, 1));
   const lights = make(a.v);
   // The clear walls of the channels
   const c = mesher();
@@ -168,8 +194,9 @@ function setup({ gl, M, make, texture }) {
     const { y, lo, hi, x, w, from, to, lean } = M.screen, W = M.halfW, k = Math.tan(lean), p = (a, z) => [a, y + (z - lo) * k, z], sheet = (a, b, z, Z) => c.quad(p(a, z), p(b, z), p(b, Z), p(a, Z), NONE, CLEAR);
     sheet(-W, W, lo, from); sheet(-W, W, to, hi); sheet(-W, -x - w, from, to); sheet(-x + w, x - w, from, to); sheet(x + w, W, from, to);
     sheet(-W, W, lo, lo + .12); sheet(-W, W, lo, lo + .12); sheet(-W, W, hi - .1, hi); sheet(-W, W, hi - .1, hi);      // its edges catch the light
+    const { high, back } = coverOf(M); c.quad([-W, ...high], [W, ...high], [W, ...back], [-W, ...back], NONE, CLEAR);
   }
-  const clear = make(c.v), lit = M.screen ? lightsLook({ gl, M, make }) : null;
+  const clear = make(c.v);
   const blank = displayArt(['', ''], ['', '']);
   texture(5, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, blank));
   const draw = (m, from = 0, n = m.n) => { gl.bindVertexArray(m.a); gl.drawArrays(gl.TRIANGLES, from, n); };
@@ -177,8 +204,6 @@ function setup({ gl, M, make, texture }) {
     /** Put words on the display each side of the dice. */
     say(left, right) { gl.activeTexture(gl.TEXTURE5); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, displayArt(left, right)); gl.generateMipmap(gl.TEXTURE_2D); },
     solid(b, seen, show) {
-      lit?.solid(b, seen, show);
-      if (seen && lit) { gl.uniform1f(b.u.uTime, show.time); gl.uniform1f(b.u.uPace, show.pace); }
       const { q, up } = drum ? { q: turned(show.dice.n, show.dice.since), up: -.7 } : lie(show.dice.n, show.dice.since, show.time), p = onBack(at + (drum ? 0 : .3), 1.7 + up);
       if (seen) gl.uniform1i(b.u.uArt, 4);
       gl.uniform3f(b.u.uAt, 0, p.y, p.z); gl.uniform4f(b.u.uTurn, ...q); draw(drum ?? die);
@@ -193,7 +218,6 @@ function setup({ gl, M, make, texture }) {
       gl.uniform4f(b.u.uTile, 0, 0, -1, 0); gl.uniform4f(b.u.uTint, 0, 0, 0, .3); draw(shade);
       for (const [n, ...colour] of show.lamps) { const [x, s] = squareAt(n), p = onBack(s, .06); gl.uniform4f(b.u.uTile, ...tileAt(n)); gl.uniform3f(b.u.uAt, x, p.y, p.z); gl.uniform4f(b.u.uTint, ...colour); draw(lamp); }
       gl.uniform3f(b.u.uAt, 0, 0, 0);
-      if (lit) { lit.over(b, show); gl.uniform1f(b.u.uTime, show.time); gl.uniform1f(b.u.uPace, show.pace); }
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE); draw(lights);
       if (show.glow >= 0) for (let k = 0; k < 3; k++) draw(lights, (all.length + show.glow) * 6, 6);
     },

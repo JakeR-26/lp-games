@@ -262,7 +262,7 @@ function lightMatrix(M) {
   const f = LIGHT.map(x => -x), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
   let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   const x1 = Math.max(M.halfW, M.boardW ?? 0) + 2.4, b = M.back, end = topOf(M);
-  for (const x of [-x1, x1]) for (const [y, z] of [[-3.4, -5], [-3.4, 2], [b, -1], [b, 3], [end.y, end.z + 1]]) {
+  for (const x of [-x1, x1]) for (const [y, z] of [[-M.frontY - .4, M.trayZ ?? -5], [-M.frontY - .4, 2], [b, -1], [b, 3], [end.y, end.z + 1]]) {
     [r, u, f].forEach((a, i) => { const d = dot(a, [x, y, z]); lo[i] = Math.min(lo[i], d); hi[i] = Math.max(hi[i], d); });
   }
   const m = new Float32Array(16), rows = [r, u, f];
@@ -464,9 +464,10 @@ export function createView(canvas, M = CLASSIC, look = null) {
   }
   /** Which of the machine's slots is under this point of the screen? -1 for none. A little to each side counts, for fingers. */
   function slotAt(clientX, clientY) {
+    const pad = M.tapPad ?? 8;
     if (M.plates) return M.plates.findIndex(p => {
       const at = p.map(toScreen), xs = at.map(q => q[0]), ys = at.map(q => q[1]);
-      return clientX > Math.min(...xs) - 8 && clientX < Math.max(...xs) + 8 && clientY > Math.min(...ys) - 8 && clientY < Math.max(...ys) + 8;
+      return clientX > Math.min(...xs) - pad && clientX < Math.max(...xs) + pad && clientY > Math.min(...ys) - pad && clientY < Math.max(...ys) + pad;
     });
     const C = M.console, on = (x, t) => toScreen([x, C.y + C.dy * t, C.z + C.dz * t]);
     return M.slots.findIndex(s => {

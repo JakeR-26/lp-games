@@ -1,15 +1,14 @@
 // Every picture on the Snakes and Ladders machine, drawn on the spot: the board, the sign, the dice display, the slots and the tickets.
 import { canvas, FONT, GOLD, TAU, fade, glow, oval, slab, star, fat, coin2p, bundleArt, BUNDLE_AT } from './pens.js';
 import { SNAKES } from './snakes-machine.js';
-import { IDEAS } from './snakes-lights.js';
-import { SQUARES, JUMPS, cellOf } from './snakes-rules.js';
+import { PUSH, SQUARES, JUMPS, cellOf } from './snakes-rules.js';
 
 const INK = '#06281c';
 const S = 2048, U = S / (2 * SNAKES.boardW);                                  // pixels for one unit of the machine
-const BOARD_H = Math.round((SNAKES.board[1] - SNAKES.board[0]) * U), TALL = BOARD_H + 640 + (SNAKES.screen ? 280 : 0);
+const BOARD_H = Math.round((SNAKES.board[1] - SNAKES.board[0]) * U), TALL = BOARD_H + 640 + (SNAKES.screen ? 760 : 0);
 const at = (x, y, w, h) => [x / S, y / TALL, w / S, h / TALL], Y = BOARD_H + 10;
 export const PART = {
-  says: IDEAS.map((_, i) => at(530, Y + 642 + i * 90, 1516, 82)),
+  says: at(530, Y + 642, 1516, 82), chute: at(2, Y + 642, 396, 476), side: at(2, Y + 1134, S - 4, 252 - 4), slide: at(410, Y + 742, 1630, 170), tray: at(410, Y + 932, 1630, 190),
   board: at(0, 2, S, BOARD_H - 4), slot: at(2, Y + 2, 516, 556), shelf: at(530, Y + 2, 1516, 74), rail: at(530, Y + 92, 1200, 86), base: at(530, Y + 192, 1516, 82), front: at(530, Y + 322, 1516, 302),
 };
 /** The grid on the board: its edge, and the size of a square, in pixels of the picture. */
@@ -120,6 +119,30 @@ function slot(g) {
   slab(g, 88, 378, W - 176, 108, 34); g.fillStyle = fade(g, 0, 378, 0, 486, '#ffffff', '#b9bfd6', '#eef1ff', '#7f86a5'); g.fill(); g.lineWidth = 9; g.stroke();
   slab(g, 126, 414, W - 252, 36, 18); g.fillStyle = '#12060a'; g.fill();
 }
+/** The top of one of the small metal chutes: bare steel, with a dark slot for a coin on its edge, lit from inside. */
+function chute(g) {
+  const W = 400, H = 480;
+  g.fillStyle = fade(g, 0, 0, W, H, '#f4f6fa', '#a9b0bd', '#dfe3ea', '#878e9c'); g.fillRect(0, 0, W, H);
+  g.globalAlpha = .1; g.fillStyle = '#fff'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2); g.globalAlpha = 1;
+  slab(g, 26, 26, W - 52, H - 52, 34); g.fillStyle = fade(g, 0, 26, 0, H, '#2a2e36', '#4b515d'); g.fill(); g.lineWidth = 7; g.strokeStyle = '#6d7482'; g.stroke();
+  slab(g, 168, 54, 64, 212, 30); g.fillStyle = '#000'; g.fill(); g.lineWidth = 12; g.strokeStyle = '#ffb347'; g.shadowColor = '#ff9a1f'; g.shadowBlur = 30; g.stroke(); g.shadowBlur = 0;
+  slab(g, 191, 76, 18, 168, 9); g.fillStyle = '#ffd68a'; g.fill();
+  coin2p(g, W / 2, 358, 78);
+}
+/** Brushed steel, for the slope down to the drop tray and the tray itself. */
+function steel(g, W, H, shades, bolts) {
+  g.fillStyle = fade(g, 0, 0, 0, H, ...shades); g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 420; i++) { const x = (i * 611.8) % W, y = (i * 73.7) % H; g.fillStyle = i % 2 ? 'rgb(255 255 255 / .07)' : 'rgb(0 0 0 / .06)'; g.fillRect(x - 120, y, 240 + (i * 37) % 200, 1.6); }
+  g.fillStyle = 'rgb(255 255 255 / .16)'; for (const x of [W * .16, W * .22, W * .7]) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + 46, H); g.lineTo(x + 130, 0); g.lineTo(x + 84, 0); g.fill(); }
+  if (bolts) for (let k = 0; k < 8; k++) { const x = W * (k + .5) / 8; oval(g, x, 18, 8); g.fillStyle = '#5a606c'; g.fill(); oval(g, x - 1.5, 16, 5.5); g.fillStyle = '#dfe3ea'; g.fill(); }
+}
+/** The side panels: the board's squares carried on in pale colours, with snakes and ladders across them. Away from the player is to the right. */
+function sidePanel(g, W, H) {
+  const T = H / 2, colours = ['#f7b6d8', '#8fd6a4', '#fdf1c4', '#94aef0', '#c39be6'];
+  for (let x = 0, i = 0; x < W; x += T, i++) for (let r = 0; r < 2; r++) { g.fillStyle = colours[(i * 2 + r * 3) % 5]; g.fillRect(x, r * T, T, T); g.strokeStyle = 'rgb(255 255 255 / .75)'; g.lineWidth = 5; g.strokeRect(x, r * T, T, T); }
+  const wave = (x0, x1, y, k, high) => Array.from({ length: 60 }, (_, i) => { const q = i / 59; return [x0 + (x1 - x0) * q, y + Math.sin(q * k * TAU) * high * Math.min(1, q * 4)]; });
+  for (const [x0, x1, i, k] of [[90, 640, 5, 1.5], [1290, 760, 0, 1.4], [1430, 1960, 3, 1.5]]) { const p = wave(x0, x1, H / 2, k, 52); snakeOn(g, p, SKINS[i], 42); snakeHead(g, p[0][0], p[0][1], x0 < x1 ? Math.PI : 0, 40, SKINS[i]); }
+}
 export function boardArt() {
   const c = canvas(S, TALL), g = c.getContext('2d'), part = (x, y, w, h, draw) => { g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(); g.restore(); };
   board(g);
@@ -129,7 +152,13 @@ export function boardArt() {
   // The strip under the dice, over the moving shelf
   const strip = (y, text) => part(528, y, 1520, 86, () => { g.fillStyle = fade(g, 0, 0, 0, 86, '#0d6b42', '#042a1a'); g.fillRect(0, 0, 1520, 86); fat(g, text, 760, 45, 72, '#ecffd2', '#02180e', 14, 1190); });
   strip(Y + 190, 'LAND A 2p ON THE LIGHT TO ROLL');
-  if (SNAKES.screen) IDEAS.forEach((e, i) => strip(Y + 640 + i * 90, e.say));
+if (SNAKES.screen) {
+    strip(Y + 640, `PUSH ${PUSH.roll} OFF TOGETHER TO ROLL`);
+    part(0, Y + 640, 400, 480, () => chute(g));
+    part(406, Y + 738, 1640, 182, () => steel(g, 1640, 182, ['#8a919e', '#c9ced8', '#9aa1ae', '#70778a'], true));
+    part(406, Y + 928, 1640, 200, () => steel(g, 1640, 200, ['#3c414c', '#6a707d', '#59606d', '#7b8290'], false));
+    part(0, Y + 1130, S, 256, () => sidePanel(g, S, 256));
+  }
   part(528, Y + 320, 1520, 306, () => {
     g.fillStyle = fade(g, 0, 0, 0, 306, '#0f8f56', '#053a25'); g.fillRect(0, 0, 1520, 306);
     g.fillStyle = 'rgb(255 255 255 / .07)'; for (let x = -300; x < 1520; x += 110) { g.beginPath(); g.moveTo(x, 306); g.lineTo(x + 50, 306); g.lineTo(x + 240, 0); g.lineTo(x + 190, 0); g.fill(); }
@@ -186,25 +215,14 @@ export function displayArt(left, right) {
 // ---- the faces of the dice, the free roll chip and the ticket bundles ----
 const T = 1024, on = (x, y, w, h) => [x / T, y / T, w / T, h / T];
 const DRUM_AT = 450;
-export const TOY = { face: n => on((n - 1) * 168 + 3, 3, 162, 162), drum: n => on((n - 1) * 168 + 2, DRUM_AT + 2, 164, 134), snake: open => on(open * 256 + 2, 594, 250, 172), white: on(20, 20, 2, 2), chip: on(1, 181, 254, 254), bundle: BUNDLE_AT };
+export const TOY = { face: n => on((n - 1) * 168 + 3, 3, 162, 162), drum: n => on((n - 1) * 168 + 2, DRUM_AT + 2, 164, 134), white: on(20, 20, 2, 2), chip: on(1, 181, 254, 254), bundle: BUNDLE_AT };
 export function toyArt() {
   const c = canvas(T, T), g = c.getContext('2d');
   for (let n = 1; n <= 6; n++) { g.save(); g.translate((n - 1) * 168 + 84, 84); g.fillStyle = '#fff8ee'; g.fillRect(-84, -84, 168, 168); diceFace(g, n, 84, '#fff8ee', n === 1 ? '#e3123a' : '#1b1030'); g.restore(); }
   for (let n = 1; n <= 6; n++) { g.save(); g.translate((n - 1) * 168 + 84, DRUM_AT + 69); g.fillStyle = '#d8101c'; g.fillRect(-84, -69, 168, 138); g.lineWidth = 5; g.strokeStyle = '#7a0008'; slab(g, -66, -54, 132, 108, 20); g.stroke(); g.scale(66, 54); diceFace(g, n, 1, '#fff', '#111'); g.restore(); }
-  for (const open of [0, 1]) { g.save(); g.translate(open * 256 + 127, 680); neonHead(g, open); g.restore(); }
   g.save(); g.translate(128, 308); chip(g, 127); g.restore();
   bundleArt(g);
   return c;
-}
-/** A snake's head bent out of neon tube, looking right, about 250 by 172. */
-function neonHead(g, open) {
-  const line = (colour, wide, draw) => { g.lineCap = g.lineJoin = 'round'; g.shadowColor = colour; g.shadowBlur = 12; g.strokeStyle = colour; g.lineWidth = wide; draw(); g.stroke(); g.shadowBlur = 0; g.strokeStyle = '#fffffa'; g.lineWidth = wide * .32; g.stroke(); };
-  const head = () => { g.beginPath(); if (open) { g.moveTo(-92, -8); g.bezierCurveTo(-70, -74, 40, -92, 84, -58); g.quadraticCurveTo(50, -26, -14, 2); g.quadraticCurveTo(44, 22, 70, 58); g.bezierCurveTo(20, 80, -72, 60, -92, 8); } else { g.moveTo(-92, -8); g.bezierCurveTo(-72, -66, 50, -62, 82, -12); g.quadraticCurveTo(90, 12, 62, 28); g.bezierCurveTo(10, 56, -72, 46, -92, 8); } g.closePath(); };
-  head(); g.fillStyle = open ? '#0b4a12' : '#0d5a18'; g.fill(); line('#58ff2a', 13, head);
-  if (open) { line('#ff2f86', 9, () => { g.beginPath(); g.moveTo(-4, 4); g.lineTo(58, 6); g.lineTo(80, -8); g.moveTo(58, 6); g.lineTo(80, 22); }); g.fillStyle = '#fff'; for (const [x, y, s] of [[58, -46, 1], [30, -34, 1], [46, 40, -1]]) { g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x + 9, y - 4 * s); g.lineTo(x + 1, y + 22 * s); g.fill(); } }
-  else line('#ff2f86', 8, () => { g.beginPath(); g.moveTo(84, 10); g.lineTo(106, 12); g.lineTo(118, 2); g.moveTo(106, 12); g.lineTo(118, 24); });
-  const [x, y] = open ? [4, -46] : [18, -18];
-  oval(g, x, y, 19); g.fillStyle = '#fff'; g.fill(); oval(g, x + 6, y + 2, 10); g.fillStyle = '#111'; g.fill();
 }
 /** The prize that gives a free roll. */
 export function chip(g, r) {

@@ -91,8 +91,24 @@ body { padding: 0; position: fixed; inset: 0; }
 .sl-key div { display: flex; align-items: center; gap: 8px; }
 .sl-key canvas { flex: none; }
 .snakes .lp-dialog p, .sl-key { text-align: left; }
-/* The trial page's choice of what throws the dice. */
-.sl-try { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #06281c; border: 2px solid #ffd23f; }
-.sl-try button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: #fff; font: 800 15px system-ui; white-space: nowrap; touch-action: manipulation; }
-.sl-try button[aria-pressed=true] { background: #ffe14d; color: #06281c; }
-.snakes:has(.sl-try) .tf-note { bottom: calc(76px + env(safe-area-inset-bottom)); }
+/* The front of the machine: how the push is going, and emptying the drop tray. */
+.sl-push, .sl-collect { position: absolute; box-sizing: border-box; border-radius: .5em; font-family: inherit; font-weight: 900; line-height: 1; white-space: nowrap; }
+.sl-push { display: flex; align-items: center; gap: .45em; padding: 0 .5em; background: #08140e; border: 2px solid #ffd23f; color: #b6ffd0; pointer-events: none; }
+.sl-push b { font-size: 1.5em; color: #ffe14d; font-variant-numeric: tabular-nums; min-width: .3em; }
+.sl-push b:empty { display: none; }
+.sl-push div { flex: 1; display: flex; justify-content: space-between; max-width: 11em; }
+.sl-push i { width: .92em; height: .92em; border-radius: 50%; background: #4a1a10; box-shadow: inset 0 0 0 .1em #8a3420; }
+.sl-push i.on { background: radial-gradient(#fffbe0, #ffd23f 55%, #ff9a1f); box-shadow: 0 0 .6em #ffb52e; }
+.sl-push span { margin-left: auto; }
+.sl-push.over { opacity: .72; }
+.sl-push.hit { background: #ffe14d; color: #6b0515; box-shadow: 0 0 1.2em #ffd23f; }
+.sl-push.hit b { color: #c4122f; }
+.sl-push.hit i.on { background: radial-gradient(#fff, #ff5a4e 60%, #c4122f); }
+.sl-collect { border: 2px solid #5c0014; background: linear-gradient(#ffe95c, #ffb52e); color: #5c0014; box-shadow: 0 3px 0 #8a3b00; touch-action: manipulation; padding: 0; }
+.sl-collect::before { content: ''; position: absolute; inset: -8px -4px; }
+.sl-collect:disabled { background: #3a4a42; color: #a9beb2; border-color: #1b2a22; box-shadow: none; }
+.sl-collect:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #8a3b00; }
+.sl-collect.none { animation: tf-none 1s ease-in-out infinite; }
+.sl-fly { position: absolute; }
+.snakes:has(.sl-push) .tf-note { bottom: calc(7.5% + env(safe-area-inset-bottom)); }   /* over the drop tray, clear of the slots */
+.sl-safe { position: absolute; bottom: 0; width: 1px; height: env(safe-area-inset-bottom); visibility: hidden; }

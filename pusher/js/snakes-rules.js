@@ -3,6 +3,7 @@
 // The rules to change first.
 export const JACKPOT = 1450;                     // what the jackpot starts at
 export const SPOT = { r: 1.2, reach: 8, y: 18.8, seconds: 7 };   // the lit spot: its size, how far it slides each way, where on the top tray, and how long there and back takes
+export const PUSH = { roll: 8, twice: 20, gap: .6 };          // on the trial page: how many 2ps off the front in one push throw the dice, how many throw it again, and the longest wait between two of them, in seconds
 export const SHOWER = 40;                        // coins in a coin shower square
 
 /** Where each ladder and snake takes you: up for a ladder, down for a snake. */

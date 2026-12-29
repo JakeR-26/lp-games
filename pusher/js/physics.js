@@ -63,12 +63,14 @@ export function createWorld(module, random = Math.random, m = M) {
   const hits = floats(C.hits(), 128), gone = new Int16Array(buf, C.gone(), 64);
   const ramp = Math.atan2(m.rampZ, m.rampY);
   const z = m.screen, screen = z ? [z.y, z.lo, z.hi, z.x, z.w, z.from, z.to, Math.sin(z.lean), Math.cos(z.lean)] : [0, 0, 0, 0, 0, 0, 0, 0, 0];
-  floats(C.config(), 32).set([m.halfW, m.gutterY, m.gutterW, m.frontY, m.back, m.shelfZ, m.lipZ, Math.sin(m.lean), Math.cos(m.lean), m.glass, m.glassFrom, m.pegR, m.mu, m.muBed, m.muBoard, m.pegs.length, m.rampY, m.rampZ, Math.sin(ramp), Math.cos(ramp),
-    m.top ? m.boardLen : 1e3, m.slabs?.length ?? 0, m.ghosts ? 1 : 0, ...screen]);
+  const slide = m.slide ? Math.atan2(m.slide.drop, m.slide.y) : 0;
+  floats(C.config(), 40).set([m.halfW, m.gutterY, m.gutterW, m.frontY, m.back, m.shelfZ, m.lipZ, Math.sin(m.lean), Math.cos(m.lean), m.glass, m.glassFrom, m.pegR, m.mu, m.muBed, m.muBoard, m.pegs.length, m.rampY, m.rampZ, Math.sin(ramp), Math.cos(ramp),
+    m.top ? m.boardLen : 1e3, m.slabs?.length ?? 0, m.ghosts ? 1 : 0, ...screen, m.trayZ ?? 0, m.slide?.y ?? 0, m.slide?.z ?? 0, Math.sin(slide), Math.cos(slide)]);
   floats(C.pegs(), m.pegs.length * 4).set(m.pegs.flatMap(p => [p.x, p.s, p.to ?? p.s, p.r ?? M.pegR]));
   if (m.slabs) floats(C.slabs(), m.slabs.length * 8).set(m.slabs.flatMap(b => [...b.at, ...b.along, b.len, ...b.face, b.mu ?? M.muBoard]));
   C.reseed(random() * 2 ** 32);
   let ticks = 0;
+  const down = new Uint8Array(MAX);
 
   const w = {
     pos, rot, nor, lin, ang, size, order, live, M: m, time: 0, running: true, onWin: null, onLost: null, onHit: null,
@@ -80,9 +82,11 @@ export function createWorld(module, random = Math.random, m = M) {
       const i = C.free();
       if (i < 0) return i;
       pos.set([x, y, z, 0], i * 4); rot.set(q, i * 4); size[i * 4] = r; size[i * 4 + 1] = h;
-      C.add(i);
+      C.add(i); down[i] = 0;
       return i;
     },
+    /** Coins lying in the tray that catches what is won, for a machine with one (trayZ). */
+    down,
     /** Is there room at the top of the board for another coin at x? */
     slotFree(x) {
       const p = onBoard(M.boardLen - 1), n = C.count();
@@ -118,7 +122,10 @@ export function createWorld(module, random = Math.random, m = M) {
       if (w.running) w.time += STEP;
       C.step(from, shelfAt(w.time), ++ticks % 50 === 0);
       if (w.onHit) for (let k = C.hitCount() - 1; k >= 0; k--) w.onHit(hits[k * 2], hits[k * 2 + 1]);
+      // A tray keeps the coins that are won. They count as they drop past the edge.
+      if (m.trayZ) for (let k = C.count() - 1; k >= 0; k--) { const i = order[k], p = i * 4; if (!down[i] && pos[p + 2] < -1.5 && pos[p + 1] < 0) { down[i] = 1; w.onWin?.(i); } }
       for (let k = C.goneCount() - 1; k >= 0; k--) {
+        if (down[gone[k]]) continue;
         const i = gone[k], won = pos[i * 4 + 1] < 0 && Math.abs(pos[i * 4]) < m.halfW + 1;
         (won ? w.onWin : w.onLost)?.(i);
       }

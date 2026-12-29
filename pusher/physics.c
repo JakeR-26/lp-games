@@ -36,7 +36,7 @@ typedef struct { float x, y, z; } P;
 
 // Set by physics.js before anything moves.
 static struct { float halfW, gutterY, gutterW, frontY, back, shelfZ, lipZ, sL, cL, glass, glassFrom, pegR, mu, muBed, muBoard, pegs, rampY, rampZ, rampS, rampC, boardLen, slabs, ghosts,
-  screenY, screenLo, screenHi, holeX, holeW, holeLo, holeHi, screenS, screenC; } M;   // a clear screen across the machine, leaning back, with a window each side: its middle, half its width, its bottom and top
+  screenY, screenLo, screenHi, holeX, holeW, holeLo, holeHi, screenS, screenC, trayZ, slideY, slideZ, slideS, slideC; } M;   // a clear screen across the machine, leaning back, with a window each side: its middle, half its width, its bottom and top
 static struct { float x, from, to, r; } pegs[64];     // across, up the board, and radius. A peg, or a thin wall when from < to
 // Flat parts that run the full width of the machine: a point, the way they run (y, z), how far, and the way they face.
 static struct { float y, z, uy, uz, len, ny, nz, mu; } slabs[8];
@@ -226,7 +226,7 @@ static void coins(int a, int b) {
 }
 
 // Parts of the machine. The number is also what last step's pushes are remembered under.
-enum { BED = 940, RAMP, BED_EDGE, BED_FRONT, BED_SIDE, BED_FLANK, GUTTER, SHELF, SHELF_EDGE, SHELF_FRONT, WALL, WALL_END, BACK, LIP, BOARD, GLASS, PANEL, SCREEN, SCREEN_EDGE, SLAB, PEG = SLAB + 8 };
+enum { BED = 940, RAMP, BED_EDGE, BED_FRONT, BED_SIDE, BED_FLANK, GUTTER, SHELF, SHELF_EDGE, SHELF_FRONT, WALL, WALL_END, BACK, LIP, BOARD, GLASS, PANEL, SCREEN, SCREEN_EDGE, TRAY, SLIDE, SLIDE_END, FENCE, SLAB, PEG = SLAB + 8 };
 static inline float slope(P p) { return (p.y - M.back) * M.sL + (p.z - M.lipZ) * M.cL; }
 /** Is a point touching this surface really on it? */
 static inline int inside(int part, P p) {
@@ -243,6 +243,10 @@ static inline int inside(int part, P p) {
     case BOARD: { float s = slope(p); return s > 0 && s < M.boardLen; }
     case GLASS: { float s = slope(p); return s > M.glassFrom && s < M.boardLen + .5f; }
     case PANEL: return p.z < -2.2f;
+    case TRAY: return p.y < -M.slideY;
+    case SLIDE: return p.y < 0 && p.y > -M.slideY;
+    case SLIDE_END: return p.z < M.slideZ - M.slideY * M.slideS / M.slideC;
+    case FENCE: return !across;
     case SCREEN: return p.z > M.screenLo && p.z < M.screenHi && !(mag(mag(p.x) - M.holeX) < M.holeW && p.z > M.holeLo && p.z < M.holeHi);
   }
   if (part >= SLAB && part < PEG) { int k = part - SLAB; float t = (p.y - slabs[k].y) * slabs[k].uy + (p.z - slabs[k].z) * slabs[k].uz; return t > 0 && t < slabs[k].len; }
@@ -315,6 +319,14 @@ static void machine(int a, int jolt) {
       edge(a, BED_SIDE, (P){ s * W, 0, 0 }, (P){ 0, 1, 0 }, (P){ s * R2, 0, R2 }, 0, M.gutterY, 0, M.muBed);
       if (c.z < .2f && c.y > -.5f) plane(a, BED_FLANK, (P){ s, 0, 0 }, W, 0, M.mu);
       if (!big) plane(a, GUTTER, (P){ -s, 0, 0 }, -(W + M.gutterW), 0, M.mu);
+      // With a tray in front, what falls down the sides is kept out of it.
+      if (M.trayZ < 0 && c.z < 0 && mag(c.y) < reach) { const float t = c.y < 0 ? -1 : 1; plane(a, FENCE, (P){ 0, t, 0 }, .05f, 0, M.mu); }
+    }
+    if (M.trayZ < 0 && c.y < reach && c.z < M.trayZ + reach) plane(a, TRAY, (P){ 0, 0, 1 }, M.trayZ, 0, M.muBed);
+    // Sloping metal under the edge: coins slide down it into the tray
+    if (M.trayZ < 0 && c.y < reach && c.z < M.slideZ + reach) {
+      plane(a, SLIDE, (P){ 0, -M.slideS, M.slideC }, M.slideZ * M.slideC, 0, M.muBoard);
+      if (c.y < -M.slideY + .3f) plane(a, SLIDE_END, FRONT, M.slideY, 0, M.mu);
     }
   }
   if (c.y > shelfY - reach && c.z < M.shelfZ + reach) {
@@ -454,5 +466,5 @@ OUT(step) void step(float shelfFrom, float shelfTo, int jolt) {
     P f = unvec(VADD(VMUL(c->r[1].d, wasm_f32x4_splat(c->j[1])), VMUL(c->r[2].d, wasm_f32x4_splat(c->j[2]))));
     cur[i].jn = knock ? 0 : c->j[0]; cur[i].fx = f.x; cur[i].fy = f.y; cur[i].fz = f.z;
   }
-  for (int k = count - 1; k >= 0; k--) if (pos[order[k]][2] < -5 && ngone < 64) { gone[ngone++] = order[k]; removeAt(k); }
+  for (int k = count - 1; k >= 0; k--) if (pos[order[k]][2] < M.trayZ - 5 && ngone < 64) { gone[ngone++] = order[k]; removeAt(k); }
 }
