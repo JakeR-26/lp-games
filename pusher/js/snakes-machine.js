@@ -25,9 +25,8 @@ SNAKES.frame = { points: [[15.5, 5, 6], [14.2, top.y, top.z], [0, top.y, top.z],
 // ---- the channels ----
 // Coins on the way down a channel are not in the physics: they roll along a set path one behind another, so nothing can jam.
 // Each is one straight line from the slot to its mouth over the back of the shelf, pointing in a little towards the middle.
-/** snakes.html?try: ways of leaving the channels to try side by side (snakes-exits.js). Their channels end further forward, so where the shelf is decides how far a coin gets. */
-export const TRIAL = globalThis.TRIAL ?? new URLSearchParams(globalThis.location?.search).has('try');
-const FROM = { x: 13.1, y: 5.6, z: 4.7 }, MOUTH = TRIAL ? { x: 8.6, y: 13.8, z: 3.3 } : { x: 7.3, y: 16.2, z: 3.3 };        // the channel's floor at each end, on the right
+// It ends near the front of the shelf's travel, so where the shelf is when a coin comes out decides how far the coin gets.
+const FROM = { x: 13.1, y: 5.6, z: 4.7 }, MOUTH = { x: 8.6, y: 13.8, z: 3.3 };        // the channel's floor at each end, on the right
 const HEAD = Math.atan2(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
 export const PATH = Math.hypot(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
 const drop = d => MOUTH.z + (FROM.z - MOUTH.z) * Math.max(0, 1 - d / PATH) ** 1.25;     // levelling out at the end
@@ -40,65 +39,41 @@ export function onEdge(a, r) {
   const up = [Math.SQRT1_2, 0, 0, Math.SQRT1_2], roll = [0, 0, Math.sin(-r / 2), Math.cos(r / 2)], head = [0, 0, Math.sin(a / 2), Math.cos(a / 2)];
   return qmul(head, qmul(up, roll));
 }
+// How a coin leaves the channel. After that only the physics moves it. The differences between two coins put in the same way are small: the shelf and the pile do the rest.
+const PACE = [1.2, 1.4];                             // how hard the channel's slope pulls it along
+const STRAY = .2;                                    // how far off the channel's line it leaves
+const LEAN = .35, TIP = 1.5;                         // how far it may lean, to either side, as it leaves, and how near the end it starts to: a rolling coin bends the way it leans
+const PAD = .1;                                      // how much of its speed the padded backboard gives back
+const within = ([a, b], random) => a + (b - a) * random();
 /** A coin just put in slot 0 (left) or 1 (right). */
-export const putIn = (slot, random) => ({ slot, d: 0, v: 18, turn: random() * 6.28 });
-/** Move it on. True once it is at the mouth. */
-export function rollOn(c, dt) {
-  const fall = (drop(c.d) - drop(c.d + .1)) / .1;
+export const putIn = (slot, random) => ({ slot, d: 0, v: 18, turn: random() * 6.28, pace: within(PACE, random), lean: within([-LEAN, LEAN], random), stray: (random() - .5) * STRAY });
+/** Move it on, never into ahead, the coin before it in the same channel. True once it is at the mouth. */
+export function rollOn(c, dt, ahead) {
+  const fall = (drop(c.d) - drop(c.d + .1)) / .1, was = c.d; dt *= c.pace;
   c.v += 290 / 1.5 * fall / Math.hypot(1, fall) * dt; c.v *= 1 - 1.1 * dt;
   c.d += c.v * dt; c.turn += c.v * dt;
+  if (ahead && ahead.d - c.d < 2.1) { c.d = Math.max(was, ahead.d - 2.1); c.pace = Math.min(c.pace, ahead.pace); return false; }
   return c.d >= PATH;
 }
-/** Where to draw it. */
+/** Where it is, for drawing: { x, y, z, q }, and a, the way it is going. */
 export function rolling(c) {
-  const p = along(c.d), s = c.slot ? -1 : 1, a = c.slot ? Math.PI - p.a : p.a;
-  return { x: p.x * s, y: p.y, z: p.z + 1, a, q: onEdge(a, c.turn) };
+  const p = along(c.d), s = c.slot ? -1 : 1, t = Math.max(0, 1 - (PATH - c.d) / TIP), a = (c.slot ? Math.PI - p.a : p.a) + c.stray * t, lean = c.lean * t / 2;
+  return { x: p.x * s, y: p.y, z: p.z + 1, a, q: qmul([Math.cos(a) * Math.sin(lean), Math.sin(a) * Math.sin(lean), 0, Math.cos(lean)], onEdge(a, c.turn)) };
 }
-// From the mouth a coin rolls on in a smooth curve over the shelf, slowing down and leaning over, to a place picked for it, and topples there.
-// The curve stays clear of the backboard, so nothing bounces off it. x is for a coin from the left.
-const REACH = [-9.6, 3], DEEP = [16.9, 19.3];          // where it may stop: across, and back
-const BEND = 1.8, END = 5, LEAN = .45, RISE = 3, TIP = 6, DRAG = 9;       // how far it goes before bending, its last speed, its last lean, and limits on what the pile can do to it
-const between = ([a, b], r) => a + (b - a) * r;
 /** How it leaves the mouth, for createWorld's throwIn. */
-export function leave(c, random) {
-  const p = rolling(c), s = c.slot ? -1 : 1, bend = BEND * (.7 + .6 * random());
-  const by = [p.x + s * bend * Math.cos(HEAD), p.y + bend * Math.sin(HEAD)], to = [s * between(REACH, random()), between(DEEP, random())];
-  let long = 0;
-  for (let k = 0, x = p.x, y = p.y; k < 12; k++) { const t = (k + 1) / 12, u = 1 - t, nx = u * u * p.x + 2 * u * t * by[0] + t * t * to[0], ny = u * u * p.y + 2 * u * t * by[1] + t * t * to[1]; long += Math.hypot(nx - x, ny - y); x = nx; y = ny; }
-  const way = c.slot ? Math.PI - HEAD : HEAD, x = c.v * Math.cos(way), y = c.v * Math.sin(way);
-  return { x: p.x, y: p.y, z: p.z, q: p.q, v: [x, y, 0], w: [-y, x, 0], from: [p.x, p.y], by, to, long, gone: 0, speed: c.v, slowing: (c.v * c.v - END * END) / (2 * long), turn: c.turn, stuck: 0, down: false };
+export function leave(c) {
+  const p = rolling(c), v = c.v * c.pace, a = p.a, x = v * Math.cos(a), y = v * Math.sin(a);
+  return { x: p.x, y: p.y, z: p.z, q: p.q, v: [x, y, 0], w: [-y, x, 0], into: y, roll: [-y, x] };
 }
-/** Call every step with coin i and what leave gave, until it has landed. */
+/** Call every step with coin i and what leave gave, until it has landed. Nothing slows it but the physics; this is only the padding on the backboard. */
 export function settle(w, i, out) {
-  const p = i * 4, { lin, ang, nor, rot, pos } = w;
-  if (lin[p + 2] > RISE) lin[p + 2] = RISE;                 // the pile never throws it up
-  if (!out.down) {
-    const v = out.speed = Math.max(END, out.speed - out.slowing * STEP), moved = out.gone ? Math.hypot(pos[p] - out.at[0], pos[p + 1] - out.at[1]) : 1;
-    out.stuck = moved < v * STEP * .5 ? out.stuck + 1 : 0;
-    out.gone += v * STEP; out.at = [pos[p], pos[p + 1]];
-    const t = Math.min(1, out.gone / out.long), u = 1 - t;
-    const dx = u * (out.by[0] - out.from[0]) + t * (out.to[0] - out.by[0]), dy = u * (out.by[1] - out.from[1]) + t * (out.to[1] - out.by[1]), way = Math.atan2(dy, dx), cos = Math.cos(way), sin = Math.sin(way);
-    // It falls towards the player, never against the backboard.
-    const side = cos > 0 ? 1 : -1, lean = side * LEAN * t * t;
-    out.turn += v * STEP;
-    const q = qmul([cos * Math.sin(lean / 2), sin * Math.sin(lean / 2), 0, Math.cos(lean / 2)], onEdge(way, out.turn));
-    rot.set(q, p);
-    nor[p] = 2 * (q[0] * q[2] + q[3] * q[1]); nor[p + 1] = 2 * (q[1] * q[2] - q[3] * q[0]); nor[p + 2] = 1 - 2 * (q[0] * q[0] + q[1] * q[1]);
-    lin[p] = v * cos; lin[p + 1] = v * sin;
-    ang[p] = -v * sin; ang[p + 1] = v * cos; ang[p + 2] = 0;
-    if (t < 1 && out.stuck < 5) return;
-    out.down = true;
-    out.side = [side * cos, side * sin];                  // the way it tips
-    ang[p] = TIP * out.side[0]; ang[p + 1] = TIP * out.side[1];
-    return;
+  const p = i * 4, y = w.lin[p + 1];
+  if (out.into > 3 && y < out.into - 2 && w.pos[p + 1] > SNAKES.back - 1.4) {
+    // It keeps its run along the board and its roll, and is turned to face along it, but is not thrown back or up.
+    w.lin[p + 1] = -PAD * out.into; w.lin[p + 2] = Math.min(0, w.lin[p + 2]);
+    w.ang[p] = out.roll[0]; w.ang[p + 1] = out.roll[1]; w.ang[p + 2] *= .5;
   }
-  const k = 1 - DRAG * STEP, nx = nor[p], ny = nor[p + 1], nz = nor[p + 2];
-  lin[p] *= k; lin[p + 1] *= k;
-  // Its spin as a wheel, which is what keeps it up, dies away. The rest of its turning is it falling over: never a flip, but never stuck on its edge.
-  const n = (ang[p] * nx + ang[p + 1] * ny + ang[p + 2] * nz), tip = [ang[p] - n * nx, ang[p + 1] - n * ny, ang[p + 2] - n * nz], fast = Math.hypot(...tip);
-  const hold = fast > TIP ? TIP / fast : 1;
-  for (let a = 0; a < 3; a++) ang[p + a] = tip[a] * hold + n * k * nor[p + a];
-  if (Math.abs(nz) < .8 && fast < 1) { const side = out.side; ang[p] += side[0]; ang[p + 1] += side[1]; }
+  out.into = w.lin[p + 1]; out.roll = [w.ang[p], w.ang[p + 1]];
 }
 
 /** Has coin i fallen over and come to rest, for the first time since it came in? This is the moment that counts for the lit spot. It may rest tilted on others. */

@@ -83,8 +83,3 @@ body { padding: 0; position: fixed; inset: 0; }
 .sl-key div { display: flex; align-items: center; gap: 8px; }
 .sl-key canvas { flex: none; }
 .snakes .lp-dialog p, .sl-key { text-align: left; }
-/* The trial page's choice of how coins roll off the rails. */
-.sl-try { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #06281c; border: 2px solid #ffd23f; }
-.sl-try button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: #fff; font: 800 15px system-ui; white-space: nowrap; touch-action: manipulation; }
-.sl-try button[aria-pressed=true] { background: #ffe14d; color: #06281c; }
-.sl-try ~ .tf-note, .snakes:has(.sl-try) .tf-note { bottom: calc(76px + env(safe-area-inset-bottom)); }
