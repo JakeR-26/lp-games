@@ -23,7 +23,7 @@ const nothing = () => {
 };
 
 const STANDINS = {
-  'js/view.js': `export const createView = () => ({ resize() {}, toScreen: () => [0, 0], slotAt: () => -1, aim: () => 0, draw() {}, jackpot() {} });`,
+  'js/view.js': `export const createView = () => ({ resize() {}, toScreen: () => [0, 0], slotAt: () => -1, aim: () => 0, draw() {}, jackpot() {}, parts: globalThis.nothing() });`,
   'js/printer.js': `export const createPrinter = (paper, goal, { onCount }) => ({ el: globalThis.nothing(), place() {}, print(n) { onCount(n); }, step() {}, stop() {}, waiting: 0, busy: false });`,
   'js/fireworks.js': `export const createFireworks = () => ({ resize() {}, launch() {}, step() {} });`,
 };

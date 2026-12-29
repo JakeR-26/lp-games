@@ -35,3 +35,26 @@ for (const [name, p] of Object.entries(PLAYERS)) {
   const games = Array.from({ length: 20 }, () => play(p)), mean = f => games.reduce((n, g) => n + f(g), 0) / games.length;
   console.log(`${name}: first after ${mean(g => g[0] * 60).toFixed(0)}s; owned after ${[5, 10, 30, 60, 120, 300, 600].map(m => `${m}m ${Math.round(mean(g => g.filter(t => t <= m).length))}`).join(', ')}; longest wait ${mean(g => Math.max(...g.map((t, i) => t - (g[i - 1] ?? 0)))).toFixed(0)}m; everything ${mean(g => g.at(-1) / 60).toFixed(1)}h`);
 }
+
+// Snakes and Ladders at an easy pace, with the board's own rules. A roll about every 15.7 coins, and what the pile gives, were measured with play.js.
+const { takeTurn, JACKPOT: FIRST } = await import('../../pusher/js/snakes-rules.js');
+const a = 1.05, ROLL = 1 / 15.7, PILE = .47, waits = [], owned = [];
+let earned = 0, played = 0;
+for (let k = 0; k < 20; k++) {
+  const left = [...PRICES], at = [], g = { square: 1, jackpot: FIRST, double: false }, want = () => left.splice(Math.random() * Math.min(6, left.length) | 0, 1)[0];
+  let have = 0, coins = 0, last = 0, goal = want();
+  while (goal) {
+    coins++;
+    if (Math.random() < ROLL) {
+      const t = takeTurn(g, 1 + Math.floor(Math.random() * 6)), n = t.won || (t.kind === 'tickets' ? t.n : 0);
+      if (t.won) { waits.push((coins - last) / a / 60); last = coins; }
+      have += n; earned += n;
+    }
+    if (Math.random() < PILE / 25) { have += 25; earned += 25; }
+    while (goal && have >= goal) { have -= goal; at.push(coins / a / 60); goal = want(); }
+  }
+  played += coins; owned.push(at);
+}
+waits.sort((x, y) => x - y);
+const mean = f => owned.reduce((n, g) => n + f(g), 0) / owned.length;
+console.log(`Snakes and Ladders, easy pace: ${(earned / played * 100).toFixed(0)} tickets per 100 coins; a jackpot every ${(waits.reduce((x, y) => x + y) / waits.length).toFixed(1)}m, nine in ten within ${waits[waits.length * .9 | 0].toFixed(0)}m; owned after ${[5, 10, 30, 60, 120, 300].map(m => `${m}m ${Math.round(mean(g => g.filter(t => t <= m).length))}`).join(', ')}; everything ${mean(g => g.at(-1) / 60).toFixed(1)}h`);

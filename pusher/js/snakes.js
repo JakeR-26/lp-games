@@ -18,8 +18,8 @@ import { unlockAudio, clink, win, chime, bang, count, tick as click, tune, showe
 import { createFireworks } from './fireworks.js';
 
 // More rules to change. The board's own are at the top of snakes-rules.js.
-const PRIZES = 4, NEXT = 10;               // how many prizes lie in the pile, and how many coins are played before a missing one is replaced
-const CHIP_EVERY = 4;                      // one prize in this many is a free roll chip
+const PRIZES = 7, NEXT = 5;                // how many prizes lie in the pile, and how many coins are played before a missing one is replaced
+const CHIP_EVERY = 6;                      // one prize in this many is a free roll chip
 const THIN = 380;                          // when fewer coins than this are left in the machine it showers more in
 
 const KEY = 'snakes', BED = 1, START = 100, TOP_UP = 50, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12, LATE_S = 4;
