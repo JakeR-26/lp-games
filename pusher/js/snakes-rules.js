@@ -1,14 +1,15 @@
 // The board of the Snakes and Ladders machine and what happens on it. No drawing and no physics, so it can be tried out on its own.
 
 // The rules to change first.
-export const JACKPOT = 1500;                     // what the jackpot starts at
+export const JACKPOT = 1200;                     // what the jackpot starts at
 export const SPOT = { r: 1.55, reach: 8.2, y: 18.4, seconds: 7 };   // the lit spot: its size, how far it slides each way, where on the top tray, and how long there and back takes
 export const SHOWER = 40;                        // coins in a coin shower square
 
 /** Where each ladder and snake takes you: up for a ladder, down for a snake. */
 export const JUMPS = { 3: 39, 15: 37, 30: 70, 40: 81, 43: 63, 54: 89, 57: 76, 71: 91, 29: 9, 33: 8, 46: 27, 69: 32, 79: 59, 94: 55, 97: 78 };
 const kinds = {
-  tickets: { 2: 2, 5: 3, 7: 5, 11: 4, 14: 5, 17: 8, 20: 6, 23: 10, 26: 5, 35: 12, 42: 8, 45: 15, 48: 10, 53: 20, 56: 12, 65: 15, 67: 10, 75: 20, 77: 12, 83: 15, 85: 25, 87: 10, 92: 20, 95: 12, 99: 30 },
+  tickets: { 2: 3, 5: 5, 7: 6, 11: 6, 12: 4, 14: 8, 17: 10, 20: 8, 22: 6, 23: 12, 26: 8, 28: 10, 35: 15, 41: 8, 42: 10, 45: 18, 48: 12, 49: 8, 53: 25, 56: 15, 58: 10, 62: 12,
+    65: 20, 67: 12, 73: 15, 75: 25, 77: 15, 80: 12, 83: 20, 85: 30, 87: 15, 90: 15, 92: 25, 95: 20, 99: 30 },
   jackpot: { 10: 50, 19: 50, 36: 100, 44: 50, 64: 100, 82: 100, 86: 200, 96: 200 },
   again: { 4: 1, 24: 1, 38: 1, 66: 1, 84: 1 },   // another roll straight away
   shower: { 6: 1, 34: 1, 74: 1 },                // more 2ps rain onto the pile
