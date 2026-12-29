@@ -12,9 +12,9 @@ export const SNAKES = {
   // Up the backboard: the dice display, the game board and the sign.
   boardW: 12.4, dice: [1.3, 6], board: [6.1, 23.9], sign: [24.1, 28.6],
   drum: TRIAL, ...(TRIAL && { base: 2.2, dice: [3.8, 8], board: [8.1, 24], sign: [24.2, 28.6] }),      // the words are a little higher, clear of coins leaning on the backboard
-  // Coins roll through a window at the end of each channel, so all of them come down on the shelf. The gap under the screen's edge lets the shelf carry out only two or three layers.
+  // Coins roll through a window at the end of each channel, so all of them come down on the shelf. The gap under the screen's edge lets the shelf carry out only two or three layers. Nearer the backboard with a smaller gap, more coins bunch up behind it and the windows are blocked more often.
   // y: just behind where the shelf's front edge gets to. lo and hi: its bottom and top. lean: how far back. x, w, from, to: each window's middle, half its width, and its bottom and top.
-  ...(TRIAL && { screen: { y: 16.3, lo: M.shelfZ + .5, hi: 5.4, x: 6.6, w: 1, from: 2.6, to: 5.25, lean: 25 * Math.PI / 180 } }),
+  ...(TRIAL && { screen: { y: 16.7, lo: M.shelfZ + .75, hi: 5.4, x: 6.38, w: 1, from: 2.6, to: 5.25, lean: 25 * Math.PI / 180 } }),
   ...(TRIAL && { frontY: 6.4, trayZ: -6.1, slide: { y: 2.2, z: -.7, drop: 3.4, w: 5.2, rise: 3.6 }, tapPad: 18 }),        // how far out and how far down the tray goes, and the metal that funnels coins into it. From the back it comes y out and drops this far from z; from the sides it comes in to w and drops rise
 };
 /** A place on the backboard: up it, and out from it. */
@@ -27,6 +27,8 @@ const bothSides = p => [p, [p[1], p[0], p[3], p[2]].map(([x, y, z]) => [-x, y, z
 SNAKES.plates = bothSides(plate);
 /** The top of the front of the machine, in front of the tray: its back and front edge, away and up. */
 export const APRON = [[-SNAKES.frontY, -4.6], [-SNAKES.frontY - 1.5, -5.4]];
+/** On the metal either side of the tray, near the front: the collect button, and the display of what is in the tray. Corners from the front left, going round. */
+export const TILL = SNAKES.slide && [-1, 1].map(s => { const { w, rise, y, z, drop } = SNAKES.slide, G = SNAKES.halfW + SNAKES.gutterW, at = (x, away) => [x, away, z - drop + (Math.abs(x) - w) * rise / (G - w) + .1], [a, b] = s < 0 ? [-12.3, -6.8] : [6.8, 12.3]; return [at(a, -6), at(b, -6), at(b, -3.5), at(a, -3.5)]; });
 // What has to fit on the screen, and what the picture's top is.
 const top = onBack(SNAKES.sign[1] + 1.5, .7);
 SNAKES.top = { high: [top.y, top.z] };
@@ -36,7 +38,7 @@ SNAKES.frame = { points: [[15.5, 5, 6], [14.2, top.y, top.z], [0, top.y, top.z],
 // Coins on the way down a channel are not in the physics: they roll along a set path one behind another, so nothing can jam.
 // Each is one straight line from the slot to its mouth over the back of the shelf, pointing in a little towards the middle.
 // It ends near the front of the shelf's travel, so where the shelf is when a coin comes out decides how far the coin gets.
-const FROM = { x: 13.1, y: 5.6, z: 4.7 }, MOUTH = TRIAL ? { x: 7.28, y: 16.2, z: 3.3 } : { x: 8.6, y: 13.8, z: 3.3 };        // the channel's floor at each end, on the right. With the screen it carries on along the same line, up to the window
+const FROM = { x: 13.1, y: 5.6, z: 4.7 }, MOUTH = TRIAL ? { x: 7.06, y: 16.6, z: 3.3 } : { x: 8.6, y: 13.8, z: 3.3 };        // the channel's floor at each end, on the right. With the screen it carries on along the same line, up to the window
 const HEAD = Math.atan2(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
 export const PATH = Math.hypot(MOUTH.y - FROM.y, FROM.x - MOUTH.x);
 const drop = d => MOUTH.z + (FROM.z - MOUTH.z) * Math.max(0, 1 - d / PATH) ** 1.25;     // levelling out at the end

@@ -322,7 +322,7 @@ static void machine(int a, int jolt) {
       // With a tray in front, what falls down the sides is kept out of it.
       if (M.trayZ < 0 && c.z < 0 && mag(c.y) < reach) { const float t = c.y < 0 ? -1 : 1; plane(a, FENCE, (P){ 0, t, 0 }, .05f, 0, M.mu); }
     }
-    if (M.trayZ < 0 && c.y < reach && c.z < M.trayZ + reach) plane(a, TRAY, (P){ 0, 0, 1 }, M.trayZ, 0, M.muBed);
+    if (M.trayZ < 0 && c.y < 0 && c.z < M.trayZ + reach) plane(a, TRAY, (P){ 0, 0, 1 }, M.trayZ, 0, M.muBed);
     // Sloping metal under the edge and from both sides: coins slide down it into the tray in the middle
     if (M.trayZ < 0 && c.y < reach && c.z < M.slideZ + reach) {
       plane(a, SLIDE, (P){ 0, -M.slideS, M.slideC }, M.slideZ * M.slideC, 0, M.muBoard);

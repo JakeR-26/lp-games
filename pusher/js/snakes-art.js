@@ -229,6 +229,21 @@ export function displayArt(left, right) {
   return shown;
 }
 
+// ---- beside the drop tray: the collect button on the left, and what is in the tray on the right ----
+let beside = null;
+export function tillArt(text, some) {
+  beside ??= canvas(1024, 224);
+  const g = beside.getContext('2d'), H = 224;
+  g.fillStyle = '#5c0014'; g.fillRect(0, 0, 512, H);
+  slab(g, 10, 10, 492, H - 20, 34); g.fillStyle = some ? fade(g, 0, 10, 0, H, '#fff2a0', '#ffd23f', '#ff9f1f') : fade(g, 0, 10, 0, H, '#b9a566', '#8a7434', '#6f5a22'); g.fill();
+  g.globalAlpha = some ? .5 : .2; g.fillStyle = '#fff'; slab(g, 30, 22, 452, 58, 24); g.fill(); g.globalAlpha = 1;
+  fat(g, 'COLLECT', 256, 118, 104, some ? '#fff' : '#d8cfae', some ? '#8d0826' : '#4a3a12', 22, 440);
+  g.fillStyle = '#ffd23f'; g.fillRect(512, 0, 512, H); slab(g, 524, 12, 488, H - 24, 26); g.fillStyle = '#140306'; g.fill();
+  g.fillStyle = 'rgb(255 120 60 / .10)'; for (let y = 20; y < H - 16; y += 11) for (let x = 532; x < 1004; x += 11) g.fillRect(x, y, 5, 5);
+  g.font = `900 150px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#ff7a1a'; g.shadowBlur = some ? 26 : 0; g.fillStyle = some ? '#ffe14d' : '#7a4a22'; g.fillText(text, 768, 120, 450); g.shadowBlur = 0;
+  return beside;
+}
+
 // ---- the faces of the dice, the free roll chip and the ticket bundles ----
 const T = 1024, on = (x, y, w, h) => [x / T, y / T, w / T, h / T];
 const DRUM_AT = 450;

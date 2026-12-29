@@ -5,7 +5,7 @@ import { h, dialog, reducedMotion } from '../../shared/ui.js';
 import { load, save, update, settings, buzz } from '../../shared/store.js';
 import * as wallet from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
-import { SNAKES, TRIAL, APRON, putIn, rollOn, rolling, blocked, leave, settle, landed, onSpot } from './snakes-machine.js';
+import { SNAKES, TRIAL, APRON, TILL, putIn, rollOn, rolling, blocked, leave, settle, landed, onSpot } from './snakes-machine.js';
 import { BOOST, JACKPOT, TRIAL_JACKPOT, SPOT, PUSH, SHOWER, cellOf, takeTurn, rollDice, spotAt } from './snakes-rules.js';
 import { createView } from './view.js';
 import { visitChange } from './purse.js';
@@ -18,6 +18,7 @@ import { BEDS } from './snakes-start.js';
 import { unlockAudio, clink, win, chime, bang, count, tick as click, tune, shower as fanfare } from './sound.js';
 import { createFireworks } from './fireworks.js';
 
+const VERSION = 's1';                      // shown with an error, to tell which copy of the page it came from
 // More rules to change. The board's own are at the top of snakes-rules.js.
 const PRIZES = 4, NEXT = 10;               // how many prizes lie in the pile, and how many coins are played before a missing one is replaced
 const CHIP_EVERY = 6;                      // one prize in this many is a free roll chip
@@ -26,15 +27,16 @@ const THIN = 250;                          // when fewer coins than this are lef
 const KEY = 'snakes', BED = 2, START = 100, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12, LATE_S = 4;
 // On the trial page nothing is saved or won.
 let play = 0;
-const FULL = 70;                           // the most 2ps lying in the drop tray. More are still counted, but the ones at the bottom are taken out of sight
+const FULL = 40;                           // the most 2ps lying in the drop tray. More are still counted, but the ones at the bottom are taken out of sight
 const boost = BOOST[+TRIAL];                // the name of the squares that make the jackpot bigger
 const POT = TRIAL ? TRIAL_JACKPOT : JACKPOT;   // what the jackpot starts at
 const { tickets, addTickets } = TRIAL ? { tickets: () => play, addTickets: n => { play += n; } } : wallet;
 const root = document.getElementById('app');
-const stage = h('canvas', { class: 'tf-stage', tabindex: 0, role: 'application', 'aria-label': 'Coin pusher with a snakes and ladders board. Press 1 or 2 to put a coin in the left or right slot.' });
+let stage = h('canvas', { class: 'tf-stage', tabindex: 0, role: 'application', 'aria-label': 'Coin pusher with a snakes and ladders board. Press 1 or 2 to put a coin in the left or right slot.' });
 const money = h('b'), won = h('b');
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const pot = h('button', { class: 'tf-pot tf-purse', type: 'button', onclick: change }, money);
+const tally = () => { won.textContent = total(); stubs.classList.toggle('long', won.textContent.length > 4); };      // smaller figures, so that the bar still fits a phone
 const stubs = h('div', { class: 'tf-pot tf-tickets', role: 'status' }, h('i', { html: icon('<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4zM14 6v12"/>') }), won);
 const printer = createPrinter(ticketPaper(), stubs, { onCount: n => { owing = Math.max(0, owing - n); paint(); if (!party) click(); }, onTorn: () => tune([1047, 1568], .05, .1) });
 const back = h('a', { class: 'lp-icon-btn', href: './', 'aria-label': 'Menu', html: icon('<path d="m15 5-7 7 7 7"/>') });
@@ -47,6 +49,8 @@ const pops = h('div', { class: 'pg-pops', 'aria-hidden': 'true' });
 root.append(stage, printer.el, pops, bar, note, sky, prize);
 // The drop tray is a button: it lies over the tray itself, with nothing to see but the tray.
 const collect = h('button', { class: 'sl-collect', type: 'button', onclick: empty });
+let pressed = false;
+for (const [type, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['pointerleave', false]]) collect.addEventListener(type, () => { pressed = on; });
 const safe = h('div', { class: 'sl-safe' });               // as tall as the part of the screen a phone keeps for itself at the bottom
 if (TRIAL) root.append(collect, safe);
 
@@ -162,11 +166,11 @@ function show(big, small) {
 // ---- throwing the dice ----
 /** Another throw is owed. They are shown one after another. */
 function addRoll() { state.waiting++; dirty = true; }
-let read = '';
+let read = '', till = '';
 /** The words each side of the dice. */
 function words(right = null, square = state.square) {
   const more = state.waiting ? ['ROLLS WAITING', state.waiting] : null;
-  const l = ['SQUARE', square], r = right ?? (push.shown > 2 ? ['THIS PUSH', push.shown, push.shown >= PUSH.roll ? '#ff7a80' : undefined] : null) ?? more ?? (state.double ? ['NEXT TICKETS', 'x2', '#d59bff'] : ['TO GO', 100 - square]);
+  const l = ['SQUARE', square], r = right ?? (push.shown > 2 ? ['THIS PUSH', push.shown, push.shown >= PUSH.roll ? '#ff7a80' : undefined] : null) ?? (TRIAL && !state.pot && state.tray ? ['2ps IN TRAY', 'COLLECT'] : null) ?? more ?? (state.double ? ['NEXT TICKETS', 'x2', '#d59bff'] : ['TO GO', 100 - square]);
   const now = l + '|' + r;
   if (now !== read) { read = now; view.parts.say(l, r); }
 }
@@ -250,7 +254,7 @@ function celebrating(dt) {
     p.tick = p.time + TICK_S;
     p.left = Math.max(0, p.amount - Math.ceil(p.amount * Math.min(1, (p.time - WAIT_S + TICK_S) / COUNT_S)));
     view.jackpot(p.left); count(1 - p.left / p.amount);
-    p.sum.textContent = `${p.amount - p.left} tickets`; won.textContent = total();
+    p.sum.textContent = `${p.amount - p.left} tickets`; tally();
     if (!p.left) {
       p.done = p.time + HOLD_S; chime(2); rain(60); bump(stubs); p.sum.parentNode.classList.add('full');
       if (!reducedMotion()) for (let i = 0; i < 5; i++) fireworks.launch(bang);
@@ -269,15 +273,15 @@ const money2 = n => n < 50 ? `${n * 2}p` : `\u00a3${(n * 2 / 100).toFixed(2)}`;
 function paint() {
   money.textContent = `\u00a3${(state.pot * 2 / 100).toFixed(2)}`;
   pot.setAttribute('aria-label', `${state.pot} 2ps. Get more from the change machine`); pot.classList.toggle('none', !state.pot);
-  won.textContent = total();
+  tally();
   stubs.setAttribute('aria-label', `${tickets()} tickets`);
   collect.setAttribute('aria-label', state.tray ? `Collect ${money2(state.tray)} from the drop tray` : 'Drop tray, empty'); collect.disabled = !state.tray;
-  const say = resting ? 'rest' : !state.pot ? state.tray ? 'collect' : 'empty' : state.dropped < 3 ? 'how' : TRIAL && !state.emptied && state.tray >= 20 ? 'collect' : null;
+  if (TRIAL) { const key = `${state.tray}`; if (key !== till) { till = key; view.parts.till(`\u00a3${(state.tray * 2 / 100).toFixed(2)}`, !!state.tray); } if (!go && !party) words(); }
+  const say = resting ? 'rest' : !state.pot ? state.tray ? null : 'empty' : state.dropped < 3 ? 'how' : null;
   if (say === said) return;
   said = say; note.hidden = !say;
   if (say === 'how') note.replaceChildren(h('p', {}, TRIAL ? `Tap a slot. Push off ${PUSH.roll} to roll!` : 'Tap a slot. Land a 2p on the light!'));
   if (say === 'rest') note.replaceChildren(h('p', {}, 'Tap to start the machine again'));
-  if (say === 'collect') note.replaceChildren(h('p', {}, 'Tap the tray to collect your 2ps'));
   if (say === 'empty') note.replaceChildren(h('button', { class: 'lp-btn primary tf-broke', type: 'button', onclick: change }, 'Get more 2ps'));
 }
 
@@ -336,7 +340,7 @@ function empty() {
   });
   for (const i of inTray) world.pos[i * 4 + 2] = -40;
   pop([0, -SNAKES.frontY, SNAKES.trayZ + 2], `+${money2(n)}`);
-  inTray.length = 0; state.tray = 0; state.emptied = true; state.pot += n; dirty = true;
+  inTray.length = 0; state.tray = 0; state.pot += n; dirty = true;
   buzz([20, 30, 20, 30, 40]); fanfare(); paint(); bump(pot); keep();
 }
 function hitSpot(i) {
@@ -372,11 +376,12 @@ async function openMenu() {
 }
 
 let clock = 0;                          // runs the lights: faster while the jackpot pays
-const scene = { time: 0, pace: 4 / 3, toys: [], glow: -1, dice, lamps: [], spot: null, push: 0 };
+const scene = { time: 0, pace: 4 / 3, toys: [], glow: -1, dice, lamps: [], spot: null, push: 0, press: 0, call: 0 };
 const extra = [];                       // coins to draw that the physics does not have
 function draw() {
   const t = reducedMotion() ? 0 : clock, lamps = [];
   scene.time = t; scene.glow = picked; scene.dice = dice;
+  scene.press = pressed && state.tray ? 1 : 0; scene.call = !state.tray ? 0 : state.pot ? .45 : .5 + .5 * Math.sin(t * 7);
   scene.toys = [...toys].map(([i, x]) => [i, x.chip ? 0 : 1 + x.bundle]);
   scene.spot = TRIAL ? [0, 0, 1, 0] : [spotAt(world.time), SPOT.y, SPOT.r * (1 + flash * .5), 1.7 + .3 * Math.sin(t * 5) + flash * 4];
   if (party) for (let k = 0; k < 25; k++) { const n = (Math.floor(party.time * 24) + k * 4) % 100 + 1; lamps.push([n, ...[[1, .3, .3], [1, .85, .2], [.3, 1, .5], [.3, .7, 1]][k % 4], .75]); }
@@ -395,11 +400,11 @@ function fit() {
   // The printer goes on the front of the cabinet, on the right, under the slot.
   const p = SNAKES.plates[1], [, low] = view.toScreen(p[0]), wide = Math.max(40, Math.min(60, innerWidth * .105)), [x] = view.toScreen([M.halfW + 2.2, -1, 1.7]);
   if (TRIAL) {
-    const { w, y } = SNAKES.slide, [l, top] = view.toScreen([-w - 2, -y * .5, -2.4]), [r, low] = view.toScreen([w + 2, ...APRON[0]]);
+    const { w } = SNAKES.slide, [l, top] = view.toScreen(TILL[0][3]), [r] = view.toScreen([w, -SNAKES.frontY, -4.6]), [, low] = view.toScreen([0, ...APRON[1]]);
     collect.style.cssText = `left:${l}px;top:${top}px;width:${r - l}px;height:${low - top}px`;
-    // A tip goes under the machine if there is room, or else just above the tray.
+    // A tip goes under the machine if there is room, or else over the middle of the board, well away from the coins.
     const under = innerHeight - safe.offsetHeight - view.toScreen([0, ...APRON[1]])[1];
-    note.style.setProperty('--tip', `${under > 66 ? 8 + safe.offsetHeight : innerHeight - view.toScreen([0, -.2, SNAKES.slide.z])[1] - 26}px`);
+    note.style.setProperty('--tip', `${under > 66 ? 8 + safe.offsetHeight : innerHeight - view.toScreen([0, SNAKES.back + 13 * Math.sin(SNAKES.lean), SNAKES.lipZ + 13 * Math.cos(SNAKES.lean)])[1]}px`);
   }
   printer.place(Math.min(x, innerWidth - wide - 7), low + 30, wide, innerHeight - low - 30);
 }
@@ -475,9 +480,17 @@ function begin() {
   if (new URLSearchParams(location.search).has('debug')) window.tf = { get world() { return world; }, get dice() { return dice; }, get state() { return state; }, get go() { return go; }, get party() { return party; }, view, stop, run, insert, step, draw, addRoll, toys, above, rollers, playTurn, throwDice, stock, printer, inTray, empty, showPush, get push() { return push; } };
 }
 
-const sorry = text => root.replaceChildren(h('p', { class: 'tf-message' }, text));
-try { view = createView(stage, SNAKES, CABINET); } catch (e) { console.error(e); }
-if (!view) sorry('This phone or browser can\u2019t draw the machine. Updating it may help.');
+const sorry = (text, code) => root.replaceChildren(h('div', { class: 'tf-message' }, h('p', {}, text), h('button', { class: 'lp-btn primary', type: 'button', onclick: () => location.reload() }, 'Try again'), code && h('p', { class: 'tf-code' }, code)));
+// A phone short of memory may refuse the first time and not the next, so try again, and then with a lighter picture.
+const faults = [];
+for (const [wait, light] of [[0, false], [400, false], [900, true]]) {
+  if (wait) {
+    await new Promise(done => setTimeout(done, wait));
+    const next = stage.cloneNode(); stage.width = stage.height = 0; stage.replaceWith(next); stage = next;      // a canvas that has failed once stays that way
+  }
+  try { view = createView(stage, SNAKES, CABINET, { light, tidy: true }); break; } catch (e) { console.error(e); faults.push(`${e.name === 'Error' ? '' : `${e.name}: `}${e.message}`.trim().slice(0, 180)); }
+}
+if (!view) sorry('The machine couldn\u2019t be drawn. Close your browser fully, then open it and come back.', `Code ${VERSION}: ${[...new Set(faults)].join(' / ')}`);
 else {
   try { physics = await loadPhysics(new URL('physics.wasm', import.meta.url)); } catch (e) { console.error(e); }
   if (physics) begin(); else sorry('The machine didn\u2019t load. Check your connection and try again. An older phone may need updating.');

@@ -1,8 +1,8 @@
 // The Snakes and Ladders cabinet: its shapes, and which picture goes on each. view.js draws it, with the dice and the lit squares drawn from here.
 import { mesher, norm, cross } from './view.js';
 import { METAL, LIT, CLEAR, GLOSS, NEON, PRINT, BACKDROP, LAMP, dome, halo, disc, bundles } from './kit.js';
-import { SNAKES, PATH, APRON, along, onBack } from './snakes-machine.js';
-import { PART, TOY, LAMPS, HALF_SQUARE, squareAt, tileAt, boardArt, signArt, displayArt, toyArt } from './snakes-art.js';
+import { SNAKES, PATH, APRON, TILL, along, onBack } from './snakes-machine.js';
+import { PART, TOY, LAMPS, HALF_SQUARE, squareAt, tileAt, boardArt, signArt, displayArt, tillArt, toyArt } from './snakes-art.js';
 
 const GREEN = [.004, .155, .065], DEEP = [.004, .06, .032], NIGHT = [.004, .025, .015], GOLD = [1, .62, .12], STEEL = [.26, .36, .33], RED = [.62, .02, .04], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
 export const CHIP = { r: 1.7, h: .2 };               // the free roll chip, as the physics sees it
@@ -225,19 +225,38 @@ function setup({ gl, M, make, texture }) {
     }
   }
   const clear = make(c.v);
+  // The collect button and the display beside the tray, each in a metal frame. The button sinks when it is pressed.
+  const up = (p, z) => [p[0], p[1], p[2] + z], grow = (q, d) => q.map((p, i) => { const k = [[-1, -1], [1, -1], [1, 1], [-1, 1]][i], t = TILL[p[0] < 0 ? 0 : 1], slope = (t[1][2] - t[0][2]) / (t[1][0] - t[0][0]); return [p[0] + k[0] * d, p[1] + k[1] * d, p[2] + k[0] * d * slope]; });
+  const block = (m, q, low, high, colour, kind) => { for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; m.quad(up(a, low), up(b, low), up(b, high), up(a, high), colour, kind); } };
+  const frame = mesher(), button = mesher(), screen = mesher(), beam = mesher();
+  if (TILL) {
+    for (const q of TILL) { const o = grow(q, .28), n = grow(q, .02); block(frame, o, -.1, .3, [.5, .53, .6], METAL); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; frame.quad(up(o[i], .3), up(o[j], .3), up(n[j], .3), up(n[i], .3), [.9, .92, .98], METAL); } frame.quad(...q.map(p => up(p, 0)), [.02, .02, .025], GLOSS); }
+    const b = grow(TILL[0], -.14); block(button, b, 0, .62, [.45, .015, .03], GLOSS); button.quad(...b.map(p => up(p, .62)), NONE, LIT, [0, 0, .5, 1]);
+    screen.quad(...TILL[1].map(p => up(p, .12)), NONE, LIT, [.5, 0, .5, 1]);
+    const c = b.reduce((s, p) => s.map((v, i) => v + p[i] / 4), [0, 0, .8]); halo(beam.quad, c, [1, 0, -.4615], [0, 1, 0], 4.2, -1);
+  }
+  const [frames, knob, readout, shineOn] = [frame, button, screen, beam].map(m => make(m.v));
   const blank = displayArt(['', ''], ['', '']);
   texture(5, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, blank));
+  if (TILL) texture(6, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, tillArt('\u00a30.00', false)));
   // The drum stands out from the backboard towards the player's eye, so it is seen in the middle of its window.
   const inFront = (c, eye) => { const y = eye[1] - c.y, z = eye[2] - c.z, k = 1 / (z * Math.sin(M.lean) - y * Math.cos(M.lean)); return { y: c.y + y * k, z: c.z + z * k }; };
   const draw = (m, from = 0, n = m.n) => { gl.bindVertexArray(m.a); gl.drawArrays(gl.TRIANGLES, from, n); };
   return {
     /** Put words on the display each side of the dice. */
     say(left, right) { gl.activeTexture(gl.TEXTURE5); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, displayArt(left, right)); gl.generateMipmap(gl.TEXTURE_2D); },
+    /** Show what is in the tray, and whether there is anything to collect. */
+    till(text, some) { gl.activeTexture(gl.TEXTURE6); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, tillArt(text, some)); gl.generateMipmap(gl.TEXTURE_2D); },
     solid(b, seen, show, eye) {
       const { q, up } = drum ? {} : lie(show.dice.n, show.dice.since, show.time), p = drum ? inFront(onBack(at), eye) : onBack(at + .3, 1.7 + up);
       if (seen) gl.uniform1i(b.u.uArt, 4);
       gl.uniform3f(b.u.uAt, 0, p.y, p.z); gl.uniform4f(b.u.uTurn, ...q ?? turned(show.dice.n, show.dice.since, p, eye)); draw(drum ?? die);
       if (drum) { gl.uniform4f(b.u.uTurn, 0, 0, 0, 0); draw(domes); }
+      if (TILL) {
+        if (seen) gl.uniform1i(b.u.uArt, 6);
+        gl.uniform4f(b.u.uTurn, 0, 0, 0, 0); gl.uniform3f(b.u.uAt, 0, 0, 0); draw(frames); draw(readout);
+        gl.uniform3f(b.u.uAt, 0, 0, show.press ? -.4 : 0); draw(knob);
+      }
       if (seen) gl.uniform1i(b.u.uArt, 1);
       gl.uniform3f(b.u.uAt, 0, 0, 0); gl.uniform4f(b.u.uTurn, 0, 0, 0, 0);
       if (seen && one) { if (show.push) draw(on, 0, show.push * one); if (show.push < count.length) draw(dark, show.push * one, (count.length - show.push) * one); }
@@ -251,6 +270,7 @@ function setup({ gl, M, make, texture }) {
       gl.uniform3f(b.u.uAt, 0, 0, 0);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE); draw(lights);
       if (show.push) draw(shine, 0, show.push * 6);
+      if (show.call > .5) draw(shineOn);
       if (show.glow >= 0) for (let k = 0; k < 3; k++) draw(lights, (all.length + show.glow) * 6, 6);
     },
   };

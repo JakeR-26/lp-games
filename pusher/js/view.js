@@ -4,7 +4,7 @@ import { M as CLASSIC, HALF, MAX, onBoard } from './physics.js';
 import { coinTexture, machineArt, PART } from './art.js';
 
 const LIGHT = norm([-.34, -.42, 1]);
-const SHADOW = 2048, SPARE = 40;       // room for coins that are drawn but are not in the physics
+const SHADOW = 2048, SHADOW_LIGHT = 1024, SPARE = 40;       // room for coins that are drawn but are not in the physics
 export function norm(v) { const l = Math.hypot(...v); return v.map(x => x / l); }
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -161,7 +161,7 @@ precision mediump float; void main() {}`;
 function program(gl, vs, fs) {
   const p = gl.createProgram();
   for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-    const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x);
+    const x = gl.createShader(t); if (!x) throw new Error('webgl2 lost'); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x);
   }
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || gl.getShaderInfoLog(gl.getAttachedShaders(p)[1]) || 'shader');
@@ -276,10 +276,16 @@ function lightMatrix(M) {
   return m;
 }
 
-/** look is a cabinet with its own shapes, pictures and lights (see piggies-cabinet.js); without one it is the plain machine. */
-export function createView(canvas, M = CLASSIC, look = null) {
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
-  if (!gl) return null;
+/** Give back a picture's memory once the graphics chip has it. Safari only allows so much for all of them, and is slow to notice that one is finished with. */
+const drop = c => { c.width = c.height = 0; };
+/** Throws an error that says what went wrong if the machine cannot be drawn. light uses less memory: no smoothed edges, a smaller picture and softer shadows. tidy gives memory back as soon as it can. look is a cabinet with its own shapes, pictures and lights (see piggies-cabinet.js); without one it is the plain machine. */
+export function createView(canvas, M = CLASSIC, look = null, { light = false, tidy = false } = {}) {
+  let why = '';                           // what the browser says when it will not give us a drawing surface
+  canvas.addEventListener('webglcontextcreationerror', e => { why = e.statusMessage; }, { once: true });
+  const gl = canvas.getContext('webgl2', light ? { antialias: false, alpha: false } : { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  if (!gl) throw new Error(`no webgl2 ${why}`);
+  if (gl.isContextLost()) throw new Error('webgl2 lost at start');
+  const shadow = light ? SHADOW_LIGHT : SHADOW;
   const coin = program(gl, COIN_V, COIN_F), box = program(gl, BOX_V, BOX_F);
   const coinS = program(gl, COIN_V, NONE_F), boxS = program(gl, BOX_V, NONE_F);
   const F = 4, buffer = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
@@ -320,11 +326,12 @@ export function createView(canvas, M = CLASSIC, look = null) {
   const parts = own ? look.setup({ gl, M, make, texture }) : null;
   const face = coinTexture();
   texture(0, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, face.width, face.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, face.data));
-  texture(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, look ? look.art() : machineArt()));
-  if (look) for (const [unit, art] of [[3, look.signArt(0)], [4, look.toyArt()]]) texture(unit, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, art));
+  for (const [unit, art] of look ? [[1, look.art], [3, () => look.signArt(0)], [4, look.toyArt]] : [[1, machineArt]]) {
+    const c = art(); texture(unit, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c)); if (tidy) drop(c);
+  }
   gl.activeTexture(gl.TEXTURE2);
   const depth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depth);
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, shadow, shadow);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
     [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -343,11 +350,14 @@ export function createView(canvas, M = CLASSIC, look = null) {
   gl.useProgram(coin.p); gl.uniform1f(coin.u.uRich, look ? .45 : 0);      // brighter copper under all those lights
   gl.useProgram(box.p); gl.uniform1f(box.u.uFront, look ? -M.frontY - .1 : -1e3); gl.uniform1f(box.u.uPace, 0);
   gl.enable(gl.DEPTH_TEST);
+  if (gl.isContextLost()) throw new Error('webgl2 lost while loading');
+  // Give the memory back at once when the page goes: iPhones are slow to, and refuse new pages when it runs out.
+  if (tidy) addEventListener('pagehide', e => { if (!e.persisted) gl.getExtension('WEBGL_lose_context')?.loseContext(); });
 
   /** Fit the machine between the bars at the top and bottom of the screen. */
   function resize(padTop = 0, padBottom = 0) {
     rect = canvas.getBoundingClientRect();
-    const w = rect.width, h = rect.height, dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = rect.width, h = rect.height, dpr = Math.min(devicePixelRatio || 1, light ? 1.5 : 2);
     if (!w || !h) return;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     const k = Math.max(0, Math.min(1, (w / (h - padTop - padBottom) - .55) / .5));
@@ -425,7 +435,7 @@ export function createView(canvas, M = CLASSIC, look = null) {
     };
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, SHADOW, SHADOW); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, shadow, shadow); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     scene(coinS, boxS, toLight);
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -482,7 +492,8 @@ export function createView(canvas, M = CLASSIC, look = null) {
   }
   /** Show what the jackpot stands at. */
   function jackpot(n) {
-    gl.activeTexture(gl.TEXTURE3); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, look.signArt(n)); gl.generateMipmap(gl.TEXTURE_2D);
+    const c = look.signArt(n);
+    gl.activeTexture(gl.TEXTURE3); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); if (tidy) drop(c);
   }
   return { resize, aim, toScreen, slotAt, jackpot, draw, gl, parts };
 }
