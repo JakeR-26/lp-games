@@ -1,7 +1,7 @@
 // The Temple of Tickets board and what happens on it. No drawing and no physics, so it can be tried out on its own.
 
 // The rules to change first.
-export const JACKPOT = 500, CLIMB = 5;           // what the jackpot starts at, and how much every throw of the dice adds to it
+export const JACKPOT = 500, CLIMB = 20;          // what the jackpot starts at, and how much every throw of the dice adds to it
 export const PUSH = { roll: 8, twice: 20, gap: .6 };          // how many 2ps off the front in one push throw the dice, how many throw it again, and the longest wait between two of them, in seconds
 export const SKULLS = 4, GOBLETS = 3;            // skulls that open the temple wheel, and goblets on it that win the jackpot
 export const RAIN = 16;                          // coins that rain down as the temple opens
@@ -34,17 +34,16 @@ function openTemple(game, random) {
 
 /**
  * Move the light. game has square, skulls, goblets, jackpot and double, and is changed. Returns what happened, for showing:
- * { roll, from, path (squares passed one by one), skull (it landed on one, so another is lit), lost (a skull went out), kind, n, wheel (see openTemple, or null), won }
+ * { roll, from, path (squares passed one by one), skull (it landed on one, so another is lit), kind, n, wheel (see openTemple, or null), won }
  */
 export function takeTurn(game, roll, random = Math.random) {
   const from = game.square, path = Array.from({ length: roll }, (_, k) => (from + k + 1) % TRAIL.length);
-  const turn = { roll, from, path, skull: TRAIL[path.at(-1)] === 'skull', lost: false, kind: null, n: 0, doubled: false, wheel: null, won: 0 };
+  const turn = { roll, from, path, skull: TRAIL[path.at(-1)] === 'skull', kind: null, n: 0, doubled: false, wheel: null, won: 0 };
   game.jackpot += CLIMB; game.square = path.at(-1);
   const on = TRAIL[game.square];
   if (typeof on === 'number') { turn.kind = 'tickets'; turn.doubled = game.double; turn.n = on * (game.double ? 2 : 1); game.double = false; }
   else turn.kind = on;
   if (on === 'double') game.double = true;
-  if (on === 'start' && game.skulls) { game.skulls--; turn.lost = true; }
   if (turn.skull && ++game.skulls >= SKULLS) { game.skulls = 0; turn.wheel = openTemple(game, random); turn.won = turn.wheel.won; }
   return turn;
 }

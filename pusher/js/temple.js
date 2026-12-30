@@ -7,7 +7,7 @@ import { tickets, addTickets } from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
 import { APRON, TILL, TILL_SIZE, onPanel, putIn, rollOn, rolling, blocked, leave, settle, landed } from './snakes-machine.js';
 import { TEMPLE } from './temple-machine.js';
-import { JACKPOT, PUSH, AGAIN, RAIN, SKULLS, GOBLETS, TRAIL, WHEEL, takeTurn, rollDice } from './temple-rules.js';
+import { JACKPOT, CLIMB, PUSH, AGAIN, RAIN, SKULLS, GOBLETS, TRAIL, WHEEL, takeTurn, rollDice } from './temple-rules.js';
 import { createView } from './view.js';
 import { visitChange } from './purse.js';
 import { CHIP, SPIN_S, toGo } from './snakes-cabinet.js';
@@ -220,10 +220,7 @@ const EVENTS = {
   again: () => { show(`${AGAIN} free rolls!`, ''); tune([659, 880, 1175, 1568]); return ['FREE ROLLS', `+${AGAIN}`, '#8fe0ff']; },
   double: () => { show('x2', 'your next ticket square'); tune([523, 784, 1047, 1568], .09); return ['NEXT WIN', 'x2', '#ff9fd8']; },
   skull: () => null,
-  start: t => {
-    if (!t.lost) return ['SNAKE!', 'SAFE', '#8dff9a'];
-    inside.skulls = Math.max(0, inside.skulls - 1); show('Snake!', 'one skull goes out'); tune([880, 784, 698, 587, 523, 440, 392, 330], .09, .16); buzz([30, 40, 60]); return ['OH NO!', 'SNAKE', '#ff7a80'];
-  },
+  start: () => ['START', 'NO WIN'],
 };
 /** Show the turn a little further on: the light runs round the dice wheel, then steps round the trail, then the square does its thing, and the fourth skull opens the temple. */
 function playTurn(dt) {
@@ -397,7 +394,7 @@ async function openMenu() {
   }), name)), h('div', {}, picture(54, 38, g => goblet(g, 54, 40, 32)), 'On the wheel: three win the jackpot'));
   const choice = await dialog({
     title: 'Temple of Tickets',
-    body: h('div', {}, h('p', {}, `Put a 2p in either slot. If you push ${PUSH.roll} or more 2ps off the front together, the dice rolls and the light moves round the trail. A push of ${PUSH.twice} rolls it twice. You win what you land on, and every roll adds a little to the jackpot.`),
+    body: h('div', {}, h('p', {}, `Put a 2p in either slot. If you push ${PUSH.roll} or more 2ps off the front together, the dice rolls and the light moves round the trail. A push of ${PUSH.twice} rolls it twice. You win what you land on, and every roll adds ${CLIMB} to the jackpot.`),
       h('p', {}, `Light ${SKULLS} skulls to open the temple and spin its wheel. You keep every ticket it stops on until a snake ends it. Goblets stay lit for next time.`),
       key, h('p', {}, 'Push ticket bundles and free roll chips off the front to win them.'),
       line('Coins put in', state.dropped), line('Dice rolls', state.rolls), line('Temples opened', state.temples), line('Tickets won', state.tickets), line('Jackpots', state.jackpots)),
