@@ -4,14 +4,14 @@ import { METAL, LIT, CLEAR, GLOSS, NEON, PRINT, BACKDROP, LAMP, dome, halo, disc
 import { SNAKES, PATH, APRON, PANEL, TILL, TILL_SIZE, along, onBack, onPanel } from './snakes-machine.js';
 import { PART, TOY, LAMPS, HALF_SQUARE, squareAt, tileAt, newBoard, boardArt, signArt, displayArt, tillArt, toyArt } from './snakes-art.js';
 
-const GREEN = [.004, .155, .065], DEEP = [.004, .06, .032], NIGHT = [.004, .025, .015], GOLD = [1, .62, .12], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
+const PAINTWORK = { GREEN: [.004, .155, .065], DEEP: [.004, .06, .032], NIGHT: [.004, .025, .015], PART }, GOLD = [1, .62, .12], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
 export const CHIP = { r: 1.7, h: .2 };               // the free roll chip, as the physics sees it
-const FROM = 1.7;                                      // the start of a channel is hidden in the slot's box
+export const FROM = 1.7;                                      // the start of a channel is hidden in the slot's box
 const BW = SNAKES.boardW, RIM = .7, TOP = SNAKES.sign[1];
 const P = (x, s, off = 0) => { const p = onBack(s, off); return [x, p.y, p.z]; };
 
 /** The lights: up both sides of the backboard and along the top, then along the front. */
-function bulbs(M) {
+export function bulbs(M) {
   const list = [], n = norm([0, -Math.cos(M.lean), Math.sin(M.lean)]), X = BW + 1.15;
   const put = (x, s) => list.push({ at: P(x, s, RIM), n, r: .34 });
   for (let s = 1; s < TOP + .5; s += 1.5) put(-X, s);
@@ -22,7 +22,8 @@ function bulbs(M) {
 }
 /** A place on the clear cover this high up: away and up. */
 const sheetAt = (M, z) => [M.screen.y + (z - M.screen.lo) * Math.tan(M.screen.lean), z];
-function machine(M) {
+/** paint: another machine of the same shape gives its own colours (GREEN is the cabinet, whatever its colour) and the places in its own picture. */
+export function machine(M, { GREEN, DEEP, NIGHT, PART } = PAINTWORK) {
   const { v, quad, box } = mesher(), W = M.halfW, G = W + M.gutterW, F = -M.frontY, B = M.back, Y = M.rampY, Z = M.rampZ, O = G + 2.6, R = BW + 2.1;
   const DECK = [.30, .02, .025], RZ = APRON[0][1];
   quad([-W, Y, 0], [W, Y, 0], [W, B, 0], [-W, B, 0], DECK, METAL);
@@ -125,19 +126,19 @@ function machine(M) {
   quad([-160, 2, -81.4], [160, 2, -81.4], [160, 78, 66], [-160, 78, 66], NONE, BACKDROP);
   return v;
 }
-function shelf(M) {
+export function shelf(M, { PART } = PAINTWORK) {
   const { v, quad } = mesher(), W = M.halfW - .02, Z = M.shelfZ;
   quad([-W, 0, Z], [W, 0, Z], [W, 11, Z], [-W, 11, Z], [.42, .03, .035], METAL);
   quad([-W, 0, .03], [W, 0, .03], [W, 0, Z - .07], [-W, 0, Z - .07], NONE, PRINT, PART.shelf);
   quad([-W, -.01, Z - .09], [W, -.01, Z - .09], [W, -.01, Z], [-W, -.01, Z], GOLD, METAL);
   return v;
 }
-function sign(M) {
+export function sign(M) {
   const { v, quad } = mesher();
   quad(P(-BW, M.sign[0]), P(BW, M.sign[0]), P(BW, M.sign[1]), P(-BW, M.sign[1]), NONE, LIT, [0, 0, 1, 1]);
   return v;
 }
-function toys() {
+export function toys() {
   const m = mesher(), parts = [disc(m, TOY.chip, CHIP, GOLD), ...bundles(m)];
   return { v: m.v, parts };
 }
@@ -170,7 +171,7 @@ function drumMeshes() {
 /** How far round the drum is this long after being set off, on its way to showing n. Each number is a sixth of a turn on from the last, and n stops facing the player's eye, wherever the screen's shape puts that. */
 export const turned = (n, since, at, eye) => spin(1, 0, 0, Math.atan2(at.y - eye[1], eye[2] - at.z) + (n - 1) * H * 2 / 3 - toGo(since));
 /** The clear cover, put in mesh c. One sheet from side to side, with a window cut through it at the end of each channel. */
-function cover(M, c) {
+export function cover(M, c) {
   const { lo, hi, x, w, from, to } = M.screen, W = M.halfW, SHEET = [1, 0, 0], CUT = [2, .5, 0], p = (a, z, deep = 0) => { const [y] = sheetAt(M, z); return [a, y + deep, z]; };
   const sheet = (a, b, z, Z, look = SHEET, deep = 0) => c.quad(p(a, z, deep), p(b, z, deep), p(b, Z, deep), p(a, Z, deep), look, CLEAR);
   sheet(-W, W, lo, from); sheet(-W, W, to, hi); sheet(-W, -x - w, from, to); sheet(-x + w, x - w, from, to); sheet(x + w, W, from, to);
@@ -182,7 +183,7 @@ function cover(M, c) {
   }
 }
 /** Beside the tray: the collect button, a block of clear red plastic in a chrome ring that sinks when it is pressed, and the display in a frame like it. Gives the frames, the button, the display and the button's glow. */
-function beside() {
+export function beside() {
   const frame = mesher(), button = mesher(), screen = mesher(), beam = mesher();
   // Points round a rectangle with rounded corners, d outside the usual size, at this height
   const round = ([x, y], d, r, h) => { const [W, H] = TILL_SIZE, list = []; for (let c = 0; c < 4; c++) for (let k = 0; k <= 6; k++) { const a = (c + k / 6) * Math.PI / 2, sx = c === 0 || c === 3 ? 1 : -1, sy = c < 2 ? 1 : -1; list.push(onPanel(x + sx * (W + d - r) + r * Math.cos(a), y + sy * (H + d - r) + r * Math.sin(a), h)); } return list; };
@@ -273,4 +274,4 @@ function setup({ gl, M, make, texture }) {
     },
   };
 }
-export const CABINET = { machine, shelf, sign, toys, setup, art: boardArt, toyArt, signArt, signHeight: 0 };
+export const CABINET = { machine: M => machine(M), shelf: M => shelf(M), sign, toys, setup, art: boardArt, toyArt, signArt, signHeight: 0 };

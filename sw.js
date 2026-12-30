@@ -1,5 +1,5 @@
 // Made by tools/build-sw.js. Edit tools/sw-template.js instead.
-const CACHE = 'lp-games-' + '077ea2334d7f';
+const CACHE = 'lp-games-' + 'd615e24aec63';
 const FILES = [
  "flags/css/flags.css",
  "flags/data/flags.json",
@@ -197,10 +197,16 @@ const FILES = [
  "pusher/js/snakes.js",
  "pusher/js/sound.js",
  "pusher/js/start.js",
+ "pusher/js/temple-art.js",
+ "pusher/js/temple-cabinet.js",
+ "pusher/js/temple-machine.js",
+ "pusher/js/temple-rules.js",
+ "pusher/js/temple.js",
  "pusher/js/view.js",
  "pusher/machine.html",
  "pusher/piggies.html",
  "pusher/snakes.html",
+ "pusher/temple.html",
  "shared/backup.js",
  "shared/countries.js",
  "shared/country-picker.css",

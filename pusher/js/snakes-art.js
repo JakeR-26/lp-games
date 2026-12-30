@@ -57,9 +57,9 @@ function ladder(g, a, b) {
   lines(9, 'rgb(0 30 15 / .35)', 24, 20); lines(0, '#5e2c00', 26, 22); lines(0, '#ffb42e', 15, 11); lines(-3, '#ffe9a0', 4, 3);
   g.restore();
 }
-const SKINS = [['#ff5470', '#ffd23f', '#7a0a2a'], ['#8f5bff', '#ff9bf0', '#2e0c80'], ['#ff8a1f', '#ffe45c', '#7a2c00'], ['#26b6ff', '#c4f6ff', '#06407e'], ['#ff4fb4', '#ffe0f2', '#76084c'], ['#7ddc2a', '#f4ff8a', '#1f5c06'], ['#f23b2f', '#ffb199', '#6b0905']];
+export const SKINS = [['#ff5470', '#ffd23f', '#7a0a2a'], ['#8f5bff', '#ff9bf0', '#2e0c80'], ['#ff8a1f', '#ffe45c', '#7a2c00'], ['#26b6ff', '#c4f6ff', '#06407e'], ['#ff4fb4', '#ffe0f2', '#76084c'], ['#7ddc2a', '#f4ff8a', '#1f5c06'], ['#f23b2f', '#ffb199', '#6b0905']];
 /** A snake along a set of points, head first. */
-function snakeOn(g, points, [skin, spots, edge], wide) {
+export function snakeOn(g, points, [skin, spots, edge], wide) {
   const N = points.length, w = i => wide * (i < N * .12 ? .82 + i / N * 1.5 : 1 - ((i / N - .12) / .88) ** 2 * .72);
   g.lineCap = g.lineJoin = 'round';
   const body = (extra, colour, dy = 0, from = 0) => { for (let i = N - 1; i > from; i--) { g.strokeStyle = colour; g.lineWidth = Math.max(2, w(i) + extra); g.beginPath(); g.moveTo(points[i][0], points[i][1] + dy); g.lineTo(points[i - 1][0], points[i - 1][1] + dy); g.stroke(); } };
@@ -111,7 +111,7 @@ function board(g, { plain, jumps, squares }) {
   const [X, Z] = middle(100); fat(g, 'WIN!', X, Z + 3, 74, '#fff', '#c4122f', 20);
 }
 /** The top of a chute: bare steel, with a slot for a coin on its edge, lit from inside. It narrows into the channel at the top of the picture. */
-function chute(g) {
+export function chute(g) {
   const W = 400, H = 480;
   g.fillStyle = fade(g, 0, 0, W, H, '#dfe3ea', '#f6f8fb', '#aab1be', '#8b92a0'); g.fillRect(0, 0, W, H);
   for (let i = 0; i < 160; i++) { g.fillStyle = i % 2 ? 'rgb(255 255 255 / .12)' : 'rgb(30 36 48 / .07)'; g.fillRect((i * 61.8) % W, 0, 1.6, H); }
@@ -123,12 +123,12 @@ function chute(g) {
   for (const x of [48, W - 48]) for (const y of [52, H - 48]) { oval(g, x, y, 17); g.fillStyle = '#6b7280'; g.fill(); oval(g, x - 2, y - 2, 12); g.fillStyle = '#e8ebf1'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#6b7280'; g.beginPath(); g.moveTo(x - 9, y + 5); g.lineTo(x + 5, y - 9); g.stroke(); }
 }
 /** The channel's wall: steel with long holes through it, as on the real one. */
-function wall(g, W, H) {
+export function wall(g, W, H) {
   steel(g, W, H, ['#eef1f6', '#b7bdc9', '#969daa']);
   for (let x = 90, i = 0; x < W - 60; x += 118, i++) { slab(g, x, H * .30, 62, H * .34, H * .17); g.fillStyle = '#4b515e'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#f4f6fa'; g.stroke(); }
 }
 /** Brushed steel, for the slope down to the drop tray and the tray itself. */
-function steel(g, W, H, shades, bolts) {
+export function steel(g, W, H, shades, bolts) {
   g.fillStyle = fade(g, 0, 0, 0, H, ...shades); g.fillRect(0, 0, W, H);
   for (let i = 0; i < 420; i++) { const x = (i * 611.8) % W, y = (i * 73.7) % H; g.fillStyle = i % 2 ? 'rgb(255 255 255 / .07)' : 'rgb(0 0 0 / .06)'; g.fillRect(x - 120, y, 240 + (i * 37) % 200, 1.6); }
   g.fillStyle = 'rgb(255 255 255 / .16)'; for (const x of [W * .16, W * .22, W * .7]) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + 46, H); g.lineTo(x + 130, 0); g.lineTo(x + 84, 0); g.fill(); }

@@ -107,3 +107,12 @@ body { padding: 0; position: fixed; inset: 0; }
 .snakes:has(.sl-collect) .tf-note { bottom: var(--tip); }
 .sl-safe { position: absolute; bottom: 0; width: 1px; height: env(safe-area-inset-bottom); visibility: hidden; }
 @media (min-aspect-ratio: 6/5) { .snakes:has(.sl-collect) .tf-note { left: 15%; bottom: 12%; max-width: 27vw; } .snakes:has(.sl-collect) .tf-note p { border-radius: 26px; } }   /* beside the machine */
+
+/* Temple of Tickets: laid out like Snakes and Ladders, in its own colours */
+.temple { --accent: #d3400f; --bg: #2b0504; }
+.temple .tf-pot, .temple .tf-top .lp-icon-btn { background: linear-gradient(#c4201c, #6b0a0c); }
+.temple .tf-note p { color: #3a0d04; border-color: #7a1408; }
+.temple .tf-prize div:not(.jackpot) { background: linear-gradient(#ff8a1f, #c2320c); }
+.temple .tf-prize .jackpot { background: linear-gradient(#ffa21f, #a3160c); }
+.temple .pg-pops b { -webkit-text-stroke-color: #5c1400; }
+.temple .pg-mouth { border-color: #5c1400; }
