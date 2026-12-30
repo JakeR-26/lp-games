@@ -11,6 +11,7 @@ import { createView } from './view.js';
 import { visitChange } from './purse.js';
 import { CABINET, CHIP, SPIN_S, toGo } from './snakes-cabinet.js';
 import { TILES, tile, chip, ticketPaper, newBoard } from './snakes-art.js';
+import { snakesNow } from './snakes-movers.js';
 import { BUNDLE } from './kit.js';
 import { BUNDLES, canvas, coin2p, fade, slab } from './pens.js';
 import { createPrinter } from './printer.js';
@@ -63,7 +64,7 @@ function paintSound() {
   speaker.innerHTML = icon('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>' + (on ? '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>' : '<path d="m16 9.5 5 5m0-5-5 5"/>'));
   speaker.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
 }
-const fresh = () => ({ bed: BED, time: 0, coins: BEDS[Math.random() * BEDS.length | 0], square: 1, jackpot: JACKPOT, double: false, board: 0, choice: null, waiting: 0, dropped: 0, rolls: 0, jackpots: 0, best: 1, tickets: 0, toys: null, stocked: 0, tray: 0 });
+const fresh = () => ({ bed: BED, time: 0, coins: BEDS[Math.random() * BEDS.length | 0], square: 1, jackpot: JACKPOT, double: false, board: 0, choice: null, trip: null, waiting: 0, dropped: 0, rolls: 0, jackpots: 0, best: 1, tickets: 0, toys: null, stocked: 0, tray: 0 });
 function build() {
   world = createWorld(physics, Math.random, SNAKES);
   world.time = state.time; ready.fill(0); above.clear(); rollers.length = 0;
@@ -194,7 +195,7 @@ function throwDice() {
   if (turn.won) { state.jackpots++; addTickets(turn.won); owing += turn.won; state.tickets += turn.won; }
   state.best = Math.max(state.best, turn.won ? 100 : state.square);
   keep();
-  go = { turn, before, time: 0, stage: 'spin', done: 0, rode: 0, square: turn.from };
+  go = { turn, before, time: 0, stage: 'spin', done: 0, rode: 0, square: turn.from, moved: 0 };
   dice = { n: roll, since: 0 }; words(['ROLLING', '. . .'], turn.from);
 }
 /** A tick for each face of the drum that goes by, so that it is heard slowing down. The fastest ones run together. */
@@ -209,6 +210,17 @@ function squaresBetween(from, to) {
   const [a, b] = [cellOf(from), cellOf(to)], steps = Math.abs(b[1] - a[1]) * 2, list = [];
   for (let k = 0; k <= steps; k++) { const r = Math.round(a[1] + (b[1] - a[1]) * k / steps), c = Math.round(a[0] + (b[0] - a[0]) * k / steps), n = r * 10 + (r % 2 ? 9 - c : c) + 1; if (n !== list.at(-1)) list.push(n); }
   return list;
+}
+// On some boards the snakes do something of their own. MOVE_S: how long they take to move.
+const MOVE_S = .9, rideFor = n => reducedMotion() ? .4 : .7 + Math.min(1.6, n * .09);
+/** The light slides down the giant snake's back, slower and slower, as far as was thrown. */
+function rideOn(time) {
+  const { from, to } = go.turn.ridden, { giant } = boardOf(state), k = Math.min(1, time / rideFor(from - to)), n = giant[Math.round(from + (to - from) * (reducedMotion() ? Math.floor(k) : 1 - (1 - k) ** 2))];
+  if (n !== light) { light = n; trail.push({ n, age: 0 }); tune([330 + 5 * n], 0, .1); }
+  if (k < 1) return false;
+  const up = n > go.square; moveTo(n);
+  words(up ? ['UP TO', n, '#8dff9a'] : ['DOWN TO', n, '#ff7a80'], n); tune(up ? [784, 1047, 1319] : [440, 349, 262], .09, .16); buzz(up ? 30 : [30, 40, 60]);
+  return true;
 }
 const EVENTS = {
   tickets: t => { printer.print(t.n); show(`+${t.n}`, t.doubled ? 'tickets, doubled!' : t.n === 1 ? 'ticket' : 'tickets'); tune([523, 659, 784, 1047]); return ['TICKETS', `+${t.n}`, '#ffd25e']; },
@@ -237,8 +249,9 @@ function playTurn(dt) {
   if (go.stage === 'walk') {
     while (go.done < t.path.length && go.time >= go.done * STEP_S) { moveTo(t.path[go.done]); go.done++; words(['YOU ROLLED', t.roll], go.square); tune([523 * 2 ** (go.done * 2 / 12)], 0, .12); }
     if (go.time < t.path.length * STEP_S + .15) return;
-    if (t.jumps.length) { ride(); next('jump'); } else next('land');
+    if (t.jumps.length) { ride(); next('jump'); } else if (t.ridden) { words(['SLIDE', t.ridden.from - t.ridden.to, '#d59bff'], go.square); next('ride'); } else next('land');
   }
+  if (go.stage === 'ride') { if (go.time < .25 || !rideOn(go.time - .25)) return; next('land'); }
   if (go.stage === 'jump') {
     const k = Math.min(1, go.time / JUMP_S), n = go.way[Math.round(k * k * (3 - 2 * k) * (go.way.length - 1))];
     if (n !== light) { light = n; trail.push({ n, age: 0 }); }
@@ -250,9 +263,11 @@ function playTurn(dt) {
     if (!go.landed) {
       go.landed = true;
       if (t.won) { const { before } = go; go = null; celebrate(t.won, before + t.won); return; }
-      words(t.kind ? EVENTS[t.kind](t) : null, go.square);
+      if (!t.ridden || t.kind) words(t.kind ? EVENTS[t.kind](t) : null, go.square);
+      if (t.slither) tune([165, 175, 165, 175], .16, .05);
     }
-    if (go.time < (t.kind ? HOLD * 1.5 : HOLD / 2)) return;
+    if (t.slither) go.moved = reducedMotion() ? +(go.time > MOVE_S / 2) : Math.min(1, go.time / MOVE_S);
+    if (go.time < Math.max(t.slither ? MOVE_S : 0, t.kind ? HOLD * 1.5 : HOLD / 2)) return;
     go = null; words();
   }
 }
@@ -302,14 +317,14 @@ function offer() {
 function pick(n) {
   if (!state.choice?.includes(n)) return;
   unlockAudio(); wake();
-  state.board = n; state.choice = null; state.square = light = 1; trail = [];
+  state.board = n; state.choice = state.trip = null; state.square = light = 1; trail = [];
   offer(); if (putUp()) unveiled = 0;
   show(BOARDS[n].name, 'your new board'); tune([523, 659, 784, 1047, 1319, 1568], .08); buzz(30);
   words(); keep();
 }
 /** A small picture of a board. */
 function boardPicture(n) {
-  const big = newBoard(n), c = canvas(480, Math.round(480 * big.height / big.width));
+  const big = newBoard(n, true), c = canvas(480, Math.round(480 * big.height / big.width));
   c.getContext('2d').drawImage(big, 0, 0, c.width, c.height); big.width = big.height = 0;
   return c;
 }
@@ -430,7 +445,7 @@ function draw() {
     const beat = .5 + .5 * Math.sin(t * 5);
     lamps.push([light, 1, .9, .5, .8 + .2 * beat]);
   }
-  scene.lamps = lamps;
+  scene.lamps = lamps; scene.snakes = snakesNow(state, go);
   extra.length = 0;
   rollers.forEach((c, i) => extra.push({ ...rolling(c), id: i + 3 }));
   view.draw(world, extra, scene);

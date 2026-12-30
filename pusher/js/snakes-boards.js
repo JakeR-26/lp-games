@@ -4,6 +4,7 @@
  * Games in progress are saved by a board's place in this list, so only add to the end.
  * jumps: where each ladder and snake takes you: up for a ladder, down for a snake. One may end where another starts, and then you go on. The rest say what is on each square, and how much of it.
  * silly: a board that need not have 5 snakes and 5 ladders. slim: how thick to draw them, 1 if it is left out.
+ * places and giant: only on boards whose snakes do something of their own, and explained there.
  * plain: the two colours of the squares with nothing on them.
  */
 export const LAYOUTS = [{
@@ -95,4 +96,28 @@ export const LAYOUTS = [{
   bundle: { 37: 1, 66: 1, 70: 1 },
   shower: { 39: 1, 46: 1, 61: 1, 74: 1 },
   double: { 59: 1, 95: 1 },
+}, {
+  // The snakes slither to other squares after every roll. places: where they may lie, each as head and tail, with the same snake in the same place in every list. They start on the first and then go to any other.
+  name: 'Restless Snakes', silly: true, plain: ['#4a3024', '#603f2f'],
+  jumps: { 6: 25, 34: 67, 35: 95, 41: 81, 56: 76 },
+  places: [[[93, 28], [91, 50], [52, 12], [64, 37], [84, 62]], [[97, 24], [94, 49], [91, 51], [62, 38], [30, 8]], [[94, 30], [98, 43], [44, 4], [82, 59], [21, 2]], [[98, 23], [97, 44], [42, 2], [87, 52], [91, 71]], [[96, 21], [93, 48], [71, 31], [32, 9], [37, 18]]],
+  tickets: { 8: 3, 9: 4, 17: 6, 19: 4, 22: 4, 23: 5, 24: 6, 26: 5, 27: 6, 28: 3, 29: 5, 31: 7, 33: 6, 43: 6, 49: 5, 50: 7, 51: 8, 57: 7, 59: 10, 69: 10, 70: 8, 72: 10,
+    77: 8, 78: 9, 79: 11, 83: 12, 85: 10, 88: 10, 90: 12, 92: 11, 99: 30 },
+  jackpot: { 2: 50, 4: 50, 5: 100, 7: 100, 10: 100, 36: 100, 40: 100, 63: 200, 66: 200 },
+  again: { 3: 1, 11: 1, 39: 1, 45: 1, 68: 1 },
+  shower: { 12: 1, 20: 1, 53: 1, 58: 1 },
+  double: { 13: 1, 18: 1, 48: 1, 74: 1 },
+  bundle: { 14: 1, 38: 1, 73: 1 },
+}, {
+  // One enormous snake lies on all the squares in giant, tail first. Land on it and the light slides down its back towards its tail, as many squares as were thrown.
+  name: 'Giant Snake', silly: true, plain: ['#5d574d', '#726b5f'],
+  jumps: { 10: 31, 27: 47, 39: 81, 70: 90 },
+  giant: [12, 29, 32, 49, 52, 69, 72, 89, 88, 87, 86, 75, 66, 55, 46, 35, 26, 15, 16, 17, 18, 23, 38, 43, 58, 63, 78, 83, 98],
+  tickets: { 3: 5, 4: 2, 9: 5, 13: 6, 19: 5, 25: 5, 33: 7, 36: 7, 45: 11, 48: 10, 54: 10, 56: 8, 57: 10, 60: 9, 62: 12, 64: 10, 65: 12,
+    73: 14, 74: 11, 84: 12, 85: 13, 91: 13, 92: 14, 93: 16, 96: 15, 97: 17, 99: 30 },
+  jackpot: { 2: 50, 5: 50, 8: 100, 41: 100, 44: 100, 50: 100, 67: 200, 77: 200 },
+  again: { 24: 1, 40: 1, 76: 1, 82: 1 },
+  shower: { 6: 1, 20: 1, 68: 1, 79: 1 },
+  double: { 14: 1, 53: 1, 95: 1 },
+  bundle: { 7: 1, 21: 1, 37: 1 },
 }];

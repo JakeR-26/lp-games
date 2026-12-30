@@ -2,6 +2,7 @@
 import { mesher, norm, cross } from './view.js';
 import { METAL, LIT, CLEAR, GLOSS, NEON, PRINT, BACKDROP, LAMP, dome, halo, disc, bundles } from './kit.js';
 import { SNAKES, PATH, APRON, PANEL, TILL, TILL_SIZE, along, onBack, onPanel } from './snakes-machine.js';
+import { moversArt, moversMesh } from './snakes-movers.js';
 import { PART, TOY, LAMPS, HALF_SQUARE, squareAt, tileAt, newBoard, boardArt, signArt, displayArt, tillArt, toyArt } from './snakes-art.js';
 
 const PAINTWORK = { GREEN: [.004, .155, .065], DEEP: [.004, .06, .032], NIGHT: [.004, .025, .015], PART }, GOLD = [1, .62, .12], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
@@ -240,6 +241,17 @@ function setup({ gl, M, make, texture }) {
   texture(6, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, tillArt('\u00a30.00', false)));
   // The drum stands out from the backboard towards the player's eye, so it is seen in the middle of its window.
   const inFront = (c, eye) => { const y = eye[1] - c.y, z = eye[2] - c.z, k = 1 / (z * Math.sin(M.lean) - y * Math.cos(M.lean)); return { y: c.y + y * k, z: c.z + z * k }; };
+  // The snakes that move about, on the boards that have them. Their picture is only made when there is one, and their shape only sent when it has changed.
+  let movers = null;
+  function moving(b, snakes) {
+    if (!movers) {
+      const c = moversArt(); texture(7, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c)); c.width = c.height = 0;
+      movers = { a: gl.createVertexArray(), b: gl.createBuffer(), n: 0 }; gl.bindVertexArray(movers.a); gl.bindBuffer(gl.ARRAY_BUFFER, movers.b);
+      [[3, 0], [3, 3], [4, 6], [2, 10]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, at * 4); });
+    }
+    if (snakes !== movers.now) { const v = moversMesh(snakes, PRINT); movers.now = snakes; movers.n = v.length / 12; gl.bindBuffer(gl.ARRAY_BUFFER, movers.b); gl.bufferData(gl.ARRAY_BUFFER, v, gl.DYNAMIC_DRAW); }
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1i(b.u.uArt, 7); draw(movers); gl.uniform1i(b.u.uArt, 1);
+  }
   const draw = (m, from = 0, n = m.n) => { gl.bindVertexArray(m.a); gl.drawArrays(gl.TRIANGLES, from, n); };
   return {
     /** Put up another board. */
@@ -267,6 +279,7 @@ function setup({ gl, M, make, texture }) {
       gl.uniform4f(b.u.uTile, 0, 0, -1, 0); gl.uniform4f(b.u.uTint, 0, 0, 0, .3); draw(shade);
       for (const [n, ...colour] of show.lamps) { const [x, s] = squareAt(n), p = onBack(s, .06); gl.uniform4f(b.u.uTile, ...tileAt(n)); gl.uniform3f(b.u.uAt, x, p.y, p.z); gl.uniform4f(b.u.uTint, ...colour); draw(lamp); }
       gl.uniform3f(b.u.uAt, 0, 0, 0);
+      if (show.snakes?.length) moving(b, show.snakes);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE); draw(lights);
       if (show.push) draw(shine, 0, show.push * 6);
       if (show.call > .5) draw(shineOn);

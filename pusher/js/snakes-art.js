@@ -15,9 +15,11 @@ export const PART = {
 export const LAMPS = Array.from({ length: PUSH.roll }, (_, i) => (i - (PUSH.roll - 1) / 2) * 1.72);
 /** The grid on the board: its edge, and the size of a square, in pixels of the picture. */
 const EDGE = 40, CW = (S - 2 * EDGE) / 10, CH = (BOARD_H - 2 * EDGE) / 10;
-const middle = n => { const [c, r] = cellOf(n); return [EDGE + (c + .5) * CW, BOARD_H - EDGE - (r + .5) * CH]; };
+/** The middle of a square in the picture of the board. */
+export const middle = n => { const [c, r] = cellOf(n); return [EDGE + (c + .5) * CW, BOARD_H - EDGE - (r + .5) * CH]; };
 /** Where a square is in the picture: its middle, and half its size. */
 export const tileAt = n => { const [x, y] = middle(n); return [x / S, y / TALL, CW / 2 / S, CH / 2 / TALL]; };
+export const SQUARE = [CW, CH], UNIT = U;                                     // a square's size, and how much of the picture is one unit of the machine
 /** The middle of a square on the machine: across, and up the backboard. And half a square's size. */
 export const squareAt = n => { const [x, y] = middle(n); return [x / U - SNAKES.boardW, SNAKES.board[1] - y / U]; };
 export const HALF_SQUARE = [CW / U / 2, CH / U / 2];
@@ -59,6 +61,7 @@ function ladder(g, a, b, slim = 1, short = 0) {
   g.restore();
 }
 export const SKINS = [['#ff5470', '#ffd23f', '#7a0a2a'], ['#8f5bff', '#ff9bf0', '#2e0c80'], ['#ff8a1f', '#ffe45c', '#7a2c00'], ['#26b6ff', '#c4f6ff', '#06407e'], ['#ff4fb4', '#ffe0f2', '#76084c'], ['#7ddc2a', '#f4ff8a', '#1f5c06'], ['#f23b2f', '#ffb199', '#6b0905']];
+const GIANT = ['#8f5bff', '#ffd9fb', '#2e0c80'];
 /** A snake along a set of points, head first. */
 export function snakeOn(g, points, [skin, spots, edge], wide, slim = 1) {
   const N = points.length, w = i => wide * (i < N * .12 ? .82 + i / N * 1.5 : 1 - ((i / N - .12) / .88) ** 2 * .72);
@@ -82,16 +85,39 @@ export function snakeHead(g, x, y, t, r, [skin, spots, edge], mood = 'idle') {
   }
   g.fillStyle = spots; oval(g, r * -.55, r * .05, r * .16); g.fill(); g.restore();
 }
+/** Points along a snake that lies between two places, head first. roll: how many times over its waves have run along it. */
+export function snakeLine(x, y, X, Z, N, roll = 0, slim = 1) {
+  const long = Math.hypot(X - x, Z - y), t = Math.atan2(Z - y, X - x), waves = Math.max(1.5, Math.round(long / 170) / 2 + .5), points = [];
+  for (let k = 0; k < N; k++) { const q = k / (N - 1), side = Math.sin((q * waves + roll) * TAU) * (long > 500 ? 36 : 27) * slim * Math.sin(Math.min(1, q * 3) * Math.PI / 2) * (1 - q * .3); points.push([x + (X - x) * q - Math.sin(t) * side, y + (Z - y) * q + Math.cos(t) * side]); }
+  return points;
+}
 function snake(g, from, to, i, slim = 1, short = 0) {
   const [x, y] = middle(from), [X0, Z0] = middle(to), full = Math.hypot(X0 - x, Z0 - y), X = X0 - (X0 - x) * short / full, Z = Z0 - (Z0 - y) * short / full;
-  const long = full - short, t = Math.atan2(Z - y, X - x), N = long > 500 ? 74 : 46, waves = Math.max(1.5, Math.round(long / 170) / 2 + .5), points = [];
-  for (let k = 0; k < N; k++) { const q = k / (N - 1), side = Math.sin(q * waves * TAU) * (long > 500 ? 36 : 27) * slim * Math.sin(Math.min(1, q * 3) * Math.PI / 2) * (1 - q * .3); points.push([x + (X - x) * q - Math.sin(t) * side, y + (Z - y) * q + Math.cos(t) * side]); }
+  const long = full - short, points = snakeLine(x, y, X, Z, long > 500 ? 74 : 46, 0, slim);
   const skin = SKINS[i % SKINS.length];
   snakeOn(g, points, skin, (long > 500 ? 48 : 40) * slim, slim);
   const [a, b] = points, face = Math.atan2(a[1] - b[1], a[0] - b[0]);
   snakeHead(g, a[0], a[1], Math.cos(face) < 0 ? Math.PI + .25 : -.25, (long > 500 ? 44 : 38) * slim, skin);
 }
-function board(g, { plain, jumps, squares, slim }) {
+/** One enormous snake that lies on all of these squares, tail first. Each has a spot on its back, with its number. */
+function giantSnake(g, squares) {
+  const [skin, spots, edge] = GIANT, at = squares.map(middle), end = at.length - 1, points = [], N = end * 8;
+  for (let i = 0; i <= N; i++) {
+    const near = [-.4, -.2, 0, .2, .4].map(d => { const p = Math.max(0, Math.min(end, i / 8 + d)), n = Math.min(end - 1, Math.floor(p)); return at[n].map((v, c) => v + (at[n + 1][c] - v) * (p - n)); });
+    const wave = Math.cos(i / 8 * Math.PI) * 13, n = Math.min(end - 1, Math.floor(i / 8)), flat = at[n][1] === at[n + 1][1];
+    points.push([0, 1].map(c => near.reduce((s, q) => s + q[c], 0) / near.length + (flat || c ? 0 : wave)));
+  }
+  const wide = i => 98 * Math.min(1, .5 + i / 40);
+  g.lineCap = g.lineJoin = 'round';
+  for (const [more, colour, dy] of [[14, 'rgb(0 0 0 / .3)', 12], [16, edge, 0], [0, skin, 0]]) for (let i = 1; i <= N; i++) { g.strokeStyle = colour; g.lineWidth = wide(i) + more; g.beginPath(); g.moveTo(points[i - 1][0], points[i - 1][1] + dy); g.lineTo(points[i][0], points[i][1] + dy); g.stroke(); }
+  squares.slice(0, -1).forEach((n, i) => {
+    const [x, y] = points[i * 8]; oval(g, x, y, i ? 42 : 32, i ? 36 : 25); g.fillStyle = spots; g.fill();
+    g.font = `900 ${i ? 42 : 32}px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = edge; g.fillText(n, x, y + 2);
+  });
+  const [x, y] = points[N]; snakeHead(g, x, y, Math.PI + .12, 68, GIANT, 'happy');
+}
+/** still: with the snakes that move drawn where they start, for a picture that nothing is laid over. */
+function board(g, { plain, jumps, squares, slim, places, giant }, still) {
   const W = S, H = BOARD_H;
   g.fillStyle = fade(g, 0, 0, W, H, '#ffe07a', '#e08a18', '#ffd865', '#b8620c'); g.fillRect(0, 0, W, H);
   g.fillStyle = INK; g.fillRect(EDGE - 10, EDGE - 10, W - 2 * EDGE + 20, H - 2 * EDGE + 20);
@@ -102,10 +128,12 @@ function board(g, { plain, jumps, squares, slim }) {
     if (n === 100) { slab(g, l, t, w, h, 14); g.fillStyle = glow(g, x, y, CW * .6, '#fffbd0', '#ffd21f', '#ff8a00'); g.fill(); }
     if (n === 1) { slab(g, l, t, w, h, 14); g.fillStyle = fade(g, 0, t, 0, t + h, '#ffffff', '#b8f5d2'); g.fill(); }
     g.globalAlpha = .22; g.fillStyle = '#fff'; slab(g, l + 6, t + 5, w - 12, h * .3, 10); g.fill(); g.globalAlpha = 1;
-    if (n === 1 || n === 100 || sq?.kind === 'jackpot') continue;      // no room for a number beside the words
+    if (n === 1 || n === 100 || sq?.kind === 'jackpot' || giant?.includes(n)) continue;      // no room for a number beside the words
     g.font = `900 ${sq ? 30 : 46}px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = sq ? 'left' : 'center';
     g.fillStyle = sq ? 'rgb(0 0 0 / .6)' : 'rgb(255 255 255 / .62)'; g.fillText(n, sq ? l + 9 : x, sq ? t + 21 : y + 2);
   }
+  if (giant) giantSnake(g, giant);
+  if (still && places) jumps = { ...jumps, ...Object.fromEntries(places[0]) };
   const short = b => jumps[b] ? 54 : squares[b] ? 62 : 0;      // leave room for what is on its last square
   Object.entries(jumps).forEach(([a, b]) => { if (b > a) ladder(g, +a, b, slim, short(b)); });
   let i = 0; for (const [a, b] of Object.entries(jumps)) if (b < a) snake(g, +a, b, i++, slim, short(b));
@@ -145,7 +173,7 @@ function sidePanel(g, W, H) {
   for (const [x0, x1, i, k] of [[90, 640, 5, 1.5], [1290, 760, 0, 1.4], [1430, 1960, 3, 1.5]]) { const p = wave(x0, x1, H / 2, k, 52); snakeOn(g, p, SKINS[i], 42); snakeHead(g, p[0][0], p[0][1], x0 < x1 ? Math.PI : 0, 40, SKINS[i]); }
 }
 /** The picture of another board alone, to put over the one that is up. */
-export function newBoard(which) { const c = canvas(S, BOARD_H); board(c.getContext('2d'), BOARDS[which]); return c; }
+export function newBoard(which, still = false) { const c = canvas(S, BOARD_H); board(c.getContext('2d'), BOARDS[which], still); return c; }
 export function boardArt() {
   const c = canvas(S, TALL), g = c.getContext('2d'), part = (x, y, w, h, draw) => { g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(); g.restore(); };
   board(g, BOARDS[0]);

@@ -1,22 +1,24 @@
 // Works out boards for the Snakes and Ladders machine that differ to look at but pay like the first one, and compares the boards there are.
 //   node tools/arcade/boards.js                    how each board in pusher/js/snakes-boards.js plays
 //   node tools/arcade/boards.js <seed> <ladders> <snakes>    a new one. Ladders and snakes: how many rows each spans, such as 2,2,3,4,8
-import { BOARDS, WEIGHT, cellOf, ride } from '../../pusher/js/snakes-rules.js';
+import { BOARDS, JACKPOT, WEIGHT, cellOf, ride, land, rollDice, takeTurn } from '../../pusher/js/snakes-rules.js';
 import { seeded } from './page.js';
 
 /** What a trip from start to finish gives on average, worked out exactly: every place the light can be, with and without a doubled ticket square to come. */
-export function odds({ jumps, squares }, close = 1e-7) {
+export function odds(board, close = 1e-7) {
+  const { jumps, squares } = board;
   // Every move there is: from which place, to which, how likely, and what it gives.
   const from = [], to = [], chance = [], o = { rolls: 0, tickets: 0, pot: 0, shower: 0, bundle: 0, snakes: 0, ladders: 0 }, keys = Object.keys(o), gives = keys.map(() => new Float64Array(202));
   let met = 0; const meets = new Float64Array(202);
   for (let s = 1; s < 100; s++) {
-    const w = [1, 2, 3, 4, 5, 6].map(r => s >= WEIGHT.from && jumps[s + r] < s ? WEIGHT.snake : 1), all = w.reduce((a, b) => a + b);
+    const w = [1, 2, 3, 4, 5, 6].map(r => s >= WEIGHT.from && s + r < 100 && land(board, jumps, s + r, r).at < s ? WEIGHT.snake : 1), all = w.reduce((a, b) => a + b);
     for (const d of [0, 1]) {
       const i = s * 2 + d, give = (k, n) => { gives[keys.indexOf(k)][i] += n; }; give('rolls', 1);
       for (let r = 1; r <= 6; r++) {
         const x = w[r - 1] / all, on = s + r; if (on >= 100) continue;
-        const way = [on, ...ride(jumps, on)], at = way.at(-1), sq = squares[at]; let e = d, high = false;
+        const l = land(board, jumps, on, r), way = [on, ...l.way], at = l.at, sq = squares[at]; let e = d, high = false;
         for (let j = 1; j < way.length; j++) if (way[j] < way[j - 1]) { give('snakes', x); high ||= way[j - 1] > 90; } else give('ladders', x);
+        if (l.on) { give('snakes', x); high ||= way.at(-1) > 90 && at < s; }
         if (high) meets[i] += x;
         if (sq?.kind === 'tickets') { give('tickets', x * sq.n * (1 + d)); e = 0; }
         if (sq?.kind === 'double') e = 1;
@@ -42,6 +44,25 @@ export function odds({ jumps, squares }, close = 1e-7) {
   o.top = met;                                   // how likely a trip is to meet one of the snakes near the end
   return o;
 }
+/** The same for any board, measured by playing this many trips: for the boards whose snakes do something of their own, which odds knows nothing of. snakes counts rides on the giant snake. trip: how many rolls the shortest tenth, the middle one and the longest tenth of trips take at most, or at least. */
+export function measure(which, trips = 20000, random = seeded(1)) {
+  const o = { rolls: 0, tickets: 0, pot: 0, shower: 0, bundle: 0, snakes: 0, ladders: 0 }, long = [];
+  for (let k = 0; k < trips; k++) {
+    const game = { board: which, square: 1, jackpot: JACKPOT, double: false };
+    for (let n = 1, free = false; ; n++) {
+      const t = takeTurn(game, rollDice(game, random), random);
+      if (!free) o.rolls++;
+      free = t.kind === 'again';
+      if (t.kind === 'tickets') o.tickets += t.n; else if (t.kind === 'jackpot') o.pot += t.n; else if (t.kind in o) o[t.kind]++;
+      let at = t.path.at(-1); for (const to of t.jumps) { if (to < at) o.snakes++; else o.ladders++; at = to; }
+      if (t.ridden) o.snakes++;
+      if (t.won) { long.push(n); break; }
+    }
+  }
+  long.sort((a, b) => a - b);
+  for (const k in o) o[k] /= trips;
+  return { ...o, trip: [.1, .5, .9].map(q => long[trips * q | 0]).join(' / ') };
+}
 const TALL = .72;                                                  // a square's height for its width
 const spot = n => { const [c, r] = cellOf(n); return [c, r * TALL]; }, row = n => cellOf(n)[1];
 /** How near two straight lines come to each other. */
@@ -62,7 +83,7 @@ const near = (a, b) => { const [x, y] = cellOf(a), [X, Y] = cellOf(b); return Ma
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const [seed, up, down] = process.argv.slice(2);
-  if (!seed) { console.table(BOARDS.map(b => ({ name: b.name, ...Object.fromEntries(Object.entries(odds(b)).map(([k, v]) => [k, +v.toFixed(2)])) }))); process.exit(); }
+  if (!seed) { console.table(BOARDS.map((b, i) => ({ name: b.name, ...Object.fromEntries(Object.entries(b.places ? measure(i, 50000) : odds(b)).map(([k, v]) => [k, v.toFixed ? +v.toFixed(2) : v])) }))); process.exit(); }
   const random = seeded(+seed * 7919), any = n => random() * n | 0, goal = odds(BOARDS[0]), spans = [up, down].map(s => s.split(',').map(Number));
   // The prizes are those of the first board, in the same order up the board: only the squares they are on change.
   const first = BOARDS[0].squares, groups = {}; first.forEach((s, n) => { if (n !== 99) (groups[s.kind] ??= []).push(s.n); });

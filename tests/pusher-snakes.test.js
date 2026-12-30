@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { createWorld, STEP } from '../pusher/js/physics.js';
 import { BEDS } from '../pusher/js/snakes-start.js';
 import { SNAKES, putIn, rollOn, leave, blocked, settle, landed } from '../pusher/js/snakes-machine.js';
-import { JACKPOT, BOARDS, cellOf, takeTurn, rollDice, ride } from '../pusher/js/snakes-rules.js';
-import { odds as payout } from '../tools/arcade/boards.js';
+import { JACKPOT, BOARDS, cellOf, takeTurn, rollDice, ride, land, jumpsOf } from '../pusher/js/snakes-rules.js';
+import { odds as payout, measure } from '../tools/arcade/boards.js';
 
 const physics = await WebAssembly.compile(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url)));
 const seeded = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -23,11 +23,16 @@ BOARDS.forEach(({ jumps, squares, silly }, i) => !silly && test(`board ${i}: no 
 
 BOARDS.forEach((b, i) => b.silly && test(`silly board ${i}: it can be played, hides no prize and pays like the first`, () => {
   const { jumps, squares } = b, lines = Object.entries(jumps).map(([a, z]) => [+a, z]);
-  assert.ok(jumps[98] < 98); assert.deepEqual(squares[99], { kind: 'tickets', n: 30 }); assert.equal(squares[1] ?? squares[100], undefined);
+  assert.ok(b.places || b.giant || jumps[98] < 98); assert.deepEqual(squares[99], { kind: 'tickets', n: 30 }); assert.equal(squares[1] ?? squares[100], undefined);
   assert.equal(new Set(lines.map(l => l[1])).size, lines.length, 'two end on one square');
   for (const [a, z] of lines) { assert.ok(a > 1 && a < 100 && z > 1 && z < 100 && a !== z); assert.equal(squares[a], undefined, `a prize is hidden on ${a}`); assert.ok(ride(jumps, a).length <= 6, `too long a ride from ${a}`); }
   squares.forEach(s => { if (s.kind === 'tickets') assert.ok(s.n >= 2 && s.n <= 30); if (s.kind === 'jackpot') assert.ok(s.n >= 50 && s.n <= 200); });
-  const first = payout(BOARDS[0]), o = payout(b); for (const k of ['rolls', 'tickets', 'pot', 'shower', 'bundle']) assert.ok(Math.abs(o[k] / first[k] - 1) < .05, `${k}: ${o[k]}, not ${first[k]}`);
+  const first = payout(BOARDS[0]), o = b.places ? measure(i, 20000, seeded(i)) : payout(b); for (const k of ['rolls', 'tickets', 'pot', 'shower', 'bundle']) assert.ok(Math.abs(o[k] / first[k] - 1) < (b.places ? .08 : .05), `${k}: ${o[k]}, not ${first[k]}`);
+}));
+
+BOARDS.forEach((b, i) => (b.places || b.giant) && test(`silly board ${i}: prizes are clear of what moves, and it can be won`, () => {
+  for (const n of [...Object.entries(b.jumps).flat().map(Number), ...(b.places ?? []).flat().map(s => s[0]), ...(b.giant ?? [])]) assert.equal(b.squares[n], undefined, `${b.name} ${n}`);
+  const g = game(98, { board: i, trip: b.places ? { place: 2 } : null }); assert.ok(takeTurn(g, 6).won); assert.equal(g.square, 1);
 }));
 
 test('every normal board pays like the first', () => {
@@ -40,6 +45,29 @@ test('winning gives two different boards to pick from, never the one that is up'
   for (let i = 0; i < 400; i++) { const now = i % BOARDS.length, g = game(99, { board: now }); takeTurn(g, 1, random); const [a, b] = g.choice; assert.ok(a !== b && a !== now && b !== now && BOARDS[a] && BOARDS[b]); seen.add(a); seen.add(b); assert.equal(g.board, now); }
   assert.equal(seen.size, BOARDS.length);
   assert.deepEqual(takeTurn({ ...game(97), board: 1 }, 1).jumps, [BOARDS[1].jumps[98]]);
+});
+
+// ---- the boards whose snakes do something of their own ----
+const SLITHER = BOARDS.findIndex(b => b.places), GIANT = BOARDS.findIndex(b => b.giant);
+test('slithering snakes go somewhere else after every roll, never onto the light, and bite where they are', () => {
+  const { places, jumps } = BOARDS[SLITHER], random = seeded(5), g = game(1, { board: SLITHER });
+  assert.equal(new Set(places.map(p => p.length)).size, 1);
+  for (const p of places) { const ends = [...Object.entries(jumps).flat().map(Number), ...p.flat()]; assert.equal(new Set(ends).size, ends.length); for (const [head, tail] of p) assert.ok(head > tail && head < 100 && tail > 1); }
+  for (let i = 0; i < 5000; i++) {
+    const now = JSON.parse(JSON.stringify(g)), was = jumpsOf(g), t = takeTurn(g, rollDice(g, random), random);
+    assert.deepEqual(jumpsOf(now), was);                                  // what is saved is all there is to know
+    if (t.won) continue;
+    assert.deepEqual(t.jumps, ride(was, t.path.at(-1)));
+    assert.notEqual(t.slither.to, t.slither.from); assert.equal(g.trip.place, t.slither.to); assert.ok(!places[g.trip.place].some(([head]) => head === g.square));
+  }
+});
+test('the giant snake takes the light down its back as far as was thrown, and no further than its tail', () => {
+  const { giant, jumps } = BOARDS[GIANT]; assert.equal(new Set(giant).size, giant.length); assert.equal(giant.at(-1), 98);
+  for (let i = 1; i < giant.length; i++) { const [a, b] = [cellOf(giant[i - 1]), cellOf(giant[i])]; assert.equal(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1); }
+  giant.forEach((n, i) => { for (let r = 1; r <= 6; r++) {
+    const g = game(n - r, { board: GIANT }), t = takeTurn(g, r), to = Math.max(0, i - r);
+    assert.equal(g.square, giant[to]); assert.equal(land(BOARDS[GIANT], jumps, n, r).at, giant[to]); assert.deepEqual(t.ridden, i ? { from: i, to } : undefined);
+  } });
 });
 
 test('a snake or ladder that ends where another starts carries you on', () => {

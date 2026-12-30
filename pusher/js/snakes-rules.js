@@ -7,14 +7,25 @@ export const WEIGHT = { from: 89, snake: 2 };    // from this square on, a throw
 export const PUSH = { roll: 8, twice: 20, gap: .6 };          // how many 2ps off the front in one push throw the dice, how many throw it again, and the longest wait between two of them, in seconds
 export const SHOWER = 40;                        // coins in a coin shower square
 
-/** Each board as { name, plain, jumps, squares, silly, slim }, where squares gives what is on each: { kind, n } or undefined. */
-export const BOARDS = LAYOUTS.map(({ name, plain, jumps, silly = false, slim = 1, ...kinds }) => {
+/** Each board as { name, plain, jumps, squares, silly, slim }, where squares gives what is on each: { kind, n } or undefined. Some also have places or giant: see snakes-boards.js. */
+export const BOARDS = LAYOUTS.map(({ name, plain, jumps, silly = false, slim = 1, places, giant, ...kinds }) => {
   const squares = [];
   for (const [kind, on] of Object.entries(kinds)) for (const [at, n] of Object.entries(on)) squares[at] = { kind, n };
-  return { name, plain, jumps, squares, silly, slim };
+  return { name, plain, jumps, squares, silly, slim, places, giant };
 });
 /** The board a game is on. */
 export const boardOf = game => BOARDS[game.board] ?? BOARDS[0];
+/** What moves about on a board during a trip, and where it is: { place } for snakes that slither. It is saved with the game as trip, and starts afresh when a new board is picked. */
+export function tripOf(game) {
+  const { places } = boardOf(game);
+  if (places) return { place: places[game.trip?.place] ? game.trip.place : 0 };
+  return null;
+}
+/** Where the snakes and ladders of a game lead just now. */
+export function jumpsOf(game) {
+  const { jumps, places } = boardOf(game);
+  return places ? { ...jumps, ...Object.fromEntries(places[tripOf(game).place]) } : jumps;
+}
 /** Two boards to pick from, other than the one that is up. */
 export function twoBoards(now, random = Math.random) {
   const others = BOARDS.map((_, i) => i).filter(i => i !== now);
@@ -27,6 +38,14 @@ export function ride(jumps, at) {
   return way;
 }
 
+/** Where a throw that ends on this square leaves the light: way is what ride gives, and on and to say how far along the giant snake it got on and off, if it did. It slides as many squares down the snake's back as were thrown, or to its tail. */
+export function land({ giant }, jumps, square, roll) {
+  const way = ride(jumps, square), at = way.at(-1) ?? square, on = giant ? giant.indexOf(at) : -1;
+  if (on < 1) return { way, at };
+  const to = Math.max(0, on - roll);
+  return { way, at: giant[to], on, to };
+}
+
 /** Column and row of a square, from the bottom left. The numbers go up in a zigzag. */
 export function cellOf(n) {
   const row = Math.floor((n - 1) / 10), c = (n - 1) % 10;
@@ -35,8 +54,8 @@ export function cellOf(n) {
 
 /** Throw the dice from this square. It is a fair one until the last snakes are in reach, and there it leans a little towards them. */
 export function rollDice({ square, ...game }, random = Math.random, w = WEIGHT) {
-  const { jumps } = boardOf(game);
-  const p = [1, 2, 3, 4, 5, 6].map(r => square >= w.from && jumps[square + r] < square ? w.snake : 1);
+  const board = boardOf(game), jumps = jumpsOf(game);
+  const p = [1, 2, 3, 4, 5, 6].map(r => square >= w.from && square + r < 100 && land(board, jumps, square + r, r).at < square ? w.snake : 1);
   let u = random() * p.reduce((a, b) => a + b);
   for (let i = 0; i < 6; i++) if ((u -= p[i]) < 0) return i + 1;
   return 6;
@@ -45,16 +64,23 @@ export function rollDice({ square, ...game }, random = Math.random, w = WEIGHT) 
 /**
  * Move the light. game has square, jackpot, double and board, and is changed. When the jackpot is won it also gets choice: the two boards to pick from. Returns what happened, for showing:
  * { roll, from, path (squares passed one by one), jumps (where snakes and ladders led, one after another), kind, n, won (the jackpot, or 0) }
+ * and on the boards that have them: ridden (from and to: how far along the giant snake), slither (from and to: places of the snakes)
  */
 export function takeTurn(game, roll, random = Math.random) {
-  const from = game.square, path = [], { jumps, squares } = boardOf(game);
+  const from = game.square, path = [], { squares, places, giant } = boardOf(game), jumps = jumpsOf(game), trip = tripOf(game);
   for (let k = 1; k <= roll && from + k <= 100; k++) path.push(from + k);
-  let at = path[path.length - 1];
-  const way = ride(jumps, at);
-  if (way.length) at = way.at(-1);
+  const { way, at, on, to } = land({ giant }, jumps, path.at(-1), roll);
   const turn = { roll, from, path, jumps: way, kind: null, n: 0, won: 0, doubled: false };
+  if (on) turn.ridden = { from: on, to };
   game.square = at;
-  if (at === 100) { turn.won = game.jackpot; game.jackpot = JACKPOT; game.square = 1; game.double = false; game.choice = twoBoards(BOARDS.indexOf(boardOf(game)), random); return turn; }
+  if (at === 100) {
+    turn.won = game.jackpot; game.jackpot = JACKPOT; game.square = 1; game.double = false; game.choice = twoBoards(BOARDS.indexOf(boardOf(game)), random);
+    return turn;
+  }
+  if (places) {                                   // off to other squares, but never onto the light
+    const free = places.map((_, i) => i).filter(i => i !== trip.place && !places[i].some(([head]) => head === at)), to = free[random() * free.length | 0] ?? trip.place;
+    turn.slither = { from: trip.place, to }; game.trip = { place: to };
+  }
   const here = squares[at];
   if (!here) return turn;
   turn.kind = here.kind; turn.n = here.n;
