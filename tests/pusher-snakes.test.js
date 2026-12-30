@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createWorld, STEP } from '../pusher/js/physics.js';
 import { BEDS } from '../pusher/js/snakes-start.js';
 import { SNAKES, putIn, rollOn, leave, blocked, settle, landed } from '../pusher/js/snakes-machine.js';
-import { JACKPOT, BOARDS, cellOf, takeTurn, rollDice } from '../pusher/js/snakes-rules.js';
+import { JACKPOT, BOARDS, cellOf, takeTurn, rollDice, ride } from '../pusher/js/snakes-rules.js';
 import { odds as payout } from '../tools/arcade/boards.js';
 
 const physics = await WebAssembly.compile(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url)));
@@ -26,14 +26,21 @@ test('every board pays like the first', () => {
   for (const o of others) { for (const k of ['rolls', 'tickets', 'pot', 'shower', 'bundle']) assert.ok(Math.abs(o[k] / first[k] - 1) < .03, `${k}: ${o[k]}, not ${first[k]}`); assert.ok(Math.abs(o.top - first.top) < .06); }
 });
 
-test('winning moves the machine on to the next board and round again', () => {
-  const g = game(99); for (let i = 1; i <= BOARDS.length; i++) { g.square = 99; takeTurn(g, 1); assert.equal(g.board, i % BOARDS.length); }
-  assert.equal(takeTurn({ ...game(97), board: 1 }, 1).jump, BOARDS[1].jumps[98]);
+test('winning gives two different boards to pick from, never the one that is up', () => {
+  const random = seeded(3), seen = new Set();
+  for (let i = 0; i < 400; i++) { const now = i % BOARDS.length, g = game(99, { board: now }); takeTurn(g, 1, random); const [a, b] = g.choice; assert.ok(a !== b && a !== now && b !== now && BOARDS[a] && BOARDS[b]); seen.add(a); seen.add(b); assert.equal(g.board, now); }
+  assert.equal(seen.size, BOARDS.length);
+  assert.deepEqual(takeTurn({ ...game(97), board: 1 }, 1).jumps, [BOARDS[1].jumps[98]]);
+});
+
+test('a snake or ladder that ends where another starts carries you on', () => {
+  assert.deepEqual(ride({ 5: 30, 30: 12, 12: 40 }, 5), [30, 12, 40]); assert.deepEqual(ride({ 5: 30 }, 6), []);
+  for (const { jumps } of BOARDS) for (const a in jumps) assert.ok(ride(jumps, a).length < 8, `goes round for ever from ${a}`);
 });
 
 test('a turn walks, climbs, slides, pays and doubles once', () => {
   const g = game(6);
-  assert.deepEqual(takeTurn(g, 2), { roll: 2, from: 6, path: [7, 8], jump: 27, kind: null, n: 0, won: 0, doubled: false });
+  assert.deepEqual(takeTurn(g, 2), { roll: 2, from: 6, path: [7, 8], jumps: [27], kind: null, n: 0, won: 0, doubled: false });
   assert.equal(g.square, 27);
   const s = game(36); takeTurn(s, 1); assert.equal(s.square, 3);
   const j = game(9), at10 = SQUARES[10].n; takeTurn(j, 1); assert.equal(j.jackpot, JACKPOT + at10);
@@ -43,9 +50,9 @@ test('a turn walks, climbs, slides, pays and doubles once', () => {
 
 test('reaching the end wins the jackpot without an exact roll, and starts again', () => {
   for (const [from, roll] of [[99, 1], [96, 6], [98, 5]]) {
-    const g = game(from, { jackpot: JACKPOT + 70, double: true }), t = takeTurn(g, roll);
+    const g = game(from, { jackpot: JACKPOT + 70, double: true }), t = takeTurn(g, roll, () => 0);
     assert.equal(t.won, JACKPOT + 70); assert.equal(t.path.at(-1), 100);
-    assert.deepEqual(g, { square: 1, jackpot: JACKPOT, double: false, board: 1 });
+    assert.deepEqual(g, { square: 1, jackpot: JACKPOT, double: false, choice: [1, 2] });
   }
 });
 

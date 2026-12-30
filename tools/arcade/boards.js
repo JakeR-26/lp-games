@@ -1,7 +1,7 @@
 // Works out boards for the Snakes and Ladders machine that differ to look at but pay like the first one, and compares the boards there are.
-//   node tools/arcade/boards.js                    how each board in pusher/js/snakes-rules.js plays
+//   node tools/arcade/boards.js                    how each board in pusher/js/snakes-boards.js plays
 //   node tools/arcade/boards.js <seed> <ladders> <snakes>    a new one. Ladders and snakes: how many rows each spans, such as 2,2,3,4,8
-import { BOARDS, WEIGHT, cellOf } from '../../pusher/js/snakes-rules.js';
+import { BOARDS, WEIGHT, cellOf, ride } from '../../pusher/js/snakes-rules.js';
 import { seeded } from './page.js';
 
 /** What a trip from start to finish gives on average, worked out exactly: every place the light can be, with and without a doubled ticket square to come. */
@@ -15,15 +15,16 @@ export function odds({ jumps, squares }, close = 1e-7) {
       const i = s * 2 + d, give = (k, n) => { gives[keys.indexOf(k)][i] += n; }; give('rolls', 1);
       for (let r = 1; r <= 6; r++) {
         const x = w[r - 1] / all, on = s + r; if (on >= 100) continue;
-        const at = jumps[on] ?? on, sq = squares[at]; let e = d;
-        if (at < on) { give('snakes', x); if (on > 90) meets[i] += x; } if (at > on) give('ladders', x);
+        const way = [on, ...ride(jumps, on)], at = way.at(-1), sq = squares[at]; let e = d, high = false;
+        for (let j = 1; j < way.length; j++) if (way[j] < way[j - 1]) { give('snakes', x); high ||= way[j - 1] > 90; } else give('ladders', x);
+        if (high) meets[i] += x;
         if (sq?.kind === 'tickets') { give('tickets', x * sq.n * (1 + d)); e = 0; }
         if (sq?.kind === 'double') e = 1;
         if (sq?.kind === 'jackpot') give('pot', x * sq.n);
         if (sq?.kind === 'shower') give('shower', x);
         if (sq?.kind === 'bundle') give('bundle', x);
         if (sq?.kind === 'again') give('rolls', -x);     // that throw is free
-        from.push(i); to.push(at * 2 + e); chance.push(at < on && on > 90 ? -x : x);
+        from.push(i); to.push(at * 2 + e); chance.push(high ? -x : x);
       }
     }
   }
@@ -61,7 +62,7 @@ const near = (a, b) => { const [x, y] = cellOf(a), [X, Y] = cellOf(b); return Ma
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const [seed, up, down] = process.argv.slice(2);
-  if (!seed) { console.table(BOARDS.map(b => Object.fromEntries(Object.entries(odds(b)).map(([k, v]) => [k, +v.toFixed(2)])))); process.exit(); }
+  if (!seed) { console.table(BOARDS.map(b => ({ name: b.name, ...Object.fromEntries(Object.entries(odds(b)).map(([k, v]) => [k, +v.toFixed(2)])) }))); process.exit(); }
   const random = seeded(+seed * 7919), any = n => random() * n | 0, goal = odds(BOARDS[0]), spans = [up, down].map(s => s.split(',').map(Number));
   // The prizes are those of the first board, in the same order up the board: only the squares they are on change.
   const first = BOARDS[0].squares, groups = {}; first.forEach((s, n) => { if (n !== 99) (groups[s.kind] ??= []).push(s.n); });
