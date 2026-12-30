@@ -3,7 +3,7 @@ import { settings } from '../../shared/store.js';
 
 const RATE = 32000, GAP = .022, IDLE_MS = 4000;
 const PARTS = [[1, 1, 1], [1.73, .6, .8], [2.33, .45, .6], [2.96, .22, .45]];   // how a flat disc rings
-let ctx, out, clinks, tray, idle, last = 0;
+let ctx, out, clinks, tray, idle, last = 0, resting = false;
 
 function make(len, fill) {
   const b = ctx.createBuffer(1, Math.ceil(RATE * len), RATE), d = b.getChannelData(0);
@@ -24,7 +24,7 @@ function build() {
   }));
 }
 const quiet = p => p?.catch?.(() => {});
-function rest() { clearTimeout(idle); if (ctx?.state === 'running') quiet(ctx.suspend()); }
+function rest() { clearTimeout(idle); if (ctx?.state === 'running') { resting = true; quiet(ctx.suspend()); } }
 
 /** Call from a tap or key press. */
 export function unlockAudio() {
@@ -33,17 +33,24 @@ export function unlockAudio() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* not supported */ }
+      // Playback is heard even with an iPhone on silent. The game's own sound setting is what turns it off.
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not supported */ }
       ctx = new AC({ latencyHint: 'interactive' });
       out = ctx.createDynamicsCompressor(); out.connect(ctx.destination);
       build();
       document.addEventListener('visibilitychange', () => { if (document.hidden) rest(); });
     }
-    if (ctx.state !== 'running') quiet(ctx.resume());
+    // Suspending takes a moment, and until it is done the state still says running.
+    if (ctx.state !== 'running' || resting) { resting = false; quiet(ctx.resume()); }
     clearTimeout(idle); idle = setTimeout(rest, IDLE_MS * 4);
   } catch { /* sound is never worth breaking the game for */ }
 }
-settings.onChange((name, on) => { if (name === 'sound') { if (on) unlockAudio(); else rest(); } });
+settings.onChange((name, on) => { if (name === 'sound') { if (on) hello(); else rest(); } });
+/** Turning the sound on is heard at once, so that the button is seen to work. */
+function hello() {
+  unlockAudio();
+  if (ctx) quiet(ctx.resume().then(() => tune([784, 1175], .08, .12)));
+}
 
 function start(buf, vol, rate, x) {
   if (ctx?.state !== 'running' || !settings.get('sound')) return;

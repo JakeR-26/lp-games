@@ -87,8 +87,8 @@ function sleep() {
 function build() {
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) return;
-  // Ambient mixes with the person's own music and follows the silent switch.
-  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* not supported */ }
+  // Playback is heard even with an iPhone on silent. The game's own sound setting is what turns it off.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not supported */ }
   ctx = new Audio({ latencyHint: 'interactive' });
   out = makeOutput(ctx);
   seen = null;
@@ -103,6 +103,8 @@ function build() {
     if (!on) { clearTimeout(idleTimer); idleTimer = setTimeout(sleep, 80); }
   });
 }
+// Turning the sound on is heard at once, so that the switch is seen to work.
+settings.onChange((name, on) => { if (name === 'sound' && on) play('connect'); });
 
 // After a phone call iOS can leave a context that says it is running while its clock stands still.
 function stalled() {
