@@ -206,7 +206,7 @@ function throwDice() {
   inside = { ...heartNow(), ...was };
   dice = { n: roll, since: 0 };
   go = { turn, time: 0, stage: 'spin', done: 0, square: turn.from };
-  view.jackpot(turn.won || state.jackpot); keep(); words(null, ['ROLLING', '. . .']);
+  view.jackpot(turn.won || state.jackpot); keep(); paint(); words(null, ['ROLLING', '. . .']);
 }
 /** A tick for each number that goes by, so that it is heard slowing down. The fastest ones run together. */
 function rattle(since) {
@@ -317,7 +317,7 @@ function paint() {
   collect.setAttribute('aria-label', state.tray ? `Collect ${money2(state.tray)} from the drop tray` : 'Drop tray, empty'); collect.disabled = !state.tray;
   if (state.tray !== till) { till = state.tray; view.parts.till(`\u00a3${(till * 2 / 100).toFixed(2)}`, !!till); }
   if (!go && !party) words();
-  const say = resting ? 'rest' : !state.pot ? state.tray ? null : 'empty' : state.dropped < 3 ? 'how' : null;
+  const say = resting ? 'rest' : !state.pot ? state.tray ? null : 'empty' : state.dropped < 3 && !go ? 'how' : null;
   if (say === said) return;
   said = say; note.hidden = !say;
   if (say === 'how') note.replaceChildren(h('p', {}, `Tap a slot. Push off ${PUSH.roll} to roll!`));
