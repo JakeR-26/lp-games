@@ -132,8 +132,8 @@ function wheelArt(lit) {
   if (!lit) { oval(g, 0, 0, RIM - 24); g.fillStyle = 'rgb(20 6 0 / .34)'; g.fill(); }
   return c;
 }
-/** show: { skulls, goblets, light (the lit slice, or -1), open (true while the temple is open, 'once' for a single spin), sum (tickets won on it so far), flash } */
-export function heartArt({ skulls, goblets, light, open, sum, flash }) {
+/** show: { skulls, goblets, chase (how brightly the last skull or goblet still to get is glowing, from 0 to 1), light (the lit slice, or -1), open (true while the temple is open, 'once' for a single spin), sum (tickets won on it so far), flash } */
+export function heartArt({ skulls, goblets, chase, light, open, sum, flash }) {
   wheels ??= [wheelArt(false), wheelArt(true)];
   if (!heart) {
     heart = [canvas(HW, HH), canvas(HW, HH)];
@@ -155,12 +155,18 @@ export function heartArt({ skulls, goblets, light, open, sum, flash }) {
   // The right side: four skulls to open the temple, then the goblets for the jackpot.
   const L = CX + RIM + 24, W = HW - L - 16, M = L + W / 2, size = Math.min(W / 4.3, 66);
   slab(g, L, 14, W, HH * .55, 22); g.fillStyle = 'rgb(28 8 2 / .82)'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#e8912a'; g.stroke();
-  for (let i = 0; i < SKULLS; i++) skull(g, M + (i % 2 ? 1 : -1) * W * .24, 84 + (i >> 1) * 124, size, open === true || i < skulls);
-  fat(g, open === true ? 'TEMPLE OPEN!' : open ? 'ONE SPIN!' : 'LIGHT 4 TO PLAY', M, HH * .55 - 18, 34, open ? '#ffe95c' : '#fff', '#5c1400', 9, W - 30);
+  const oneSkull = skulls === SKULLS - 1, oneGoblet = goblets === GOBLETS - 1;
+  for (let i = 0; i < SKULLS; i++) {
+    const x = M + (i % 2 ? 1 : -1) * W * .24, y = 84 + (i >> 1) * 124, on = open === true || i < skulls;
+    if (oneSkull && !on) { oval(g, x, y, size * 1.2); g.fillStyle = `rgb(255 200 40 / ${.55 * chase})`; g.fill(); }
+    skull(g, x, y, size, on);
+  }
+  fat(g, open === true ? 'TEMPLE OPEN!' : open ? 'ONE SPIN!' : oneSkull ? 'ONE MORE SKULL!' : 'LIGHT 4 TO PLAY', M, HH * .55 - 18, 34, open ? '#ffe95c' : '#fff', '#5c1400', 9, W - 30);
   const T = HH * .55 + 28, h = HH - T - 14;
   slab(g, L, T, W, h, 22); g.fillStyle = 'rgb(12 40 96 / .9)'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#e8912a'; g.stroke();
+  if (oneGoblet) { oval(g, L + W * (GOBLETS - .5) / GOBLETS * .92 + W * .04, T + h * .37, h * .36); g.fillStyle = `rgb(255 220 60 / ${.6 * chase})`; g.fill(); }
   for (let i = 0; i < GOBLETS; i++) goblet(g, L + W * (i + .5) / GOBLETS * .92 + W * .04, T + h * .37, Math.min(h * .27, W * .13), i < goblets);
-  fat(g, 'WINS JACKPOT', M, T + h - 34, 38, '#ffe14d', '#5c0014', 10, W - 26);
+  fat(g, oneGoblet ? 'ONE FOR JACKPOT!' : 'WINS JACKPOT', M, T + h - 34, 38, '#ffe14d', '#5c0014', 10, W - 26);
   return heart[1];
 }
 
@@ -219,8 +225,8 @@ export function signArt(jackpot) {
 // ---- the dice wheel, with lit words each side of it ----
 const DW = 1024, DH = Math.round(DW * (TEMPLE.dice[1] - TEMPLE.dice[0]) / (2 * TEMPLE.boardW));
 let shown = null;
-/** left and right are [small words, big words, colour]. n is the number lit on the dice wheel, and still whether it has stopped there. */
-export function displayArt(left, right, n = 6, still = true) {
+/** left and right are [small words, big words, colour]. n is the number lit on the dice wheel, and still whether it has stopped there. want: the number that would be good to roll, or 0. */
+export function displayArt(left, right, n = 6, still = true, want = 0) {
   shown ??= canvas(DW, DH);
   const g = shown.getContext('2d'), H = DH, m = DW / 2, c = H / 2, R = H / 2 - 6;
   g.fillStyle = '#e8912a'; g.fillRect(0, 0, DW, H); g.fillStyle = '#150703'; slab(g, 8, 8, DW - 16, H - 16, 22); g.fill();
@@ -238,7 +244,8 @@ export function displayArt(left, right, n = 6, still = true) {
     star(g, m + Math.cos(gap) * R * .8, c + Math.sin(gap) * R * .8, 8); g.fillStyle = '#ffd23f'; g.fill();
     g.save(); g.translate(m + Math.cos(a) * R * .75, c + Math.sin(a) * R * .75);
     if (on) { g.shadowColor = '#ffd200'; g.shadowBlur = 22; oval(g, 0, 0, R * .27); g.fillStyle = '#ffe95c'; g.fill(); g.fill(); g.shadowBlur = 0; }
-    diceFace(g, k, R * (on ? .21 : .17), on ? '#ff2a36' : '#8f1420', on ? '#fff' : '#d9a0a4'); g.restore();
+    if (k === want) { oval(g, 0, 0, R * .25); g.lineWidth = 7; g.strokeStyle = '#00a83c'; g.stroke(); }
+    diceFace(g, k, R * (on ? .21 : .17), on ? '#ff2a36' : k === want ? '#18a044' : '#8f1420', on || k === want ? '#fff' : '#d9a0a4'); g.restore();
   }
   oval(g, m, c, R * .50); g.fillStyle = still ? '#ffe14d' : '#17306e'; g.fill();
   g.save(); g.translate(m, c); diceFace(g, n, R * .36, '#e3121f', '#fff'); g.restore();

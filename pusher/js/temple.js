@@ -7,7 +7,7 @@ import { tickets, addTickets } from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
 import { APRON, TILL, TILL_SIZE, onPanel, putIn, rollOn, rolling, blocked, leave, settle, landed } from './snakes-machine.js';
 import { TEMPLE } from './temple-machine.js';
-import { JACKPOT, CLIMB, PUSH, AGAIN, RAIN, SHOWER, BOOST, SKULLS, GOBLETS, TRAIL, WHEEL, takeTurn, rollDice } from './temple-rules.js';
+import { JACKPOT, CLIMB, PUSH, AGAIN, RAIN, SHOWER, SKULLS, GOBLETS, TRAIL, WHEEL, hopeFrom, takeTurn, rollDice } from './temple-rules.js';
 import { createView } from './view.js';
 import { visitChange } from './purse.js';
 import { CHIP, SPIN_S, toGo } from './snakes-cabinet.js';
@@ -53,6 +53,7 @@ root.append(stage, printer.el, pops, bar, note, sky, prize, collect, safe);
 
 let physics, world, view, state, frame = 0, last = 0, owed = 0, touched = 0, resting = false, dirty = false, saved = 0, said = null, picked = -1, party = null;
 let owing = 0, raining = 0, drip = 0;   // owing: tickets won but still to come out of the printer
+let burst = { n: 0, age: 9 }, sweep = 9;        // light on the square just landed on, and round the whole trail: how long ago each began
 let go = null, dice = { n: 6, since: 99 }, light = 0, trail = [];   // go: the turn being shown. light: the lit square
 const ready = [0, 0];                    // when each slot takes its next coin
 const toys = new Map();                  // the prizes in the machine: which coin place, and { chip } or { bundle }
@@ -95,8 +96,10 @@ function build() {
 }
 // The middle of the board: the skulls and goblets that are lit, and the temple wheel. It is only drawn again when something on it changes.
 let inside = null, drawn = '';
-const heartNow = () => ({ skulls: state.skulls, goblets: state.goblets, light: -1, open: false, sum: 0, flash: false });
+const heartNow = () => ({ skulls: state.skulls, goblets: state.goblets, chase: 0, light: -1, open: false, sum: 0, flash: false });
 function paintHeart() {
+  // What is nearly won glows, in steps, so that it is not drawn more often than it needs to be.
+  inside.chase = inside.skulls === SKULLS - 1 || inside.goblets === GOBLETS - 1 ? Math.round((.5 + .5 * Math.sin(clock * 5)) * 4) / 4 : 0;
   const now = JSON.stringify(inside);
   if (now !== drawn) { drawn = now; view.parts.heart(inside); }
 }
@@ -180,20 +183,24 @@ function addRoll() { state.waiting++; dirty = true; }
 let read = '', till = -1;
 /** The words each side of the dice wheel, and the number lit on it. */
 function words(right = null, left = null) {
-  const more = state.waiting ? ['ROLLS WAITING', state.waiting] : null, need = SKULLS - (inside?.skulls ?? 0);
+  const more = state.waiting ? ['ROLLS WAITING', state.waiting] : null;
+  hope = hopeFrom(light);
   const l = left ?? (state.rolls ? ['LAST ROLL', dice.n] : ['ROLL THE', 'DICE']);
-  const r = right ?? (push.shown > 2 ? ['THIS PUSH', push.shown, push.shown >= PUSH.roll ? '#ff7a80' : undefined] : null) ?? (!state.pot && state.tray ? ['2ps IN TRAY', 'COLLECT'] : null) ?? more ?? (state.double ? ['NEXT WIN', 'x2', '#ff9fd8'] : ['TO THE TEMPLE', need === 1 ? '1 SKULL' : `${need} SKULLS`]);
+  const r = right ?? (push.shown > 2 ? ['THIS PUSH', push.shown, push.shown >= PUSH.roll ? '#ff7a80' : undefined] : null) ?? (!state.pot && state.tray ? ['2ps IN TRAY', 'COLLECT'] : null) ?? more ?? (state.double ? ['NEXT WIN', 'x2', '#ff9fd8'] : hoping());
   saying = [l, r]; showWords();
 }
+let hope = null;                        // what there is to roll for: see hopeFrom
+/** What to roll for and what it would win, in words. */
+const hoping = () => [`ROLL A ${hope.roll}`, hope.on === 'skull' ? inside?.skulls === SKULLS - 1 ? 'TEMPLE!' : 'SKULL' : { 25: 'FOR 25', spin: 'SPIN', pot: 'BOOSTER', shower: 'SHOWER', again: '3 ROLLS' }[hope.on], hope.on === 'skull' ? '#8dff9a' : '#ffd25e'];
 let saying = [['', ''], ['', '']];
 function showWords() {
-  const still = !(go?.stage === 'spin' && go.time < SPIN_S), n = still ? dice.n : lit(go.time), now = `${saying}|${n}|${still}`;
-  if (now !== read) { read = now; view.parts.say(...saying, n, still); }
+  const still = !(go?.stage === 'spin' && go.time < SPIN_S), n = still ? dice.n : lit(go.time), want = still && go ? 0 : hope?.roll ?? 0, now = `${saying}|${n}|${still}|${want}`;
+  if (now !== read) { read = now; view.parts.say(...saying, n, still, want); }
 }
 /** The number the light is on this long after it was set off round the dice wheel. It goes round clockwise, slower and slower, and stops on the one thrown. */
 const lit = since => ((dice.n - 1 - Math.max(0, Math.round(toGo(since) / (Math.PI / 3)))) % 6 + 6) % 6 + 1;
 const STEP_S = .22, PAUSE_S = .45, HOLD = .9;
-const TURN_S = 1.7, STOP_S = .75, OPEN_S = 1.9, LAPS = 2;         // the temple wheel: how long a turn takes, how long it rests on where it stopped, how long the temple takes to open, and the fewest times round
+const TURN_S = 2.5, SLOW_S = 3.6, STOP_S = .75, OPEN_S = 1.9, LAPS = 2;         // the temple wheel: how long a turn takes, how long it rests on where it stopped, how long the temple takes to open, and the fewest times round
 function throwDice() {
   const roll = rollDice(), was = { skulls: state.skulls, goblets: state.goblets };
   state.waiting--; state.rolls++;
@@ -204,9 +211,9 @@ function throwDice() {
   if (turn.wheel) { if (!turn.wheel.once) state.temples++; owe(turn.wheel.tickets); }
   if (turn.won) { state.jackpots++; owe(turn.won); }
   inside = { ...heartNow(), ...was };
-  dice = { n: roll, since: 0 };
-  go = { turn, time: 0, stage: 'spin', done: 0, square: turn.from };
-  view.jackpot(turn.won || state.jackpot - (turn.kind === 'pot' ? BOOST : 0)); keep(); paint(); words(null, ['ROLLING', '. . .']);
+  dice = { n: roll, since: 0 }; light = turn.from;
+  go = { turn, time: 0, stage: 'spin', done: 0, square: turn.from, hope: !turn.doubled ? hopeFrom(turn.from) : null, last: was.skulls === SKULLS - 1 };
+  view.jackpot(turn.won || state.jackpot - (turn.kind === 'pot' ? turn.n : 0)); keep(); paint(); hope = hopeFrom(light); words(go.hope ? hoping() : null, ['ROLLING', '. . .']);
 }
 /** A tick for each number that goes by, so that it is heard slowing down. The fastest ones run together. */
 function rattle(since) {
@@ -214,13 +221,21 @@ function rattle(since) {
   if (n === go.face || since - (go.ticked ?? -1) < .06) return;
   go.face = n; go.ticked = since; tune([n % 2 ? 262 : 330], 0, .12);
 }
+/** Two low thumps, over and over, while something big hangs on this. */
+function heartbeat() { if (go.time > (go.beat ?? 0)) { go.beat = go.time + .62; tune([98, 82], .13, .5); buzz(15); } }
+/** The dice has stopped: say so, and whether it is the number that was hoped for. */
+function told(t) {
+  const hit = go.hope?.roll === t.roll, near = go.hope?.on === 'skull' && Math.abs(go.hope.roll - t.roll) === 1;
+  words(hit ? ['YES!', hoping()[1], '#8dff9a'] : near ? ['SO', 'CLOSE!', '#ffb45c'] : null, ['YOU ROLLED', t.roll]);
+  tune(hit ? [880, 1319, 1760, 2093] : near ? [440, 415] : [880, 1319], .07); buzz(hit ? [30, 30, 50] : 20);
+}
 function moveTo(n) { go.square = n; light = n; trail.push({ n, age: 0 }); }
 const EVENTS = {
-  tickets: t => { printer.print(t.n); show(`+${t.n}`, t.doubled ? 'tickets, doubled!' : t.n === 1 ? 'ticket' : 'tickets'); tune(t.n < 25 ? [523, 659, 784, 1047] : [523, 659, 784, 1047, 1319, 1568, 2093], .08); return ['TICKETS', `+${t.n}`, '#ffd25e']; },
+  tickets: t => { if (t.n >= 25 && !reducedMotion()) fireworks.launch(bang); printer.print(t.n); show(`+${t.n}`, t.doubled ? 'tickets, doubled!' : t.n === 1 ? 'ticket' : 'tickets'); tune(t.n < 25 ? [523, 659, 784, 1047] : [523, 659, 784, 1047, 1319, 1568, 2093], .08); return ['TICKETS', `+${t.n}`, '#ffd25e']; },
   again: () => { show(`${AGAIN} free rolls!`, ''); tune([659, 880, 1175, 1568]); return ['FREE ROLLS', `+${AGAIN}`, '#8fe0ff']; },
   double: () => { show('x2', 'your next ticket square'); tune([523, 784, 1047, 1568], .09); return ['NEXT WIN', 'x2', '#ff9fd8']; },
   skull: () => null, spin: () => null,
-  pot: () => { view.jackpot(state.jackpot); show('Pot booster!', `${BOOST} more in the jackpot`); tune([784, 988, 1175, 1568], .08); return ['POT', 'BOOSTER', '#ff7a80']; },
+  pot: t => { view.jackpot(state.jackpot); show('Pot booster!', `${t.n} more in the jackpot`); tune([784, 988, 1175, 1568], .08); return ['POT', 'BOOSTER', '#ff7a80']; },
   shower: () => { rain(SHOWER, 'Coin shower!'); return ['COIN', 'SHOWER', '#6ff5e0']; },
   start: () => ['START', 'NO WIN'],
 };
@@ -231,16 +246,19 @@ function playTurn(dt) {
   const next = stage => { go.stage = stage; go.time = 0; };
   if (go.stage === 'spin') {
     dice.since = go.time; if (go.time < SPIN_S) rattle(go.time);
-    if (go.time < SPIN_S + PAUSE_S) { if (go.time > SPIN_S && !go.told) { go.told = true; words(null, ['YOU ROLLED', t.roll]); tune([880, 1319], .07); buzz(20); } return; }
+    if (go.last && go.hope?.on === 'skull' && go.time < SPIN_S) heartbeat();
+    if (go.time < SPIN_S + PAUSE_S) { if (go.time > SPIN_S && !go.told) { go.told = true; told(t); } return; }
     next('walk');
   }
   if (go.stage === 'walk') {
-    while (go.done < t.path.length && go.time >= go.done * STEP_S) {
+    const big = t.skull || TRAIL[t.path.at(-1)] === 25 || t.wheel ? .3 : 0, when = k => k * STEP_S + (k && k === t.path.length - 1 ? big : 0);      // it hangs back a moment before a good square
+    while (go.done < t.path.length && go.time >= when(go.done)) {
       moveTo(t.path[go.done]); tune([523 * 2 ** (go.done * 2 / 12)], 0, .12);
       if (t.skull && go.done === t.path.length - 1) { inside.skulls++; tune([784, 1175, 1568, 2349], .07, .16); buzz([20, 30, 40]); pop(onBoard(TEMPLE.board[1] - 4), inside.skulls < SKULLS ? `${inside.skulls} of ${SKULLS} skulls` : 'All 4 skulls!'); }
+      if (go.done === t.path.length - 1) { burst = { n: light, age: 0 }; if (big) { sweep = 0; tune([1047, 1568, 2093], .05, .12); } }
       go.done++;
     }
-    if (go.time < t.path.length * STEP_S + .15) return;
+    if (go.time < t.path.length * STEP_S + big + .15) return;
     next('land');
   }
   if (go.stage === 'land') {
@@ -255,15 +273,20 @@ function playTurn(dt) {
   if (go.stage === 'open') { inside.flash = (go.time * 6 | 0) % 2 === 0; if (go.time < OPEN_S) return; inside.flash = false; next('turn'); }
   if (go.stage === 'turn') {
     const w = go.wheel, n = WHEEL.length, end = t.wheel.spins[w.k], steps = LAPS * n + ((end - w.at) % n + n) % n;
-    const gone = Math.round(steps * (1 - (1 - Math.min(1, go.time / TURN_S)) ** 2.2)), on = (w.at + gone) % n;
+    // With one goblet to go it settles more slowly still.
+    const close = inside.goblets === GOBLETS - 1, long = close ? SLOW_S : TURN_S;
+    if (close) heartbeat();
+    const gone = Math.round(steps * (1 - (1 - Math.min(1, go.time / long)) ** 2.7)), on = (w.at + gone) % n;
     if (on !== inside.light) { inside.light = on; if (go.time - (w.ticked ?? -1) > .055 || go.time < .05) { w.ticked = go.time; tune([on % 2 ? 392 : 494], 0, .12); } }
-    if (go.time < TURN_S) return;
+    if (go.time < long) return;
     inside.light = end; w.at = end; w.ticked = -1; next('stop');
     const what = WHEEL[end];
-    if (what === 'goblet') { inside.goblets++; tune([659, 988, 1319, 1976], .08, .18); buzz([30, 40, 60]); words(['GOBLETS', `${inside.goblets} OF ${GOBLETS}`, '#ffe14d'], ['TEMPLE', 'WHEEL']); }
+    if (what === 'goblet') { inside.goblets++; sweep = 0; if (!reducedMotion()) fireworks.launch(bang); tune([659, 988, 1319, 1976], .08, .18); buzz([30, 40, 60]); words(['GOBLETS', `${inside.goblets} OF ${GOBLETS}`, '#ffe14d'], ['TEMPLE', 'WHEEL']); }
     else if (what === 'snake' && t.wheel.once) { tune([523, 440, 392, 330], .09, .16); words(['SNAKE!', 'NO WIN', '#ff7a80'], ['TEMPLE', 'WHEEL']); show('Snake!', 'no win this time'); }
     else if (what === 'snake') { tune([880, 784, 698, 587, 523, 440, 392, 330], .09, .16); buzz([30, 40, 60]); words(['SNAKE!', 'THE END', '#ff7a80'], ['TEMPLE', 'WHEEL']); show(t.wheel.tickets ? `+${t.wheel.tickets}` : 'Snake!', t.wheel.tickets ? 'tickets from the temple' : 'the temple closes'); }
     else { inside.sum += what; printer.print(what); tune([523, 659, 784, 1047, 1319], .07); words(['TICKETS', `+${what}`, '#ffd25e'], ['TEMPLE', 'WHEEL']); bump(stubs); }
+    // Stopping right beside the goblet that would have won it
+    if (close && what !== 'goblet' && [1, n - 1].some(k => WHEEL[(end + k) % n] === 'goblet')) words(saying[1], ['SO', 'CLOSE!']);
     if (t.wheel.once && typeof what === 'number') show(`+${what}`, 'tickets');
     if (t.wheel.once && what === 'goblet' && !t.won) show('Goblet!', `${inside.goblets} of ${GOBLETS} for the jackpot`);
   }
@@ -401,6 +424,7 @@ async function openMenu() {
   const choice = await dialog({
     title: 'Temple of Tickets',
     body: h('div', {}, h('p', {}, `Put a 2p in either slot. If you push ${PUSH.roll} or more 2ps off the front together, the dice rolls and the light moves round the trail. A push of ${PUSH.twice} rolls it twice. You win what you land on, and every roll adds ${CLIMB} to the jackpot.`),
+      h('p', {}, 'The number marked in green on the dice wheel is the one to hope for.'),
       h('p', {}, `Light ${SKULLS} skulls to open the temple and spin its wheel. You keep every ticket it stops on until a snake ends it. Goblets stay lit for next time.`),
       key, h('p', {}, 'Push ticket bundles and free roll chips off the front to win them.'),
       line('Coins put in', state.dropped), line('Dice rolls', state.rolls), line('Temples opened', state.temples), line('Tickets won', state.tickets), line('Jackpots', state.jackpots)),
@@ -422,6 +446,14 @@ function draw() {
   if (party) for (let k = 0; k < 9; k++) { const n = (Math.floor(party.time * 14) + k * 3) % TRAIL.length; lamps.push([n, ...[[1, .3, .3], [1, .85, .2], [.3, 1, .5], [.3, .7, 1]][k % 4], .75]); }
   else {
     for (const x of trail) if (x.n !== light) lamps.push([x.n, 1, .7, .3, .6 * (1 - x.age / .7)]);
+    const n = TRAIL.length, turning = go?.stage === 'spin', seen = !turning && go ? null : hope;
+    if (seen && !(turning && go.told)) { const [r, g, b] = seen.on === 'skull' ? [.3, 1, .5] : [1, .8, .3]; lamps.push([(light + seen.roll) % n, r, g, b, .4 + .35 * Math.sin(t * 7)]); }      // what to hope for
+    if (turning) lamps.push([(go.turn.from + (go.time < SPIN_S ? lit(go.time) : dice.n)) % n, 1, 1, 1, go.told ? .8 : .4]);      // where the number on the dice would take the light
+    for (let k = 0; k < n; k++) {      // light runs round after something good, and all the while the temple opens
+      const head = go?.wheel && go.stage === 'open' ? go.time * 30 % 14 : sweep * 34, d = go?.wheel && go.stage === 'open' ? (head - k % 14 + 14) % 14 : head - k;
+      if (d >= 0 && d < 5) lamps.push([k, 1, .8, .3, .7 * (1 - d / 5)]);
+    }
+    if (burst.age < .5) lamps.push([burst.n, 1, 1, 1, 1 - burst.age * 2]);
     const beat = .5 + .5 * Math.sin(t * 5);
     lamps.push([light, 1, .9, .5, .8 + .2 * beat]);
   }
@@ -450,7 +482,7 @@ function tick(now) {
   owed = Math.min(BUSY, owed + dt); last = now;
   while (owed >= STEP) { step(); owed -= STEP; }
   clock += dt * (party ? 2 : 1); stock(dt); printer.step(dt);
-  dice.since += dt;
+  dice.since += dt; burst.age += dt; sweep += dt;
   for (const x of trail) x.age += dt;
   trail = trail.filter(x => x.age < .7);
   if (go) playTurn(dt); else if (state.waiting && !party) throwDice();

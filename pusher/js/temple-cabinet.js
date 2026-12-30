@@ -35,13 +35,13 @@ function setup({ gl, M, make, texture }) {
     cover(M, m);
   });
   const [frames, knob, readout, shineOn] = beside().map(m => make(m.v)), sink = onPanel(0, 0, -.3).map((v, i) => v - onPanel(0, 0)[i]);
-  const DARK = { skulls: 0, goblets: 0, light: -1 };
+  const DARK = { skulls: 0, goblets: 0, chase: 0, light: -1 };
   for (const [unit, art] of [[5, displayArt(['', ''], ['', ''])], [6, tillArt('\u00a30.00', false)], [7, heartArt(DARK)]]) texture(unit, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, art));
   const again = (unit, art) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D); };
   const draw = (m, from = 0, n = m.n) => { gl.bindVertexArray(m.a); gl.drawArrays(gl.TRIANGLES, from, n); };
   return {
-    /** Put words on the display each side of the dice wheel, and light number n on it. */
-    say(left, right, n, still) { again(5, displayArt(left, right, n, still)); },
+    /** Put words on the display each side of the dice wheel, and light number n on it, and mark the one to hope for. */
+    say(left, right, n, still, want) { again(5, displayArt(left, right, n, still, want)); },
     /** Show what is in the tray, and whether there is anything to collect. */
     till(text, some) { again(6, tillArt(text, some)); },
     /** The middle of the board: see heartArt. */
