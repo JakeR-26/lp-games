@@ -3,6 +3,7 @@
  * The boards. The machine starts on the first, and each time the jackpot is won the player picks one of two others. They pay alike: check with tools/arcade/boards.js.
  * Games in progress are saved by a board's place in this list, so only add to the end.
  * jumps: where each ladder and snake takes you: up for a ladder, down for a snake. One may end where another starts, and then you go on. The rest say what is on each square, and how much of it.
+ * silly: a board that need not have 5 snakes and 5 ladders. slim: how thick to draw them, 1 if it is left out.
  * plain: the two colours of the squares with nothing on them.
  */
 export const LAYOUTS = [{
@@ -45,4 +46,13 @@ export const LAYOUTS = [{
   shower: { 11: 1, 23: 1, 34: 1, 87: 1 },
   double: { 4: 1, 55: 1, 81: 1, 84: 1 },
   bundle: { 67: 1, 78: 1, 95: 1 },
+}, {
+  name: 'Snake Pit', silly: true, slim: .74, plain: ['#6b2338', '#823048'],
+  jumps: { 6: 36, 8: 12, 10: 52, 13: 29, 18: 2, 24: 4, 26: 13, 28: 55, 29: 53, 31: 51, 36: 24, 41: 20, 58: 18, 64: 58, 65: 26, 71: 69, 73: 87, 75: 67, 77: 97, 78: 62, 86: 94, 88: 92, 89: 91, 91: 71, 98: 80 },
+  again: { 4: 1, 44: 1, 83: 1 },
+  tickets: { 2: 3, 7: 4, 9: 4, 22: 4, 30: 11, 33: 6, 42: 9, 45: 10, 53: 9, 57: 14, 63: 18, 68: 17, 69: 10, 76: 18, 79: 19, 81: 15, 85: 19, 99: 30 },
+  jackpot: { 16: 50, 19: 100, 60: 200, 93: 200, 96: 200 },
+  bundle: { 37: 1, 66: 1, 70: 1 },
+  shower: { 39: 1, 46: 1, 61: 1, 74: 1 },
+  double: { 59: 1, 95: 1 },
 }];

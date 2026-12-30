@@ -220,8 +220,8 @@ const EVENTS = {
 };
 /** Set off along the next snake or ladder of the turn. */
 function ride() {
-  const to = go.turn.jumps[go.rode], up = to > go.square, more = go.rode ? 'AND ' : '';
-  words(up ? ['LADDER', `${more}UP!`, '#8dff9a'] : [more ? 'AND ANOTHER' : 'OH NO!', 'SNAKE', '#ff7a80'], go.square); buzz(up ? 30 : [30, 40, 60]);
+  const to = go.turn.jumps[go.rode], up = to > go.square, more = go.rode ? 'AND ' : '', fell = go.rode && go.square < (go.turn.jumps[go.rode - 2] ?? go.turn.path.at(-1));
+  words(up ? ['LADDER', `${more}UP!`, '#8dff9a'] : [fell ? 'AND ANOTHER' : 'OH NO!', 'SNAKE', '#ff7a80'], go.square); buzz(up ? 30 : [30, 40, 60]);
   tune(up ? [523, 587, 659, 784, 880, 1047, 1175, 1319] : [880, 784, 698, 587, 523, 440, 392, 330], .09, .16); go.way = squaresBetween(go.square, to);
 }
 /** Show the turn a little further on: the dice spins, the light steps along, a snake or ladder carries it, then the square does its thing. */

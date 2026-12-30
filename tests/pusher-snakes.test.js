@@ -11,7 +11,7 @@ const physics = await WebAssembly.compile(readFileSync(new URL('../pusher/js/phy
 const seeded = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const SQUARES = BOARDS[0].squares, game = (square, more) => ({ square, jackpot: JACKPOT, double: false, ...more });
 
-BOARDS.forEach(({ jumps, squares }, i) => test(`board ${i}: no two snakes or ladders share a square, and none hides a prize`, () => {
+BOARDS.forEach(({ jumps, squares, silly }, i) => !silly && test(`board ${i}: no two snakes or ladders share a square, and none hides a prize`, () => {
   const ends = Object.entries(jumps).flatMap(([a, b]) => [+a, b]);
   assert.equal(new Set(ends).size, 20); assert.equal(Object.entries(jumps).filter(([a, b]) => b > a).length, 5); assert.ok(jumps[98] < 98);
   for (const n of ends) { assert.ok(n > 1 && n < 100); assert.equal(squares[n], undefined, `square ${n}`); }
@@ -21,8 +21,17 @@ BOARDS.forEach(({ jumps, squares }, i) => test(`board ${i}: no two snakes or lad
   const count = b => b.squares.reduce((o, s) => ({ ...o, [s.kind]: (o[s.kind] ?? 0) + s.n }), {}); assert.deepEqual(count({ squares }), count(BOARDS[0]));
 }));
 
-test('every board pays like the first', () => {
-  const [first, ...others] = BOARDS.map(b => payout(b));
+BOARDS.forEach((b, i) => b.silly && test(`silly board ${i}: it can be played, hides no prize and pays like the first`, () => {
+  const { jumps, squares } = b, lines = Object.entries(jumps).map(([a, z]) => [+a, z]);
+  assert.ok(jumps[98] < 98); assert.deepEqual(squares[99], { kind: 'tickets', n: 30 }); assert.equal(squares[1] ?? squares[100], undefined);
+  assert.equal(new Set(lines.map(l => l[1])).size, lines.length, 'two end on one square');
+  for (const [a, z] of lines) { assert.ok(a > 1 && a < 100 && z > 1 && z < 100 && a !== z); assert.equal(squares[a], undefined, `a prize is hidden on ${a}`); assert.ok(ride(jumps, a).length <= 6, `too long a ride from ${a}`); }
+  squares.forEach(s => { if (s.kind === 'tickets') assert.ok(s.n >= 2 && s.n <= 30); if (s.kind === 'jackpot') assert.ok(s.n >= 50 && s.n <= 200); });
+  const first = payout(BOARDS[0]), o = payout(b); for (const k of ['rolls', 'tickets', 'pot', 'shower', 'bundle']) assert.ok(Math.abs(o[k] / first[k] - 1) < .05, `${k}: ${o[k]}, not ${first[k]}`);
+}));
+
+test('every normal board pays like the first', () => {
+  const [first, ...others] = BOARDS.filter(b => !b.silly).map(b => payout(b));
   for (const o of others) { for (const k of ['rolls', 'tickets', 'pot', 'shower', 'bundle']) assert.ok(Math.abs(o[k] / first[k] - 1) < .03, `${k}: ${o[k]}, not ${first[k]}`); assert.ok(Math.abs(o.top - first.top) < .06); }
 });
 

@@ -7,11 +7,11 @@ export const WEIGHT = { from: 89, snake: 2 };    // from this square on, a throw
 export const PUSH = { roll: 8, twice: 20, gap: .6 };          // how many 2ps off the front in one push throw the dice, how many throw it again, and the longest wait between two of them, in seconds
 export const SHOWER = 40;                        // coins in a coin shower square
 
-/** Each board as { name, plain, jumps, squares }, where squares gives what is on each: { kind, n } or undefined. */
-export const BOARDS = LAYOUTS.map(({ name, plain, jumps, ...kinds }) => {
+/** Each board as { name, plain, jumps, squares, silly, slim }, where squares gives what is on each: { kind, n } or undefined. */
+export const BOARDS = LAYOUTS.map(({ name, plain, jumps, silly = false, slim = 1, ...kinds }) => {
   const squares = [];
   for (const [kind, on] of Object.entries(kinds)) for (const [at, n] of Object.entries(on)) squares[at] = { kind, n };
-  return { name, plain, jumps, squares };
+  return { name, plain, jumps, squares, silly, slim };
 });
 /** The board a game is on. */
 export const boardOf = game => BOARDS[game.board] ?? BOARDS[0];

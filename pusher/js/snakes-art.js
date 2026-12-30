@@ -46,24 +46,25 @@ export function tile(g, { kind, n }) {
   if (kind === 'shower') for (const [x, y] of [[-44, 14], [0, -20], [44, 18]]) coin2p(g, x, y, 33);
   if (kind === 'bundle') { g.save(); g.rotate(-.1); g.lineWidth = 8; g.strokeStyle = '#5c0a40'; slab(g, -62, -34, 124, 68, 10); g.fillStyle = '#ffe9a8'; g.stroke(); g.fill(); g.fillStyle = '#d1318f'; g.fillRect(-62, -12, 124, 24); star(g, 0, 0, 27); g.lineWidth = 7; g.stroke(); g.fillStyle = GOLD; g.fill(); g.restore(); }
 }
-function ladder(g, a, b) {
-  const [x, y] = middle(a), [X, Z] = middle(b), long = Math.hypot(X - x, Z - y), w = 34;
+/** slim: how thick to draw it, 1 as usual. short: how far before the middle of its last square it stops, where another one starts or a prize is. */
+function ladder(g, a, b, slim = 1, short = 0) {
+  const [x, y] = middle(a), [X, Z] = middle(b), long = Math.hypot(X - x, Z - y) - short, w = 34 * slim;
   g.save(); g.translate(x, y); g.rotate(Math.atan2(Z - y, X - x)); g.lineCap = 'round';
   const lines = (dy, colour, side, rung) => {
-    g.strokeStyle = colour; g.lineWidth = rung; g.beginPath();
-    for (let k = 1, n = Math.round(long / 52); k < n; k++) { const t = 4 + (long - 8) * k / n; g.moveTo(t, -w + dy); g.lineTo(t, w + dy); }
-    g.stroke(); g.lineWidth = side; g.beginPath(); for (const s of [-w, w]) { g.moveTo(-20, s + dy); g.lineTo(long + 20, s + dy); } g.stroke();
+    g.strokeStyle = colour; g.lineWidth = rung * slim; g.beginPath();
+    for (let k = 1, n = Math.round(long / (52 * slim)); k < n; k++) { const t = 4 + (long - 8) * k / n; g.moveTo(t, -w + dy); g.lineTo(t, w + dy); }
+    g.stroke(); g.lineWidth = side * slim; g.beginPath(); for (const s of [-w, w]) { g.moveTo(-20 * slim, s + dy); g.lineTo(long + 20 * slim, s + dy); } g.stroke();
   };
-  lines(9, 'rgb(0 30 15 / .35)', 24, 20); lines(0, '#5e2c00', 26, 22); lines(0, '#ffb42e', 15, 11); lines(-3, '#ffe9a0', 4, 3);
+  lines(9 * slim, 'rgb(0 30 15 / .35)', 24, 20); lines(0, '#5e2c00', 26, 22); lines(0, '#ffb42e', 15, 11); lines(-3 * slim, '#ffe9a0', 4, 3);
   g.restore();
 }
 export const SKINS = [['#ff5470', '#ffd23f', '#7a0a2a'], ['#8f5bff', '#ff9bf0', '#2e0c80'], ['#ff8a1f', '#ffe45c', '#7a2c00'], ['#26b6ff', '#c4f6ff', '#06407e'], ['#ff4fb4', '#ffe0f2', '#76084c'], ['#7ddc2a', '#f4ff8a', '#1f5c06'], ['#f23b2f', '#ffb199', '#6b0905']];
 /** A snake along a set of points, head first. */
-export function snakeOn(g, points, [skin, spots, edge], wide) {
+export function snakeOn(g, points, [skin, spots, edge], wide, slim = 1) {
   const N = points.length, w = i => wide * (i < N * .12 ? .82 + i / N * 1.5 : 1 - ((i / N - .12) / .88) ** 2 * .72);
   g.lineCap = g.lineJoin = 'round';
   const body = (extra, colour, dy = 0, from = 0) => { for (let i = N - 1; i > from; i--) { g.strokeStyle = colour; g.lineWidth = Math.max(2, w(i) + extra); g.beginPath(); g.moveTo(points[i][0], points[i][1] + dy); g.lineTo(points[i - 1][0], points[i - 1][1] + dy); g.stroke(); } };
-  body(12, 'rgb(0 30 15 / .3)', 10); body(14, edge); body(0, skin);
+  body(12 * slim, 'rgb(0 30 15 / .3)', 10 * slim); body(14 * slim, edge); body(0, skin);
   g.fillStyle = spots;
   for (let i = 7; i < N - 4; i += 5) { const [x, y] = points[i], q = points[i + 1], t = Math.atan2(q[1] - y, q[0] - x); g.save(); g.translate(x, y); g.rotate(t); g.beginPath(); g.moveTo(-w(i) * .34, 0); g.lineTo(0, -w(i) * .36); g.lineTo(w(i) * .34, 0); g.lineTo(0, w(i) * .36); g.fill(); g.restore(); }
 }
@@ -81,15 +82,16 @@ export function snakeHead(g, x, y, t, r, [skin, spots, edge], mood = 'idle') {
   }
   g.fillStyle = spots; oval(g, r * -.55, r * .05, r * .16); g.fill(); g.restore();
 }
-function snake(g, from, to, i) {
-  const [x, y] = middle(from), [X, Z] = middle(to), long = Math.hypot(X - x, Z - y), t = Math.atan2(Z - y, X - x), N = long > 500 ? 74 : 46, waves = Math.max(1.5, Math.round(long / 170) / 2 + .5), points = [];
-  for (let k = 0; k < N; k++) { const q = k / (N - 1), side = Math.sin(q * waves * TAU) * (long > 500 ? 36 : 27) * Math.sin(Math.min(1, q * 3) * Math.PI / 2) * (1 - q * .3); points.push([x + (X - x) * q - Math.sin(t) * side, y + (Z - y) * q + Math.cos(t) * side]); }
+function snake(g, from, to, i, slim = 1, short = 0) {
+  const [x, y] = middle(from), [X0, Z0] = middle(to), full = Math.hypot(X0 - x, Z0 - y), X = X0 - (X0 - x) * short / full, Z = Z0 - (Z0 - y) * short / full;
+  const long = full - short, t = Math.atan2(Z - y, X - x), N = long > 500 ? 74 : 46, waves = Math.max(1.5, Math.round(long / 170) / 2 + .5), points = [];
+  for (let k = 0; k < N; k++) { const q = k / (N - 1), side = Math.sin(q * waves * TAU) * (long > 500 ? 36 : 27) * slim * Math.sin(Math.min(1, q * 3) * Math.PI / 2) * (1 - q * .3); points.push([x + (X - x) * q - Math.sin(t) * side, y + (Z - y) * q + Math.cos(t) * side]); }
   const skin = SKINS[i % SKINS.length];
-  snakeOn(g, points, skin, long > 500 ? 48 : 40);
+  snakeOn(g, points, skin, (long > 500 ? 48 : 40) * slim, slim);
   const [a, b] = points, face = Math.atan2(a[1] - b[1], a[0] - b[0]);
-  snakeHead(g, a[0], a[1], Math.cos(face) < 0 ? Math.PI + .25 : -.25, long > 500 ? 44 : 38, skin);
+  snakeHead(g, a[0], a[1], Math.cos(face) < 0 ? Math.PI + .25 : -.25, (long > 500 ? 44 : 38) * slim, skin);
 }
-function board(g, { plain, jumps, squares }) {
+function board(g, { plain, jumps, squares, slim }) {
   const W = S, H = BOARD_H;
   g.fillStyle = fade(g, 0, 0, W, H, '#ffe07a', '#e08a18', '#ffd865', '#b8620c'); g.fillRect(0, 0, W, H);
   g.fillStyle = INK; g.fillRect(EDGE - 10, EDGE - 10, W - 2 * EDGE + 20, H - 2 * EDGE + 20);
@@ -104,8 +106,9 @@ function board(g, { plain, jumps, squares }) {
     g.font = `900 ${sq ? 30 : 46}px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = sq ? 'left' : 'center';
     g.fillStyle = sq ? 'rgb(0 0 0 / .6)' : 'rgb(255 255 255 / .62)'; g.fillText(n, sq ? l + 9 : x, sq ? t + 21 : y + 2);
   }
-  Object.entries(jumps).forEach(([a, b]) => { if (b > a) ladder(g, +a, b); });
-  let i = 0; for (const [a, b] of Object.entries(jumps)) if (b < a) snake(g, +a, b, i++);
+  const short = b => jumps[b] ? 54 : squares[b] ? 62 : 0;      // leave room for what is on its last square
+  Object.entries(jumps).forEach(([a, b]) => { if (b > a) ladder(g, +a, b, slim, short(b)); });
+  let i = 0; for (const [a, b] of Object.entries(jumps)) if (b < a) snake(g, +a, b, i++, slim, short(b));
   squares.forEach((sq, n) => { const [x, y] = middle(n), k = Math.min(CW / 200, CH / 132), off = sq.kind === 'jackpot' ? 0 : 6; g.save(); g.translate(x + off, y + off); g.scale(k, k); tile(g, sq); g.restore(); });
   const [x, y] = middle(1); fat(g, 'START', x, y + 3, 50, '#fff', '#0b7a45', 16);
   const [X, Z] = middle(100); fat(g, 'WIN!', X, Z + 3, 74, '#fff', '#c4122f', 20);
