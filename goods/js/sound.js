@@ -112,8 +112,8 @@ function wake() {
 function create() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  // Mix with whatever they are already listening to (Safari).
-  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* not supported */ }
+  // Playback is heard even with an iPhone on silent. The game's own sound setting is what turns it off.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not supported */ }
   ctx = new AC({ latencyHint: 'interactive' });
   master = ctx.createGain();
   master.connect(ctx.destination);
@@ -141,7 +141,12 @@ export function unlockAudio() {
 }
 
 // Sound may be off on the first tap, so turning it on counts as the tap that allows it.
-settings.onChange((name, on) => { if (name === 'sound') { if (on) unlockAudio(); else rest(); } });
+settings.onChange((name, on) => { if (name === 'sound') { if (on) hello(); else rest(); } });
+/** Turning the sound on is heard at once, so that the switch is seen to work. */
+function hello() {
+  unlockAudio();
+  if (ctx) quiet(ctx.resume().then(() => { needsTap = false; if (settings.get('sound')) sound('drop'); }));
+}
 
 function sound(name, step) {
   // A small lead keeps the attack whole even if the audio thread is already ahead.
