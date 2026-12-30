@@ -34,17 +34,17 @@ function openTemple(game, random) {
 
 /**
  * Move the light. game has square, skulls, goblets, jackpot and double, and is changed. Returns what happened, for showing:
- * { roll, from, path (squares passed one by one), skull (which of them lit a skull, or -1), lost (a skull went out), kind, n, wheel (see openTemple, or null), won }
+ * { roll, from, path (squares passed one by one), skull (it landed on one, so another is lit), lost (a skull went out), kind, n, wheel (see openTemple, or null), won }
  */
 export function takeTurn(game, roll, random = Math.random) {
   const from = game.square, path = Array.from({ length: roll }, (_, k) => (from + k + 1) % TRAIL.length);
-  const turn = { roll, from, path, skull: path.findIndex(n => TRAIL[n] === 'skull'), lost: false, kind: null, n: 0, doubled: false, wheel: null, won: 0 };
+  const turn = { roll, from, path, skull: TRAIL[path.at(-1)] === 'skull', lost: false, kind: null, n: 0, doubled: false, wheel: null, won: 0 };
   game.jackpot += CLIMB; game.square = path.at(-1);
   const on = TRAIL[game.square];
   if (typeof on === 'number') { turn.kind = 'tickets'; turn.doubled = game.double; turn.n = on * (game.double ? 2 : 1); game.double = false; }
   else turn.kind = on;
   if (on === 'double') game.double = true;
   if (on === 'start' && game.skulls) { game.skulls--; turn.lost = true; }
-  if (turn.skull >= 0 && ++game.skulls >= SKULLS) { game.skulls = 0; turn.wheel = openTemple(game, random); turn.won = turn.wheel.won; }
+  if (turn.skull && ++game.skulls >= SKULLS) { game.skulls = 0; turn.wheel = openTemple(game, random); turn.won = turn.wheel.won; }
   return turn;
 }

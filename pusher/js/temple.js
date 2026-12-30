@@ -238,7 +238,7 @@ function playTurn(dt) {
   if (go.stage === 'walk') {
     while (go.done < t.path.length && go.time >= go.done * STEP_S) {
       moveTo(t.path[go.done]); tune([523 * 2 ** (go.done * 2 / 12)], 0, .12);
-      if (go.done === t.skull) { inside.skulls++; tune([784, 1175, 1568, 2349], .07, .16); buzz([20, 30, 40]); pop(onBoard(TEMPLE.board[1] - 4), inside.skulls < SKULLS ? `${inside.skulls} of ${SKULLS} skulls` : 'All 4 skulls!'); }
+      if (t.skull && go.done === t.path.length - 1) { inside.skulls++; tune([784, 1175, 1568, 2349], .07, .16); buzz([20, 30, 40]); pop(onBoard(TEMPLE.board[1] - 4), inside.skulls < SKULLS ? `${inside.skulls} of ${SKULLS} skulls` : 'All 4 skulls!'); }
       go.done++;
     }
     if (go.time < t.path.length * STEP_S + .15) return;

@@ -90,7 +90,7 @@ export function tile(g, on) {
   if (on === 'double') { fat(g, 'NEXT WIN', 0, -34, 46, '#fff', '#5c0040', 12, 216); fat(g, 'x2', 0, 26, 80, '#ffe95c', '#5c0040', 16); }
 }
 export const face = (on, n = 0) => on === 25 ? ['#ffd21f', '#f0560e'] : typeof on === 'number' ? ['#fff3cc', PALE[n % 5]] : { skull: ['#8a2a1a', '#4a0d08'], start: ['#6fc45a', '#1d6a2a'], again: ['#3aa0f0', '#1450b4'], double: ['#ff5fa8', '#b0125c'] }[on];
-export const NAMES = [[5, 'Win that many tickets'], ['skull', 'Pass or land here to light a skull'], ['again', '3 free rolls'], ['double', 'Your next ticket square counts double'], ['start', 'Land on the snake and a skull goes out']];
+export const NAMES = [[5, 'Win that many tickets'], ['skull', 'Land here to light a skull'], ['again', '3 free rolls'], ['double', 'Your next ticket square counts double'], ['start', 'Land on the snake and a skull goes out']];
 function board(g) {
   const W = S, H = BOARD_H;
   g.fillStyle = '#7a3a08'; g.fillRect(0, 0, W, H);
