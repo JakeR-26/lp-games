@@ -4,19 +4,31 @@ import { readFileSync } from 'node:fs';
 import { createWorld, STEP } from '../pusher/js/physics.js';
 import { BEDS } from '../pusher/js/snakes-start.js';
 import { SNAKES, putIn, rollOn, leave, blocked, settle, landed } from '../pusher/js/snakes-machine.js';
-import { JACKPOT, JUMPS, SQUARES, cellOf, takeTurn, rollDice } from '../pusher/js/snakes-rules.js';
+import { JACKPOT, BOARDS, cellOf, takeTurn, rollDice } from '../pusher/js/snakes-rules.js';
+import { odds as payout } from '../tools/arcade/boards.js';
 
 const physics = await WebAssembly.compile(readFileSync(new URL('../pusher/js/physics.wasm', import.meta.url)));
 const seeded = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const game = (square, more) => ({ square, jackpot: JACKPOT, double: false, ...more });
+const SQUARES = BOARDS[0].squares, game = (square, more) => ({ square, jackpot: JACKPOT, double: false, ...more });
 
-test('the board: no two snakes or ladders share a square, and none hides a prize', () => {
-  const ends = Object.entries(JUMPS).flatMap(([a, b]) => [+a, b]);
-  assert.equal(new Set(ends).size, ends.length);
-  for (const n of ends) { assert.ok(n > 1 && n < 100); assert.equal(SQUARES[n], undefined, `square ${n}`); }
+BOARDS.forEach(({ jumps, squares }, i) => test(`board ${i}: no two snakes or ladders share a square, and none hides a prize`, () => {
+  const ends = Object.entries(jumps).flatMap(([a, b]) => [+a, b]);
+  assert.equal(new Set(ends).size, 20); assert.equal(Object.entries(jumps).filter(([a, b]) => b > a).length, 5); assert.ok(jumps[98] < 98);
+  for (const n of ends) { assert.ok(n > 1 && n < 100); assert.equal(squares[n], undefined, `square ${n}`); }
   assert.equal(new Set(Array.from({ length: 100 }, (_, i) => String(cellOf(i + 1)))).size, 100);
   assert.deepEqual([cellOf(1), cellOf(10), cellOf(11), cellOf(100)], [[0, 0], [9, 0], [9, 1], [0, 9]]);
-  SQUARES.forEach(s => { if (s.kind === 'tickets') assert.ok(s.n >= 2 && s.n <= 30); });
+  squares.forEach(s => { if (s.kind === 'tickets') assert.ok(s.n >= 2 && s.n <= 30); });
+  const count = b => b.squares.reduce((o, s) => ({ ...o, [s.kind]: (o[s.kind] ?? 0) + s.n }), {}); assert.deepEqual(count({ squares }), count(BOARDS[0]));
+}));
+
+test('every board pays like the first', () => {
+  const [first, ...others] = BOARDS.map(b => payout(b));
+  for (const o of others) { for (const k of ['rolls', 'tickets', 'pot', 'shower', 'bundle']) assert.ok(Math.abs(o[k] / first[k] - 1) < .03, `${k}: ${o[k]}, not ${first[k]}`); assert.ok(Math.abs(o.top - first.top) < .06); }
+});
+
+test('winning moves the machine on to the next board and round again', () => {
+  const g = game(99); for (let i = 1; i <= BOARDS.length; i++) { g.square = 99; takeTurn(g, 1); assert.equal(g.board, i % BOARDS.length); }
+  assert.equal(takeTurn({ ...game(97), board: 1 }, 1).jump, BOARDS[1].jumps[98]);
 });
 
 test('a turn walks, climbs, slides, pays and doubles once', () => {
@@ -33,7 +45,7 @@ test('reaching the end wins the jackpot without an exact roll, and starts again'
   for (const [from, roll] of [[99, 1], [96, 6], [98, 5]]) {
     const g = game(from, { jackpot: JACKPOT + 70, double: true }), t = takeTurn(g, roll);
     assert.equal(t.won, JACKPOT + 70); assert.equal(t.path.at(-1), 100);
-    assert.deepEqual(g, { square: 1, jackpot: JACKPOT, double: false });
+    assert.deepEqual(g, { square: 1, jackpot: JACKPOT, double: false, board: 1 });
   }
 });
 
@@ -86,7 +98,7 @@ test('coins roll out of the channels and fall over: many reach the backboard, bu
 });
 
 test('the dice is fair until the last snakes are in reach, then leans towards them and still throws every number', () => {
-  const odds = square => { const n = Array(7).fill(0), N = 8400; for (let i = 0; i < N; i++) n[rollDice(square, () => (i + .5) / N)]++; return n.slice(1).map(x => x / N); };
+  const odds = square => { const n = Array(7).fill(0), N = 8400; for (let i = 0; i < N; i++) n[rollDice({ square }, () => (i + .5) / N)]++; return n.slice(1).map(x => x / N); };
   for (const square of [1, 33, 70, 88]) for (const p of odds(square)) assert.ok(Math.abs(p - 1 / 6) < .001);
   assert.deepEqual(odds(90).map(p => Math.round(p * 7)), [1, 1, 1, 1, 2, 1]);      // 95 is five on
   assert.deepEqual(odds(94).map(p => Math.round(p * 8)), [2, 1, 1, 2, 1, 1]);      // 95 and 98

@@ -6,11 +6,11 @@ import { load, save, update, settings, buzz } from '../../shared/store.js';
 import { tickets, addTickets } from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
 import { SNAKES, APRON, TILL, TILL_SIZE, onPanel, putIn, rollOn, rolling, blocked, leave, settle, landed } from './snakes-machine.js';
-import { JACKPOT, PUSH, SHOWER, cellOf, takeTurn, rollDice } from './snakes-rules.js';
+import { JACKPOT, PUSH, SHOWER, BOARDS, boardOf, cellOf, takeTurn, rollDice } from './snakes-rules.js';
 import { createView } from './view.js';
 import { visitChange } from './purse.js';
-import { CABINET, CHIP, SPIN_S } from './snakes-cabinet.js';
-import { TILES, tile, squareAt, chip, ticketPaper } from './snakes-art.js';
+import { CABINET, CHIP, SPIN_S, toGo } from './snakes-cabinet.js';
+import { TILES, tile, chip, ticketPaper } from './snakes-art.js';
 import { BUNDLE } from './kit.js';
 import { BUNDLES, canvas, coin2p, fade, slab } from './pens.js';
 import { createPrinter } from './printer.js';
@@ -63,7 +63,7 @@ function paintSound() {
   speaker.innerHTML = icon('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>' + (on ? '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>' : '<path d="m16 9.5 5 5m0-5-5 5"/>'));
   speaker.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
 }
-const fresh = () => ({ bed: BED, time: 0, coins: BEDS[Math.random() * BEDS.length | 0], square: 1, jackpot: JACKPOT, double: false, waiting: 0, dropped: 0, rolls: 0, jackpots: 0, best: 1, tickets: 0, toys: null, stocked: 0, tray: 0 });
+const fresh = () => ({ bed: BED, time: 0, coins: BEDS[Math.random() * BEDS.length | 0], square: 1, jackpot: JACKPOT, double: false, board: 0, waiting: 0, dropped: 0, rolls: 0, jackpots: 0, best: 1, tickets: 0, toys: null, stocked: 0, tray: 0 });
 function build() {
   world = createWorld(physics, Math.random, SNAKES);
   world.time = state.time; ready.fill(0); above.clear(); rollers.length = 0;
@@ -88,7 +88,15 @@ function build() {
     const i = world.add((Math.random() - .5) * 8, -SNAKES.slide.y - 1.05 - Math.random() * 2, SNAKES.trayZ + .2 + k * .06);
     if (i >= 0) { world.down[i] = 1; inTray.push(i); }
   }
-  go = null; trail = []; light = state.square; view.jackpot(state.jackpot); words();
+  go = null; trail = []; light = state.square; view.jackpot(state.jackpot); putUp(); words();
+}
+let up = 0, unveiled = 9;                // the board that is up, and how long ago it was changed
+/** Put up the board the game is on, if another one is up. Says whether it did. */
+function putUp() {
+  const now = BOARDS.indexOf(boardOf(state));
+  if (now === up) return false;
+  up = now; view.parts.board(now);
+  return true;
 }
 function addToy(toy, x, y, z, q) {
   const s = toy.chip ? CHIP : BUNDLE, i = world.add(x, y, z, q, s.r, s.h);
@@ -100,6 +108,7 @@ function wonToy(i) {
   const toy = toys.get(i);
   toys.delete(i); state.stocked = state.dropped; dirty = true; buzz([40, 40, 80]);
   if (toy.chip) {
+    tellAt(true);
     if (!party) prize.replaceChildren(h('div', { class: 'pg-won' }, picture(120, 120, g => { g.translate(120, 120); chip(g, 118); }), h('b', {}, 'Free roll!')));
     tune([659, 784, 1047, 1319, 1568, 2093], .09); addRoll();
   } else {
@@ -153,7 +162,13 @@ function pop(p, text) {
   const [x, y] = view.toScreen(p), el = h('b', { style: `left:${x}px;top:${y}px` }, text);
   pops.append(el); setTimeout(() => el.remove(), 1100);
 }
+/** What has been won is told over the board, clear of the coins, in the half that the lit square is not in. */
+function tellAt(middle = party) {
+  const [a, b] = SNAKES.board, k = middle ? .5 : light > 50 ? .26 : .74;
+  prize.style.top = `${view.toScreen(onBoard(a + (b - a) * k))[1]}px`;
+}
 function show(big, small) {
+  tellAt();
   if (!party) prize.replaceChildren(h('div', {}, h('b', {}, big), h('span', {}, small)));
 }
 
@@ -170,7 +185,7 @@ function words(right = null, square = state.square) {
 }
 const STEP_S = .2, PAUSE_S = .45, JUMP_S = .85, HOLD = .9;
 function throwDice() {
-  const roll = rollDice(state.square), before = tickets();
+  const roll = rollDice(state), before = tickets();
   state.waiting--; state.rolls++;
   // The turn is settled and saved now. What follows only shows it, so leaving half way loses nothing.
   const turn = takeTurn(state, roll);
@@ -180,9 +195,14 @@ function throwDice() {
   state.best = Math.max(state.best, turn.won ? 100 : state.square);
   keep();
   go = { turn, before, time: 0, stage: 'spin', done: 0, square: turn.from };
-  dice = { n: roll, since: 0 }; words(['ROLLING', '. . .'], turn.from); rattle();
+  dice = { n: roll, since: 0 }; words(['ROLLING', '. . .'], turn.from);
 }
-const rattle = () => tune([330, 262, 349, 247, 311, 220, 262], .13, .12);
+/** A tick for each face of the drum that goes by, so that it is heard slowing down. The fastest ones run together. */
+function rattle(since) {
+  const face = Math.floor(toGo(since) / (Math.PI / 3) + .5);
+  if (face === go.face || since - (go.ticked ?? -1) < .06) return;
+  go.face = face; go.ticked = since; tune([face % 2 ? 262 : 330], 0, .12);
+}
 function moveTo(n) { go.square = n; light = n; trail.push({ n, age: 0 }); }
 /** The squares a snake or ladder passes over, in order. */
 function squaresBetween(from, to) {
@@ -200,10 +220,11 @@ const EVENTS = {
 };
 /** Show the turn a little further on: the dice spins, the light steps along, a snake or ladder carries it, then the square does its thing. */
 function playTurn(dt) {
-  const t = go.turn, quick = state.waiting > 1 ? 1.6 : 1;
+  const t = go.turn, quick = state.waiting > 3 ? 2.2 : state.waiting > 1 ? 1.6 : 1;
   go.time += dt * quick;
   const next = stage => { go.stage = stage; go.time = 0; };
   if (go.stage === 'spin') {
+    dice.since = go.time; if (go.time < SPIN_S) rattle(go.time);
     if (go.time < SPIN_S + PAUSE_S) { if (go.time > SPIN_S && !go.told) { go.told = true; words(['YOU ROLLED', t.roll], t.from); tune([880, 1319], .07); buzz(20); } return; }
     next('walk');
   }
@@ -223,7 +244,6 @@ function playTurn(dt) {
       go.landed = true;
       if (t.won) { const { before } = go; go = null; celebrate(t.won, before + t.won); return; }
       words(t.kind ? EVENTS[t.kind](t) : null, go.square);
-      if (t.kind) { const [x, s] = squareAt(light); pop([x, SNAKES.back + s * Math.sin(SNAKES.lean) - 1, SNAKES.lipZ + s * Math.cos(SNAKES.lean) + 1], t.kind === 'tickets' ? `+${t.n}` : t.kind === 'jackpot' ? 'Pot booster!' : '\u2605'); }
     }
     if (go.time < (t.kind ? HOLD * 1.5 : HOLD / 2)) return;
     go = null; words();
@@ -236,7 +256,7 @@ const WAIT_S = 1, TICK_S = .05, COUNT_S = 6, HOLD_S = 2.2;
 function celebrate(amount, total) {
   const sum = h('span', { 'aria-hidden': 'true' }, '0 tickets');
   party = { amount, total, left: amount, sum, time: 0, tick: WAIT_S, rocket: 0, done: Infinity };
-  owing = 0;
+  owing = 0; tellAt();
   prize.replaceChildren(h('div', { class: 'jackpot', 'aria-label': `Jackpot! ${amount} tickets` }, h('b', {}, 'Jackpot!'), sum));
   view.jackpot(amount); paint(); view.parts.say(['SQUARE', 100], ['YOU', 'WIN!', '#ffe14d']); read = '';
   chime(2); printer.print(amount, WAIT_S + COUNT_S); buzz([80, 60, 80, 60, 200]);
@@ -260,6 +280,7 @@ function celebrating(dt) {
 function endParty() {
   if (!party) return;
   party = null; prize.replaceChildren(); light = state.square; trail = []; view.jackpot(state.jackpot); words(); paint();
+  if (putUp()) { unveiled = 0; show('New board!', 'the snakes have moved'); tune([523, 659, 784, 1047, 1319, 1568], .08); }
 }
 /** The tickets to show: what has been won, less what is still being counted out. */
 const total = () => party ? party.total - party.left : tickets() - owing;
@@ -311,7 +332,7 @@ function fell(i) {
   if (inTray.length > FULL) world.pos[inTray.shift() * 4 + 2] = -40;
   if (push.n === PUSH.roll || push.n === PUSH.twice) {
     addRoll(); buzz([30, 40, 60]); tune(push.n === PUSH.roll ? [784, 1047, 1319, 1568] : [1047, 1319, 1568, 2093, 2637], .06, .2);
-    pop([0, -1, 5], push.n === PUSH.roll ? 'Roll!' : 'Roll again!');
+    pop(onBoard(SNAKES.board[0]), push.n === PUSH.roll ? 'Roll!' : 'Roll again!');
   }
   paint();
 }
@@ -374,6 +395,7 @@ function draw() {
   if (party) for (let k = 0; k < 25; k++) { const n = (Math.floor(party.time * 24) + k * 4) % 100 + 1; lamps.push([n, ...[[1, .3, .3], [1, .85, .2], [.3, 1, .5], [.3, .7, 1]][k % 4], .75]); }
   else {
     for (const x of trail) if (x.n !== light) lamps.push([x.n, .5, 1, .6, .6 * (1 - x.age / .7)]);
+    if (unveiled < 1.3) for (let n = 1; n <= 100; n++) { const [c, r] = cellOf(n), glow = 1 - Math.abs(unveiled * 16 - r - c * .5 - 2) / 2; if (glow > 0) lamps.push([n, 1, .9, .5, glow * .8]); }      // light sweeps up a new board
     const beat = .5 + .5 * Math.sin(t * 5);
     lamps.push([light, 1, .9, .5, .8 + .2 * beat]);
   }
@@ -382,6 +404,8 @@ function draw() {
   rollers.forEach((c, i) => extra.push({ ...rolling(c), id: i + 3 }));
   view.draw(world, extra, scene);
 }
+/** A point this far up the backboard, in the middle. */
+const onBoard = up => [0, SNAKES.back + up * Math.sin(SNAKES.lean), SNAKES.lipZ + up * Math.cos(SNAKES.lean)];
 function fit() {
   view.resize(bar.offsetHeight, 8 + safe.offsetHeight);
   // The printer goes on the front of the cabinet, on the right, under the slot.
@@ -390,7 +414,8 @@ function fit() {
   collect.style.cssText = `left:${l}px;top:${top}px;width:${r - l}px;height:${end - top}px`;
   // A tip goes under the machine if there is room, or else over the middle of the board, well away from the coins.
   const under = innerHeight - safe.offsetHeight - end;
-  note.style.setProperty('--tip', `${under > 66 ? 8 + safe.offsetHeight : innerHeight - view.toScreen([0, SNAKES.back + 13 * Math.sin(SNAKES.lean), SNAKES.lipZ + 13 * Math.cos(SNAKES.lean)])[1]}px`);
+  note.style.setProperty('--tip', `${under > 66 ? 8 + safe.offsetHeight : innerHeight - view.toScreen(onBoard(13))[1]}px`);
+  tellAt();
   printer.place(Math.min(x, innerWidth - wide - 7), low + 30, wide, innerHeight - low - 30);
 }
 function tick(now) {
@@ -399,7 +424,7 @@ function tick(now) {
   owed = Math.min(BUSY, owed + dt); last = now;
   while (owed >= STEP) { step(); owed -= STEP; }
   clock += dt * (party ? 2 : 1); stock(dt); printer.step(dt);
-  dice.since += dt;
+  dice.since += dt; unveiled += dt;
   for (const x of trail) x.age += dt;
   trail = trail.filter(x => x.age < .7);
   if (go) playTurn(dt); else if (state.waiting && !party) throwDice();
@@ -462,7 +487,7 @@ function begin() {
   stage.addEventListener('webglcontextrestored', () => location.reload());
   touched = performance.now();
   fit(); run();
-  if (new URLSearchParams(location.search).has('debug')) window.tf = { get world() { return world; }, get dice() { return dice; }, get state() { return state; }, get go() { return go; }, get party() { return party; }, view, stop, run, insert, step, draw, addRoll, toys, above, rollers, playTurn, throwDice, stock, printer, inTray, empty, showPush, get push() { return push; } };
+  if (new URLSearchParams(location.search).has('debug')) window.tf = { end: endParty, get world() { return world; }, get dice() { return dice; }, get state() { return state; }, get go() { return go; }, get party() { return party; }, view, stop, run, insert, step, draw, addRoll, toys, above, rollers, playTurn, throwDice, stock, printer, inTray, empty, showPush, get push() { return push; } };
 }
 
 const sorry = (text, code) => root.replaceChildren(h('div', { class: 'tf-message' }, h('p', {}, text), h('button', { class: 'lp-btn primary', type: 'button', onclick: () => location.reload() }, 'Try again'), code && h('p', { class: 'tf-code' }, code)));

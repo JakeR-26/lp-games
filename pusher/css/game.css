@@ -76,6 +76,8 @@ body { padding: 0; position: fixed; inset: 0; }
 .pg-badges i { display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 3px; border-radius: 50%; background: #dccbe8; color: #8d6ca3; font: 900 26px system-ui; }
 
 /* Snakes and Ladders */
+.snakes .tf-prize { transform: translateY(-50%); }   /* centred on the point it is put at */
+.snakes .tf-prize div:not(.jackpot, .pg-won) { flex-direction: column; align-items: center; gap: 0; padding: 7px 24px 9px; border-radius: 24px; line-height: 1.15; }
 .snakes { --accent: #c4122f; --bg: #04301f; }
 .snakes .tf-pot, .snakes .tf-top .lp-icon-btn { background: linear-gradient(#128a50, #06422a); border: 2px solid #ffd23f; color: #fff; }
 .snakes .tf-pot { padding: 2px 14px; }

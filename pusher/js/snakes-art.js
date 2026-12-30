@@ -1,7 +1,7 @@
 // Every picture on the Snakes and Ladders machine, drawn on the spot: the board, the sign, the dice display, the chutes and the tickets.
 import { canvas, FONT, GOLD, TAU, fade, glow, oval, slab, star, fat, coin2p, bundleArt, BUNDLE_AT } from './pens.js';
 import { SNAKES } from './snakes-machine.js';
-import { PUSH, SQUARES, JUMPS, cellOf } from './snakes-rules.js';
+import { PUSH, BOARDS, cellOf } from './snakes-rules.js';
 
 const INK = '#06281c';
 const S = 2048, U = S / (2 * SNAKES.boardW);                                  // pixels for one unit of the machine
@@ -89,14 +89,14 @@ function snake(g, from, to, i) {
   const [a, b] = points, face = Math.atan2(a[1] - b[1], a[0] - b[0]);
   snakeHead(g, a[0], a[1], Math.cos(face) < 0 ? Math.PI + .25 : -.25, long > 500 ? 44 : 38, skin);
 }
-function board(g) {
+function board(g, { plain, jumps, squares }) {
   const W = S, H = BOARD_H;
   g.fillStyle = fade(g, 0, 0, W, H, '#ffe07a', '#e08a18', '#ffd865', '#b8620c'); g.fillRect(0, 0, W, H);
   g.fillStyle = INK; g.fillRect(EDGE - 10, EDGE - 10, W - 2 * EDGE + 20, H - 2 * EDGE + 20);
   for (let n = 1; n <= 100; n++) {
-    const [x, y] = middle(n), sq = SQUARES[n], [c, r] = cellOf(n), l = x - CW / 2 + 3, t = y - CH / 2 + 3, w = CW - 6, h = CH - 6;
+    const [x, y] = middle(n), sq = squares[n], [c, r] = cellOf(n), l = x - CW / 2 + 3, t = y - CH / 2 + 3, w = CW - 6, h = CH - 6;
     slab(g, l, t, w, h, 14);
-    g.fillStyle = sq ? fade(g, 0, t, 0, t + h, ...TILES[sq.kind].face) : (c + r) % 2 ? '#1c8a55' : '#26a768'; g.fill();
+    g.fillStyle = sq ? fade(g, 0, t, 0, t + h, ...TILES[sq.kind].face) : plain[(c + r + 1) % 2]; g.fill();
     if (n === 100) { slab(g, l, t, w, h, 14); g.fillStyle = glow(g, x, y, CW * .6, '#fffbd0', '#ffd21f', '#ff8a00'); g.fill(); }
     if (n === 1) { slab(g, l, t, w, h, 14); g.fillStyle = fade(g, 0, t, 0, t + h, '#ffffff', '#b8f5d2'); g.fill(); }
     g.globalAlpha = .22; g.fillStyle = '#fff'; slab(g, l + 6, t + 5, w - 12, h * .3, 10); g.fill(); g.globalAlpha = 1;
@@ -104,9 +104,9 @@ function board(g) {
     g.font = `900 ${sq ? 30 : 46}px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = sq ? 'left' : 'center';
     g.fillStyle = sq ? 'rgb(0 0 0 / .6)' : 'rgb(255 255 255 / .62)'; g.fillText(n, sq ? l + 9 : x, sq ? t + 21 : y + 2);
   }
-  Object.entries(JUMPS).forEach(([a, b]) => { if (b > a) ladder(g, +a, b); });
-  let i = 0; for (const [a, b] of Object.entries(JUMPS)) if (b < a) snake(g, +a, b, i++);
-  SQUARES.forEach((sq, n) => { const [x, y] = middle(n), k = Math.min(CW / 200, CH / 132), off = sq.kind === 'jackpot' ? 0 : 6; g.save(); g.translate(x + off, y + off); g.scale(k, k); tile(g, sq); g.restore(); });
+  Object.entries(jumps).forEach(([a, b]) => { if (b > a) ladder(g, +a, b); });
+  let i = 0; for (const [a, b] of Object.entries(jumps)) if (b < a) snake(g, +a, b, i++);
+  squares.forEach((sq, n) => { const [x, y] = middle(n), k = Math.min(CW / 200, CH / 132), off = sq.kind === 'jackpot' ? 0 : 6; g.save(); g.translate(x + off, y + off); g.scale(k, k); tile(g, sq); g.restore(); });
   const [x, y] = middle(1); fat(g, 'START', x, y + 3, 50, '#fff', '#0b7a45', 16);
   const [X, Z] = middle(100); fat(g, 'WIN!', X, Z + 3, 74, '#fff', '#c4122f', 20);
 }
@@ -141,9 +141,11 @@ function sidePanel(g, W, H) {
   const wave = (x0, x1, y, k, high) => Array.from({ length: 60 }, (_, i) => { const q = i / 59; return [x0 + (x1 - x0) * q, y + Math.sin(q * k * TAU) * high * Math.min(1, q * 4)]; });
   for (const [x0, x1, i, k] of [[90, 640, 5, 1.5], [1290, 760, 0, 1.4], [1430, 1960, 3, 1.5]]) { const p = wave(x0, x1, H / 2, k, 52); snakeOn(g, p, SKINS[i], 42); snakeHead(g, p[0][0], p[0][1], x0 < x1 ? Math.PI : 0, 40, SKINS[i]); }
 }
+/** The picture of another board alone, to put over the one that is up. */
+export function newBoard(which) { const c = canvas(S, BOARD_H); board(c.getContext('2d'), BOARDS[which]); return c; }
 export function boardArt() {
   const c = canvas(S, TALL), g = c.getContext('2d'), part = (x, y, w, h, draw) => { g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(); g.restore(); };
-  board(g);
+  board(g, BOARDS[0]);
   part(528, Y, 1520, 78, () => { g.fillStyle = GOLD; g.fillRect(0, 0, 1520, 78); g.fillStyle = '#0a7a45'; for (let x = 0; x < 1560; x += 76) { g.beginPath(); g.moveTo(x, 78); g.lineTo(x + 38, 0); g.lineTo(x + 76, 78); g.fill(); } });
   part(528, Y + 90, 1520, 86, () => {       // the bulbs that count a push go between the words
     g.fillStyle = fade(g, 0, 0, 0, 86, '#3a0610', '#12030a'); g.fillRect(0, 0, 1520, 86); g.fillStyle = GOLD; g.fillRect(0, 0, 1520, 5); g.fillRect(0, 81, 1520, 5);

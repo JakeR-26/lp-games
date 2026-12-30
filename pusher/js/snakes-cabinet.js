@@ -2,7 +2,7 @@
 import { mesher, norm, cross } from './view.js';
 import { METAL, LIT, CLEAR, GLOSS, NEON, PRINT, BACKDROP, LAMP, dome, halo, disc, bundles } from './kit.js';
 import { SNAKES, PATH, APRON, PANEL, TILL, TILL_SIZE, along, onBack, onPanel } from './snakes-machine.js';
-import { PART, TOY, LAMPS, HALF_SQUARE, squareAt, tileAt, boardArt, signArt, displayArt, tillArt, toyArt } from './snakes-art.js';
+import { PART, TOY, LAMPS, HALF_SQUARE, squareAt, tileAt, newBoard, boardArt, signArt, displayArt, tillArt, toyArt } from './snakes-art.js';
 
 const GREEN = [.004, .155, .065], DEEP = [.004, .06, .032], NIGHT = [.004, .025, .015], GOLD = [1, .62, .12], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
 export const CHIP = { r: 1.7, h: .2 };               // the free roll chip, as the physics sees it
@@ -143,7 +143,10 @@ function toys() {
 }
 
 // ---- the dice ----
-export const SPIN_S = 1.15;                          // how long a throw takes
+const RUN_S = 1.9, ROCK_S = .55;                     // the drum runs down to its number and a touch past it, then rocks back and settles
+export const SPIN_S = RUN_S + ROCK_S;                // how long a throw takes
+/** How far round it still has to go this long after being set off. */
+export const toGo = since => since < RUN_S ? (1 - since / RUN_S) ** 2.3 * 25 - .2 : since < SPIN_S ? -.2 * Math.cos((since - RUN_S) / ROCK_S * 1.5 * Math.PI) * (1 - (since - RUN_S) / ROCK_S) : 0;
 const spin = (x, y, z, a) => { const s = Math.sin(a / 2); return [x * s, y * s, z * s, Math.cos(a / 2)]; };
 const H = Math.PI / 2;
 // A drum, as on the real machine: red, with a white face for each number, turning between two white domes.
@@ -165,7 +168,7 @@ function drumMeshes() {
   return [v, dome];
 }
 /** How far round the drum is this long after being set off, on its way to showing n. Each number is a sixth of a turn on from the last, and n stops facing the player's eye, wherever the screen's shape puts that. */
-export const turned = (n, since, at, eye) => spin(1, 0, 0, Math.atan2(at.y - eye[1], eye[2] - at.z) + (n - 1) * H * 2 / 3 - Math.max(0, 1 - since / SPIN_S) ** 1.7 * 19);
+export const turned = (n, since, at, eye) => spin(1, 0, 0, Math.atan2(at.y - eye[1], eye[2] - at.z) + (n - 1) * H * 2 / 3 - toGo(since));
 /** The clear cover, put in mesh c. One sheet from side to side, with a window cut through it at the end of each channel. */
 function cover(M, c) {
   const { lo, hi, x, w, from, to } = M.screen, W = M.halfW, SHEET = [1, 0, 0], CUT = [2, .5, 0], p = (a, z, deep = 0) => { const [y] = sheetAt(M, z); return [a, y + deep, z]; };
@@ -238,6 +241,8 @@ function setup({ gl, M, make, texture }) {
   const inFront = (c, eye) => { const y = eye[1] - c.y, z = eye[2] - c.z, k = 1 / (z * Math.sin(M.lean) - y * Math.cos(M.lean)); return { y: c.y + y * k, z: c.z + z * k }; };
   const draw = (m, from = 0, n = m.n) => { gl.bindVertexArray(m.a); gl.drawArrays(gl.TRIANGLES, from, n); };
   return {
+    /** Put up another board. */
+    board(which) { const c = newBoard(which); gl.activeTexture(gl.TEXTURE1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); c.width = c.height = 0; },
     /** Put words on the display each side of the dice. */
     say(left, right) { gl.activeTexture(gl.TEXTURE5); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, displayArt(left, right)); gl.generateMipmap(gl.TEXTURE_2D); },
     /** Show what is in the tray, and whether there is anything to collect. */
