@@ -3,7 +3,7 @@ const PREFIX = 'lpg:';
 const MARK = 'LPG1.';
 
 /** Where every coin lies in a coin pusher would make the code far too long to send, so that stays behind. */
-const LONG = { piggies: ['coins', 'toys'], snakes: ['coins', 'toys'], pusher: ['coins'] };
+const LONG = { piggies: ['coins', 'toys'], snakes: ['coins', 'toys'], temple: ['coins', 'toys'], pusher: ['coins'] };
 function trim(name, text) {
   if (!LONG[name]) return text;
   const all = JSON.parse(text);

@@ -9,7 +9,7 @@ import { TICKET, count } from './creator.js';
 import { blinking, hop, wave } from './moves.js';
 
 /** Ways to play, top button first. Another one is another line here. */
-const MODES = [{ name: 'PIGGIES', href: 'piggies.html' }, { name: 'Snakes & Ladders', href: 'snakes.html' }];      // left to right, as the machines stand
+const MODES = [{ name: 'PIGGIES', href: 'piggies.html' }, { name: 'Temple of Tickets', href: 'temple.html' }, { name: 'Snakes & Ladders', href: 'snakes.html' }];      // left to right, as the machines stand
 // machine.html, the first plain machine, still works but is not on the menu.
 
 const INK = '#35161f', FONT = 'font-family="Arial Rounded MT Bold, Trebuchet MS, system-ui, sans-serif" font-weight="900" text-anchor="middle"';
@@ -69,6 +69,29 @@ ${[56, 68, 80, 92, 164, 176, 188, 200].map((x, i) => `<circle cx="${x}" cy="180"
 <path d="M23 25Q128 1 233 25V55H23Z" fill="none" stroke="#ffd23f" stroke-width="2.500"/>${bulbs(32, 224, 13, 55)}
 <text x="128" y="43" ${FONT} font-size="22" textLength="186" lengthAdjust="spacingAndGlyphs" fill="#ffe14d" stroke="${INK}" stroke-width="6" paint-order="stroke">SNAKES &amp; LADDERS</text></g>`;
 
+// The trail round the edge, its corners a snake and three skulls, and the temple wheel in the middle
+const skull = (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-6 6C-12 5 -12 -11 0 -11S12 5 6 6L5 11H-5Z" fill="#ffc928" stroke="${INK}" stroke-width="2.500"/><circle cx="-4" cy="-1" r="3" fill="#c8102e" stroke="${INK}" stroke-width="1.200"/><circle cx="4" cy="-1" r="3" fill="#c8102e" stroke="${INK}" stroke-width="1.200"/><path d="M-2 7V11M2 7V11" stroke="${INK}" stroke-width="1.300"/></g>`;
+const TRAIL = Array.from({ length: 22 }, (_, i) => { const [c, r] = i < 7 ? [i, 0] : i < 11 ? [6, i - 6] : i < 18 ? [17 - i, 5] : [0, 22 - i]; return [c, r, i]; })
+  .map(([c, r, i]) => { const x = 47 + c * 23.4, y = 80 + r * 18; return `<path d="M${x} ${y}h21.400v16h-21.400Z" fill="${{ 0: '#7a1a10', 6: '#7a1a10', 11: '#7a1a10', 17: '#2f8a3c', 3: '#ff9a1f', 9: '#ff5fa8', 14: '#ff9a1f', 20: '#3a9bf0' }[i] ?? ['#f7df9a', '#a9d6c4', '#f0b96a', '#c9d99a'][i % 4]}"/>${[0, 6, 11].includes(i) ? skull(x + 10.7, y + 8, .62) : ''}`; }).join('');
+const wedge = i => { const p = a => `${(128 + 27 * Math.sin(a * Math.PI / 5)).toFixed(1)} ${(134 - 27 * Math.cos(a * Math.PI / 5)).toFixed(1)}`; return `<path d="M128 134L${p(i)}A27 27 0 0 1 ${p(i + 1)}Z" fill="${['#ffd23f', '#ff9a5a', '#3f9f4a', '#6cc4c0', '#ff9a5a'][i % 5]}" stroke="${INK}" stroke-width="1.500"/>`; };
+const TEMPLE = `<g stroke-linejoin="round">
+<path d="M26 60H230V320H26Z" fill="#c9701c" stroke="${INK}" stroke-width="5"/>
+<path d="M42 76H214V232H42Z" fill="#4a1e08"/>${TRAIL}
+<circle cx="128" cy="134" r="32" fill="#e8912a" stroke="${INK}" stroke-width="3"/>${Array.from({ length: 10 }, (_, i) => wedge(i)).join('')}<circle cx="128" cy="134" r="9" fill="#7a1408" stroke="#ffd23f" stroke-width="2.500"/>
+${skull(82, 122) + skull(82, 148) + skull(174, 122) + skull(174, 148)}
+<path d="M42 190H214V232H42Z" fill="#6b1408"/>${pile(52, 204, 198, 5, 8)}
+<g transform="rotate(-7 100 216)"><path d="M86 207h30v18h-30Z" fill="#38c3ff" stroke="#fff" stroke-width="2.500"/><text x="101" y="221" ${FONT} font-size="13" fill="#fff">25</text></g>
+<path d="M54 76L42 118V160L84 76ZM104 76L42 206V226L116 76Z" fill="#fff" opacity=".13"/>
+<path d="M42 76H214V240H42Z" fill="none" stroke="${INK}" stroke-width="5"/>
+<path d="M18 240H238V262H18Z" fill="#ffd23f" stroke="${INK}" stroke-width="5"/>${bulbs(34, 222, 9, 251)}
+<path d="M98 272h60v36h-60Z" fill="#8d95a5" stroke="${INK}" stroke-width="4"/>${[[112, 298], [128, 300], [144, 297]].map(([x, y]) => coin(x, y, 9)).join('')}
+<path d="M20 320H236V332H20Z" fill="#6b1408" stroke="${INK}" stroke-width="5"/>
+<path d="M14 64V30H40V14H76V2H180V14H216V30H242V64Z" fill="#a81a14" stroke="${INK}" stroke-width="5"/>
+<path d="M22 56V38H48V22H84V10H172V22H208V38H234V56Z" fill="none" stroke="#ffd23f" stroke-width="2.500"/>
+<text x="128" y="30" ${FONT} font-size="17" fill="#ffe14d" stroke="${INK}" stroke-width="5" paint-order="stroke">TEMPLE OF</text><text x="128" y="54" ${FONT} font-size="27" fill="#ffb02e" stroke="${INK}" stroke-width="6" paint-order="stroke">TICKETS</text></g>`;
+/** Where each machine stands, back to front: which one, its left edge, its top, and how large. The middle one is behind, larger, with the player in front of it. */
+const PLACES = [[1, 97, 41, .82], [0, 0, 128, .575], [2, 253, 128, .575]], ART = [PIGGIES, TEMPLE, SNAKES];
+
 const SIGN = `<svg class="ar-sign" viewBox="0 0 400 128" aria-hidden="true">
 <rect x="6" y="6" width="388" height="116" rx="26" fill="#c81a94" stroke="${INK}" stroke-width="6"/>
 <rect x="19" y="19" width="362" height="90" rx="17" fill="none" stroke="#ffd23f" stroke-width="4"/>${bulbs(34, 366, 17, 19) + bulbs(34, 366, 17, 109)}
@@ -86,8 +109,8 @@ export function showMenu(root, { go }) {
   const purse = pot >= 0 && h('button', { class: `ar-pot tf-purse${pot ? '' : ' none'}`, type: 'button', 'aria-label': `${pounds()} in 2ps. Get more from the change machine`, onclick: change }, money, h('span', {}, ' in 2ps'));
   const scene = h('div', { class: 'ar-scene', html: `<svg viewBox="0 0 400 372" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
 <path d="M-3000 318H3400V3000H-3000Z" fill="#4a1488"/><path d="M-3000 318H3400V326H-3000Z" fill="#2a0a52"/>
-${[PIGGIES, SNAKES].map((art, i) => `<ellipse cx="${100 + i * 200}" cy="321" rx="108" ry="11" fill="#35161f" opacity=".35"/><a href="${MODES[i].href}" tabindex="-1"><g transform="translate(${2 + i * 200} 60) scale(.766)">${art}</g></a>`).join('')}
-<ellipse cx="200" cy="364" rx="42" ry="7" fill="#35161f" opacity=".35"/></svg>` });
+${PLACES.map(([i, x, y, k]) => `<ellipse cx="${x + 128 * k}" cy="${y + 334 * k}" rx="${140 * k}" ry="${14 * k}" fill="#35161f" opacity=".35"/><a href="${MODES[i].href}" tabindex="-1"><g transform="translate(${x} ${y}) scale(${k})">${ART[i]}</g></a>`).join('')}
+<ellipse cx="200" cy="365" rx="34" ry="6" fill="#35161f" opacity=".35"/></svg>` });
   const me = h('div', { class: 'ar-me', html: person(getLook()) });
   me.addEventListener('click', () => { hop(me); wave(me); });
   scene.append(me);
@@ -100,7 +123,7 @@ ${[PIGGIES, SNAKES].map((art, i) => `<ellipse cx="${100 + i * 200}" cy="321" rx=
     h('h1', { 'aria-label': 'Arcade', html: SIGN }),
     scene,
     h('nav', {},
-      h('div', {}, MODES.map(m => h('a', { class: 'lp-btn primary ar-play', href: m.href, 'aria-label': `Play ${m.name}` }, h('span', {}, m.name)))),
+      h('div', { class: 'ar-modes' }, MODES.map(m => h('a', { class: 'lp-btn primary ar-play', href: m.href, 'aria-label': `Play ${m.name}` }, h('span', {}, m.name)))),
       h('div', {}, h('button', { class: 'lp-btn', type: 'button', onclick: () => go('#/character') }, 'Character'),
         h('button', { class: 'lp-btn', type: 'button', onclick: () => go('#/shop') }, 'Ticket shop'))));
   root.append(page);

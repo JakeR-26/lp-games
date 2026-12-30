@@ -1,5 +1,5 @@
 // Made by tools/build-sw.js. Edit tools/sw-template.js instead.
-const CACHE = 'lp-games-' + 'b515f0936d3b';
+const CACHE = 'lp-games-' + '03db80fb8773';
 const FILES = [
  "flags/css/flags.css",
  "flags/data/flags.json",

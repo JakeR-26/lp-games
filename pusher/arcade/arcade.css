@@ -29,13 +29,14 @@ body { position: fixed; inset: 0; padding: 0; user-select: none; -webkit-user-se
 .ar-scene { position: relative; justify-self: center; align-self: end; width: 100%; max-width: 760px; max-height: 100%; aspect-ratio: 400 / 372; container-type: size; }
 .ar-scene > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 /* The scene keeps its shape inside a shorter box, so the character is placed from the drawing's own width. */
-.ar-scene > .ar-me { --u: min(100cqw / 400, 100cqh / 372); position: absolute; left: calc(50cqw - 72 * var(--u)); bottom: 0; width: calc(144 * var(--u)); height: calc(204 * var(--u)); pointer-events: none; }
+.ar-scene > .ar-me { --u: min(100cqw / 400, 100cqh / 372); position: absolute; left: calc(50cqw - 58 * var(--u)); bottom: 0; width: calc(116 * var(--u)); height: calc(164 * var(--u)); pointer-events: none; }
 .ar-scene > .ar-me g { pointer-events: auto; }
 .ar-menu nav { position: relative; display: grid; gap: 10px; width: min(100%, 420px); justify-self: center; padding-top: 6px; }
 .ar-menu nav div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ar-menu nav div .lp-btn { padding: 8px; }
+.ar-menu nav .ar-modes { grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .ar-menu nav .lp-btn { display: grid; place-items: center; text-decoration: none; color: var(--ink); }
-.ar-menu nav .ar-play { min-height: 64px; font-size: 21px; line-height: 1.08; font-weight: 800; text-align: center; background: #ffd23f; border-color: #35161f; border-width: 3px; }
+.ar-menu nav .ar-play { min-height: 64px; padding: 8px 4px; font-size: clamp(13px, 4.4vw, 19px); line-height: 1.08; font-weight: 800; text-align: center; background: #ffd23f; border-color: #35161f; border-width: 3px; }
 
 @media (max-width: 420px) { .ar-pot span { display: none; } }
 @media (max-width: 360px) { .ar-menu .ar-pot { padding: 0 10px; } .ar-menu .ar-pot b { font-size: 16px; } .ar-menu .ar-purse svg { width: 18px; } }
