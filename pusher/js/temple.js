@@ -7,7 +7,7 @@ import { tickets, addTickets } from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
 import { APRON, TILL, TILL_SIZE, onPanel, putIn, rollOn, rolling, blocked, leave, settle, landed } from './snakes-machine.js';
 import { TEMPLE } from './temple-machine.js';
-import { JACKPOT, CLIMB, PUSH, AGAIN, RAIN, SKULLS, GOBLETS, TRAIL, WHEEL, takeTurn, rollDice } from './temple-rules.js';
+import { JACKPOT, CLIMB, PUSH, AGAIN, RAIN, SHOWER, BOOST, SKULLS, GOBLETS, TRAIL, WHEEL, takeTurn, rollDice } from './temple-rules.js';
 import { createView } from './view.js';
 import { visitChange } from './purse.js';
 import { CHIP, SPIN_S, toGo } from './snakes-cabinet.js';
@@ -25,7 +25,7 @@ const VERSION = 't1';                      // shown with an error, to tell which
 // More rules to change. The trail's own are at the top of temple-rules.js.
 const PRIZES = 4, NEXT = 10;               // how many prizes lie in the pile, and how many coins are played before a missing one is replaced
 const CHIP_EVERY = 6;                      // one prize in this many is a free roll chip
-const THIN = 250, SHOWER = 40;             // when fewer coins than this are left in the machine, this many more rain in
+const THIN = 250;                          // when fewer coins than this are left in the machine a coin shower fills it up
 
 const KEY = 'temple', BED = 2, START = 100, BUSY = 4 / 60, IDLE_S = 90, GAP_S = .12, LATE_S = 4;
 const FULL = 40;                           // the most 2ps lying in the drop tray. More are still counted, but the ones at the bottom are taken out of sight
@@ -201,12 +201,12 @@ function throwDice() {
   const turn = takeTurn(state, roll);
   if (turn.kind === 'tickets') owe(turn.n);
   if (turn.kind === 'again') state.waiting += AGAIN;
-  if (turn.wheel) { state.temples++; owe(turn.wheel.tickets); }
+  if (turn.wheel) { if (!turn.wheel.once) state.temples++; owe(turn.wheel.tickets); }
   if (turn.won) { state.jackpots++; owe(turn.won); }
   inside = { ...heartNow(), ...was };
   dice = { n: roll, since: 0 };
   go = { turn, time: 0, stage: 'spin', done: 0, square: turn.from };
-  view.jackpot(turn.won || state.jackpot); keep(); paint(); words(null, ['ROLLING', '. . .']);
+  view.jackpot(turn.won || state.jackpot - (turn.kind === 'pot' ? BOOST : 0)); keep(); paint(); words(null, ['ROLLING', '. . .']);
 }
 /** A tick for each number that goes by, so that it is heard slowing down. The fastest ones run together. */
 function rattle(since) {
@@ -219,7 +219,9 @@ const EVENTS = {
   tickets: t => { printer.print(t.n); show(`+${t.n}`, t.doubled ? 'tickets, doubled!' : t.n === 1 ? 'ticket' : 'tickets'); tune(t.n < 25 ? [523, 659, 784, 1047] : [523, 659, 784, 1047, 1319, 1568, 2093], .08); return ['TICKETS', `+${t.n}`, '#ffd25e']; },
   again: () => { show(`${AGAIN} free rolls!`, ''); tune([659, 880, 1175, 1568]); return ['FREE ROLLS', `+${AGAIN}`, '#8fe0ff']; },
   double: () => { show('x2', 'your next ticket square'); tune([523, 784, 1047, 1568], .09); return ['NEXT WIN', 'x2', '#ff9fd8']; },
-  skull: () => null,
+  skull: () => null, spin: () => null,
+  pot: () => { view.jackpot(state.jackpot); show('Pot booster!', `${BOOST} more in the jackpot`); tune([784, 988, 1175, 1568], .08); return ['POT', 'BOOSTER', '#ff7a80']; },
+  shower: () => { rain(SHOWER, 'Coin shower!'); return ['COIN', 'SHOWER', '#6ff5e0']; },
   start: () => ['START', 'NO WIN'],
 };
 /** Show the turn a little further on: the light runs round the dice wheel, then steps round the trail, then the square does its thing, and the fourth skull opens the temple. */
@@ -243,9 +245,10 @@ function playTurn(dt) {
   }
   if (go.stage === 'land') {
     if (!go.landed) { go.landed = true; words(EVENTS[t.kind](t), ['YOU ROLLED', t.roll]); }
-    if (go.time < (t.kind === 'skull' ? HOLD / 2 : HOLD * 1.5)) return;
+    if (go.time < (t.kind === 'skull' || t.kind === 'spin' ? HOLD / 2 : HOLD * 1.5)) return;
     if (!t.wheel) { go = null; words(); return; }
-    go.wheel = { k: 0, at: 0 }; Object.assign(inside, { open: true, sum: 0 });
+    go.wheel = { k: 0, at: 0 }; Object.assign(inside, { open: t.wheel.once ? 'once' : true, sum: 0 });
+    if (t.wheel.once) { show('One spin!', 'of the temple wheel'); tune([523, 784, 1047, 1319], .09, .2); buzz(40); words(['ONE', 'SPIN!', '#ffe14d'], ['TEMPLE', 'WHEEL']); next('open'); return; }
     raining += RAIN; show('The temple is open!', 'three goblets win the jackpot'); fanfare(); tune([392, 523, 659, 784, 1047, 1319, 1568], .1, .2); buzz([40, 40, 80]); words(['TEMPLE', 'OPEN!', '#ffe14d'], ['SPIN THE', 'WHEEL']);
     next('open');
   }
@@ -258,8 +261,11 @@ function playTurn(dt) {
     inside.light = end; w.at = end; w.ticked = -1; next('stop');
     const what = WHEEL[end];
     if (what === 'goblet') { inside.goblets++; tune([659, 988, 1319, 1976], .08, .18); buzz([30, 40, 60]); words(['GOBLETS', `${inside.goblets} OF ${GOBLETS}`, '#ffe14d'], ['TEMPLE', 'WHEEL']); }
+    else if (what === 'snake' && t.wheel.once) { tune([523, 440, 392, 330], .09, .16); words(['SNAKE!', 'NO WIN', '#ff7a80'], ['TEMPLE', 'WHEEL']); show('Snake!', 'no win this time'); }
     else if (what === 'snake') { tune([880, 784, 698, 587, 523, 440, 392, 330], .09, .16); buzz([30, 40, 60]); words(['SNAKE!', 'THE END', '#ff7a80'], ['TEMPLE', 'WHEEL']); show(t.wheel.tickets ? `+${t.wheel.tickets}` : 'Snake!', t.wheel.tickets ? 'tickets from the temple' : 'the temple closes'); }
     else { inside.sum += what; printer.print(what); tune([523, 659, 784, 1047, 1319], .07); words(['TICKETS', `+${what}`, '#ffd25e'], ['TEMPLE', 'WHEEL']); bump(stubs); }
+    if (t.wheel.once && typeof what === 'number') show(`+${what}`, 'tickets');
+    if (t.wheel.once && what === 'goblet' && !t.won) show('Goblet!', `${inside.goblets} of ${GOBLETS} for the jackpot`);
   }
   if (go.stage === 'stop') {
     const last = go.wheel.k === t.wheel.spins.length - 1;

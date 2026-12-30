@@ -1,6 +1,6 @@
 // Every picture on the Temple of Tickets machine, drawn on the spot: the trail, the temple wheel, the dice wheel, the sign and the tickets.
 import { canvas, FONT, GOLD, TAU, fade, glow, oval, slab, star, fat } from './pens.js';
-import { SKINS, snakeOn, snakeHead, steel, wall, chute, diceFace } from './snakes-art.js';
+import { tile as snakesTile, SKINS, snakeOn, snakeHead, steel, wall, chute, diceFace } from './snakes-art.js';
 import { TEMPLE } from './temple-machine.js';
 import { PUSH, TRAIL, WHEEL, SKULLS, GOBLETS, cellOf } from './temple-rules.js';
 
@@ -87,10 +87,17 @@ export function tile(g, on) {
   if (on === 'skull') skull(g, 0, 2, 58);
   if (on === 'start') { snakeHead(g, 8, 22, 0, 33, SKINS[6]); fat(g, 'START', 0, -44, 44, '#fff', '#5c1400', 12, 210); }
   if (on === 'again') { fat(g, '3 FREE', 0, -26, 58, '#fff', '#07245c', 14, 216); fat(g, 'ROLLS', 0, 33, 58, '#8fe0ff', '#07245c', 14, 216); }
+  if (on === 'pot') snakesTile(g, { kind: 'jackpot' });
+  if (on === 'shower') snakesTile(g, { kind: 'shower' });
+  if (on === 'spin') {
+    oval(g, 0, 0, 66); g.fillStyle = '#4a1e04'; g.fill();
+    WHEEL.forEach((what, i) => { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 60, -TAU / 4 + i * SLICE, -TAU / 4 + (i + 1) * SLICE); g.fillStyle = WEDGE[what][0]; g.fill(); g.lineWidth = 4; g.strokeStyle = '#4a1e04'; g.stroke(); });
+    fat(g, 'SPIN', 0, 3, 74, '#fff', '#3a0a5c', 18, 216);
+  }
   if (on === 'double') { fat(g, 'NEXT WIN', 0, -34, 46, '#fff', '#5c0040', 12, 216); fat(g, 'x2', 0, 26, 80, '#ffe95c', '#5c0040', 16); }
 }
-export const face = (on, n = 0) => on === 25 ? ['#ffd21f', '#f0560e'] : typeof on === 'number' ? ['#fff3cc', PALE[n % 5]] : { skull: ['#8a2a1a', '#4a0d08'], start: ['#6fc45a', '#1d6a2a'], again: ['#3aa0f0', '#1450b4'], double: ['#ff5fa8', '#b0125c'] }[on];
-export const NAMES = [[5, 'Win that many tickets'], ['skull', 'Land here to light a skull'], ['again', '3 free rolls'], ['double', 'Your next ticket square counts double']];
+export const face = (on, n = 0) => on === 25 ? ['#ffd21f', '#f0560e'] : typeof on === 'number' ? ['#fff3cc', PALE[n % 5]] : { skull: ['#8a2a1a', '#4a0d08'], start: ['#6fc45a', '#1d6a2a'], again: ['#3aa0f0', '#1450b4'], double: ['#ff5fa8', '#b0125c'], pot: ['#ff5a63', '#c4122f'], shower: ['#46e0c8', '#0c8f8b'], spin: ['#c08bff', '#6a2bd0'] }[on];
+export const NAMES = [[5, 'Win that many tickets'], ['skull', 'Land here to light a skull'], ['again', '3 free rolls'], ['double', 'Your next ticket square counts double'], ['pot', 'The jackpot goes up'], ['shower', 'Coin shower'], ['spin', 'One spin of the wheel']];
 function board(g) {
   const W = S, H = BOARD_H;
   g.fillStyle = '#7a3a08'; g.fillRect(0, 0, W, H);
@@ -125,7 +132,7 @@ function wheelArt(lit) {
   if (!lit) { oval(g, 0, 0, RIM - 24); g.fillStyle = 'rgb(20 6 0 / .34)'; g.fill(); }
   return c;
 }
-/** show: { skulls, goblets, light (the lit slice, or -1), open (the wheel is being played), sum (tickets won on it so far), flash } */
+/** show: { skulls, goblets, light (the lit slice, or -1), open (true while the temple is open, 'once' for a single spin), sum (tickets won on it so far), flash } */
 export function heartArt({ skulls, goblets, light, open, sum, flash }) {
   wheels ??= [wheelArt(false), wheelArt(true)];
   if (!heart) {
@@ -148,8 +155,8 @@ export function heartArt({ skulls, goblets, light, open, sum, flash }) {
   // The right side: four skulls to open the temple, then the goblets for the jackpot.
   const L = CX + RIM + 24, W = HW - L - 16, M = L + W / 2, size = Math.min(W / 4.3, 66);
   slab(g, L, 14, W, HH * .55, 22); g.fillStyle = 'rgb(28 8 2 / .82)'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#e8912a'; g.stroke();
-  for (let i = 0; i < SKULLS; i++) skull(g, M + (i % 2 ? 1 : -1) * W * .24, 84 + (i >> 1) * 124, size, open ? !!flash || i < 4 : i < skulls);
-  fat(g, open ? 'TEMPLE OPEN!' : 'LIGHT 4 TO PLAY', M, HH * .55 - 18, 34, open ? '#ffe95c' : '#fff', '#5c1400', 9, W - 30);
+  for (let i = 0; i < SKULLS; i++) skull(g, M + (i % 2 ? 1 : -1) * W * .24, 84 + (i >> 1) * 124, size, open === true || i < skulls);
+  fat(g, open === true ? 'TEMPLE OPEN!' : open ? 'ONE SPIN!' : 'LIGHT 4 TO PLAY', M, HH * .55 - 18, 34, open ? '#ffe95c' : '#fff', '#5c1400', 9, W - 30);
   const T = HH * .55 + 28, h = HH - T - 14;
   slab(g, L, T, W, h, 22); g.fillStyle = 'rgb(12 40 96 / .9)'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#e8912a'; g.stroke();
   for (let i = 0; i < GOBLETS; i++) goblet(g, L + W * (i + .5) / GOBLETS * .92 + W * .04, T + h * .37, Math.min(h * .27, W * .13), i < goblets);
