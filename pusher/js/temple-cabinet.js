@@ -4,7 +4,7 @@ import { LIT, CLEAR, GLOSS, LAMP, dome, halo } from './kit.js';
 import { PATH, along, onBack, onPanel } from './snakes-machine.js';
 import { FROM, bulbs, machine, shelf, sign, toys, cover, beside } from './snakes-cabinet.js';
 import { toyArt, tillArt } from './snakes-art.js';
-import { PART, STRIP, lampsAt, stripArt, HALF_SQUARE, HEART, squareAt, tileAt, boardArt, signArt, displayArt, heartArt } from './temple-art.js';
+import { PART, LAMPS, HALF_SQUARE, HEART, squareAt, tileAt, boardArt, signArt, displayArt, heartArt } from './temple-art.js';
 import { TEMPLE } from './temple-machine.js';
 
 const PAINTWORK = { GREEN: [.33, .008, .012], DEEP: [.10, .004, .006], NIGHT: [.03, .004, .004], PART }, NONE = [0, 0, 0], BW = TEMPLE.boardW;
@@ -23,13 +23,9 @@ function setup({ gl, M, make, texture }) {
     M.plates.forEach((p, i) => halo(m.quad, p[0].map((_, k) => (p[0][k] + p[1][k] + p[2][k] + p[3][k]) / 4 + (k === 2 ? .3 : 0)), X, norm([0, 1, .35]), 2.3, i, 1));
   });
   // The bulbs that count a push, dark and lit, and the light round each that is lit
-  const row = n => {
-    const count = lampsAt(n).map(x => ({ at: P(x, (M.base + M.dice[0]) / 2, .05), n: norm([0, -Math.cos(M.lean), Math.sin(M.lean)]), r: .56 }));
-    const dark = one(m => count.forEach(b => dome(m.quad, b, 0, [.16, .012, .02], GLOSS))), on = one(m => count.forEach(b => dome(m.quad, b, -1)));
-    const shine = one(m => count.forEach(b => halo(m.quad, b.at.map((c, k) => c + b.n[k] * .6), X, norm(cross(b.n, X)), 1.7, -1))), each = dark.n / count.length;
-    return { n, dark, on, shine, each };
-  };
-  const rows = new Map([[8, row(8)]]); let bulb = rows.get(8);
+  const count = LAMPS.map(x => ({ at: P(x, (M.base + M.dice[0]) / 2, .05), n: norm([0, -Math.cos(M.lean), Math.sin(M.lean)]), r: .56 }));
+  const dark = one(m => count.forEach(b => dome(m.quad, b, 0, [.16, .012, .02], GLOSS))), on = one(m => count.forEach(b => dome(m.quad, b, -1)));
+  const shine = one(m => count.forEach(b => halo(m.quad, b.at.map((c, k) => c + b.n[k] * .6), X, norm(cross(b.n, X)), 1.7, -1))), each = dark.n / count.length;
   // The clear walls of the channels, and the clear cover
   const clear = one(m => {
     for (const s of [1, -1]) for (let k = 0; k < 24; k++) {
@@ -39,18 +35,12 @@ function setup({ gl, M, make, texture }) {
     cover(M, m);
   });
   const [frames, knob, readout, shineOn] = beside().map(m => make(m.v)), sink = onPanel(0, 0, -.3).map((v, i) => v - onPanel(0, 0)[i]);
-  const DARK = { skulls: 0, goblets: 0, light: -1 };
+  const DARK = { skulls: 0, goblets: 0, chase: 0, light: -1 };
   for (const [unit, art] of [[5, displayArt(['', ''], ['', ''])], [6, tillArt('\u00a30.00', false)], [7, heartArt(DARK)]]) texture(unit, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, art));
   const again = (unit, art) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D); };
   const draw = (m, from = 0, n = m.n) => { gl.bindVertexArray(m.a); gl.drawArrays(gl.TRIANGLES, from, n); };
   return {
-    /** Have this many bulbs to count a push with. */
-    bulbs(n) {
-      if (n === bulb.n) return;
-      if (!rows.has(n)) rows.set(n, row(n));
-      bulb = rows.get(n); gl.activeTexture(gl.TEXTURE1); gl.texSubImage2D(gl.TEXTURE_2D, 0, ...STRIP, gl.RGBA, gl.UNSIGNED_BYTE, stripArt(n)); gl.generateMipmap(gl.TEXTURE_2D);
-    },
-    /** Put words on the display each side of the dice wheel, light number n on it, and mark the one to hope for. */
+    /** Put words on the display each side of the dice wheel, and light number n on it, and mark the one to hope for. */
     say(left, right, n, still, want) { again(5, displayArt(left, right, n, still, want)); },
     /** Show what is in the tray, and whether there is anything to collect. */
     till(text, some) { again(6, tillArt(text, some)); },
@@ -63,7 +53,7 @@ function setup({ gl, M, make, texture }) {
       draw(knob);
       if (seen) gl.uniform1i(b.u.uArt, 1);
       gl.uniform3f(b.u.uAt, 0, 0, 0);
-      if (seen) { const { n, on, dark, each } = bulb; if (show.push) draw(on, 0, show.push * each); if (show.push < n) draw(dark, show.push * each, (n - show.push) * each); }
+      if (seen) { if (show.push) draw(on, 0, show.push * each); if (show.push < count.length) draw(dark, show.push * each, (count.length - show.push) * each); }
     },
     over(b, show) {
       gl.uniform1i(b.u.uArt, 5); draw(panel);
@@ -74,7 +64,7 @@ function setup({ gl, M, make, texture }) {
       for (const [n, ...colour] of show.lamps) { const [x, s] = squareAt(n), p = onBack(s, .07); gl.uniform4f(b.u.uTile, ...tileAt(n)); gl.uniform3f(b.u.uAt, x, p.y, p.z); gl.uniform4f(b.u.uTint, ...colour); draw(lamp); }
       gl.uniform3f(b.u.uAt, 0, 0, 0);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE); draw(lights);
-      if (show.push) draw(bulb.shine, 0, show.push * 6);
+      if (show.push) draw(shine, 0, show.push * 6);
       if (show.call > .5) draw(shineOn);
       if (show.glow >= 0) for (let k = 0; k < 3; k++) draw(lights, (all.length + show.glow) * 6, 6);
     },

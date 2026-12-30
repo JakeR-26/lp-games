@@ -7,7 +7,7 @@ import { tickets, addTickets } from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
 import { APRON, TILL, TILL_SIZE, onPanel, putIn, rollOn, rolling, blocked, leave, settle, landed } from './snakes-machine.js';
 import { TEMPLE } from './temple-machine.js';
-import { JACKPOT, PUSH_GAP, AGAIN, RAIN, SHOWER, SKULLS, GOBLETS, TRAIL, WHEEL, VERSIONS, rulesOf, hopeFrom, takeTurn, rollDice } from './temple-rules.js';
+import { JACKPOT, CLIMB, PUSH, AGAIN, RAIN, SHOWER, SKULLS, GOBLETS, TRAIL, WHEEL, hopeFrom, takeTurn, rollDice } from './temple-rules.js';
 import { createView } from './view.js';
 import { visitChange } from './purse.js';
 import { CHIP, SPIN_S, toGo } from './snakes-cabinet.js';
@@ -67,7 +67,7 @@ function paintSound() {
   speaker.innerHTML = icon('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>' + (on ? '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>' : '<path d="m16 9.5 5 5m0-5-5 5"/>'));
   speaker.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
 }
-const fresh = () => ({ bed: BED, time: 0, coins: BEDS[Math.random() * BEDS.length | 0], version: 'now', square: 0, skulls: 0, goblets: 0, jackpot: JACKPOT, double: false, waiting: 0, dropped: 0, rolls: 0, temples: 0, jackpots: 0, tickets: 0, toys: null, stocked: 0, tray: 0 });
+const fresh = () => ({ bed: BED, time: 0, coins: BEDS[Math.random() * BEDS.length | 0], square: 0, skulls: 0, goblets: 0, jackpot: JACKPOT, double: false, waiting: 0, dropped: 0, rolls: 0, temples: 0, jackpots: 0, tickets: 0, toys: null, stocked: 0, tray: 0 });
 function build() {
   world = createWorld(physics, Math.random, TEMPLE);
   world.time = state.time; ready.fill(0); above.clear(); rollers.length = 0;
@@ -92,23 +92,14 @@ function build() {
     const i = world.add((Math.random() - .5) * 8, -TEMPLE.slide.y - 1.05 - Math.random() * 2, TEMPLE.trayZ + .2 + k * .06);
     if (i >= 0) { world.down[i] = 1; inTray.push(i); }
   }
-  go = null; trail = []; light = state.square; view.jackpot(state.jackpot); view.parts.bulbs(need()); inside = heartNow(); words();
+  go = null; trail = []; light = state.square; view.jackpot(state.jackpot); inside = heartNow(); words();
 }
-const tense = () => rulesOf(state).tense, need = () => rulesOf(state).push[0];       // need: how many 2ps make a push that rolls
 // The middle of the board: the skulls and goblets that are lit, and the temple wheel. It is only drawn again when something on it changes.
 let inside = null, drawn = '';
-const heartNow = () => ({ skulls: state.skulls, goblets: state.goblets, chase: tense() ? 0 : undefined, light: -1, open: false, sum: 0, flash: false });
-/** Play another version, from the start of the trail. The coins and tickets stay as they are. */
-function play(version) {
-  if (!VERSIONS[version]) return;
-  endParty(); go = null; owing = 0; printer.stop();
-  const { square, skulls, goblets, jackpot, double, waiting } = fresh();
-  Object.assign(state, { version, square, skulls, goblets, jackpot, double, waiting });
-  prize.replaceChildren(); light = 0; trail = []; push = { n: 0, last: -9, shown: 0 }; view.jackpot(jackpot); view.parts.bulbs(need()); inside = heartNow(); wake(); keep(); paint();
-}
+const heartNow = () => ({ skulls: state.skulls, goblets: state.goblets, chase: 0, light: -1, open: false, sum: 0, flash: false });
 function paintHeart() {
   // What is nearly won glows, in steps, so that it is not drawn more often than it needs to be.
-  if (inside.chase !== undefined) inside.chase = inside.skulls === SKULLS - 1 || inside.goblets === GOBLETS - 1 ? Math.round((.5 + .5 * Math.sin(clock * 5)) * 4) / 4 : 0;
+  inside.chase = inside.skulls === SKULLS - 1 || inside.goblets === GOBLETS - 1 ? Math.round((.5 + .5 * Math.sin(clock * 5)) * 4) / 4 : 0;
   const now = JSON.stringify(inside);
   if (now !== drawn) { drawn = now; view.parts.heart(inside); }
 }
@@ -192,10 +183,10 @@ function addRoll() { state.waiting++; dirty = true; }
 let read = '', till = -1;
 /** The words each side of the dice wheel, and the number lit on it. */
 function words(right = null, left = null) {
-  const more = state.waiting ? ['ROLLS WAITING', state.waiting] : null, left4 = SKULLS - (inside?.skulls ?? 0);
-  hope = tense() ? hopeFrom(light) : null;
+  const more = state.waiting ? ['ROLLS WAITING', state.waiting] : null;
+  hope = hopeFrom(light);
   const l = left ?? (state.rolls ? ['LAST ROLL', dice.n] : ['ROLL THE', 'DICE']);
-  const r = right ?? (push.shown > 2 ? ['THIS PUSH', push.shown, push.shown >= need() ? '#ff7a80' : undefined] : null) ?? (!state.pot && state.tray ? ['2ps IN TRAY', 'COLLECT'] : null) ?? more ?? (state.double ? ['NEXT WIN', 'x2', '#ff9fd8'] : hope ? hoping() : ['TO THE TEMPLE', left4 === 1 ? '1 SKULL' : `${left4} SKULLS`]);
+  const r = right ?? (push.shown > 2 ? ['THIS PUSH', push.shown, push.shown >= PUSH.roll ? '#ff7a80' : undefined] : null) ?? (!state.pot && state.tray ? ['2ps IN TRAY', 'COLLECT'] : null) ?? more ?? (state.double ? ['NEXT WIN', 'x2', '#ff9fd8'] : hoping());
   saying = [l, r]; showWords();
 }
 let hope = null;                        // what there is to roll for: see hopeFrom
@@ -209,7 +200,7 @@ function showWords() {
 /** The number the light is on this long after it was set off round the dice wheel. It goes round clockwise, slower and slower, and stops on the one thrown. */
 const lit = since => ((dice.n - 1 - Math.max(0, Math.round(toGo(since) / (Math.PI / 3)))) % 6 + 6) % 6 + 1;
 const STEP_S = .22, PAUSE_S = .45, HOLD = .9;
-const TURN_S = 1.7, SLOW_S = 2.5, SLOWEST_S = 3.6, STOP_S = .75, OPEN_S = 1.9, LAPS = 2;         // the temple wheel: how long a turn takes, how long it rests on where it stopped, how long the temple takes to open, and the fewest times round
+const TURN_S = 2.5, SLOW_S = 3.6, STOP_S = .75, OPEN_S = 1.9, LAPS = 2;         // the temple wheel: how long a turn takes, how long it rests on where it stopped, how long the temple takes to open, and the fewest times round
 function throwDice() {
   const roll = rollDice(), was = { skulls: state.skulls, goblets: state.goblets };
   state.waiting--; state.rolls++;
@@ -221,8 +212,8 @@ function throwDice() {
   if (turn.won) { state.jackpots++; owe(turn.won); }
   inside = { ...heartNow(), ...was };
   dice = { n: roll, since: 0 }; light = turn.from;
-  go = { turn, time: 0, stage: 'spin', done: 0, square: turn.from, hope: tense() && !turn.doubled ? hopeFrom(turn.from) : null, last: was.skulls === SKULLS - 1 };
-  view.jackpot(turn.won || state.jackpot - (turn.kind === 'pot' ? turn.n : 0)); keep(); paint(); words(go.hope ? hoping() : null, ['ROLLING', '. . .']);
+  go = { turn, time: 0, stage: 'spin', done: 0, square: turn.from, hope: !turn.doubled ? hopeFrom(turn.from) : null, last: was.skulls === SKULLS - 1 };
+  view.jackpot(turn.won || state.jackpot - (turn.kind === 'pot' ? turn.n : 0)); keep(); paint(); hope = hopeFrom(light); words(go.hope ? hoping() : null, ['ROLLING', '. . .']);
 }
 /** A tick for each number that goes by, so that it is heard slowing down. The fastest ones run together. */
 function rattle(since) {
@@ -240,7 +231,7 @@ function told(t) {
 }
 function moveTo(n) { go.square = n; light = n; trail.push({ n, age: 0 }); }
 const EVENTS = {
-  tickets: t => { if (tense() && t.n >= 25 && !reducedMotion()) fireworks.launch(bang); printer.print(t.n); show(`+${t.n}`, t.doubled ? 'tickets, doubled!' : t.n === 1 ? 'ticket' : 'tickets'); tune(t.n < 25 ? [523, 659, 784, 1047] : [523, 659, 784, 1047, 1319, 1568, 2093], .08); return ['TICKETS', `+${t.n}`, '#ffd25e']; },
+  tickets: t => { if (t.n >= 25 && !reducedMotion()) fireworks.launch(bang); printer.print(t.n); show(`+${t.n}`, t.doubled ? 'tickets, doubled!' : t.n === 1 ? 'ticket' : 'tickets'); tune(t.n < 25 ? [523, 659, 784, 1047] : [523, 659, 784, 1047, 1319, 1568, 2093], .08); return ['TICKETS', `+${t.n}`, '#ffd25e']; },
   again: () => { show(`${AGAIN} free rolls!`, ''); tune([659, 880, 1175, 1568]); return ['FREE ROLLS', `+${AGAIN}`, '#8fe0ff']; },
   double: () => { show('x2', 'your next ticket square'); tune([523, 784, 1047, 1568], .09); return ['NEXT WIN', 'x2', '#ff9fd8']; },
   skull: () => null, spin: () => null,
@@ -260,11 +251,11 @@ function playTurn(dt) {
     next('walk');
   }
   if (go.stage === 'walk') {
-    const big = tense() && (t.skull || TRAIL[t.path.at(-1)] === 25 || t.wheel) ? .3 : 0, when = k => k * STEP_S + (k && k === t.path.length - 1 ? big : 0);      // it hangs back a moment before a good square
+    const big = t.skull || TRAIL[t.path.at(-1)] === 25 || t.wheel ? .3 : 0, when = k => k * STEP_S + (k && k === t.path.length - 1 ? big : 0);      // it hangs back a moment before a good square
     while (go.done < t.path.length && go.time >= when(go.done)) {
       moveTo(t.path[go.done]); tune([523 * 2 ** (go.done * 2 / 12)], 0, .12);
       if (t.skull && go.done === t.path.length - 1) { inside.skulls++; tune([784, 1175, 1568, 2349], .07, .16); buzz([20, 30, 40]); pop(onBoard(TEMPLE.board[1] - 4), inside.skulls < SKULLS ? `${inside.skulls} of ${SKULLS} skulls` : 'All 4 skulls!'); }
-      if (tense() && go.done === t.path.length - 1) { burst = { n: light, age: 0 }; if (big) { sweep = 0; tune([1047, 1568, 2093], .05, .12); } }
+      if (go.done === t.path.length - 1) { burst = { n: light, age: 0 }; if (big) { sweep = 0; tune([1047, 1568, 2093], .05, .12); } }
       go.done++;
     }
     if (go.time < t.path.length * STEP_S + big + .15) return;
@@ -282,15 +273,15 @@ function playTurn(dt) {
   if (go.stage === 'open') { inside.flash = (go.time * 6 | 0) % 2 === 0; if (go.time < OPEN_S) return; inside.flash = false; next('turn'); }
   if (go.stage === 'turn') {
     const w = go.wheel, n = WHEEL.length, end = t.wheel.spins[w.k], steps = LAPS * n + ((end - w.at) % n + n) % n;
-    // It settles more slowly in the versions that build up, and most of all with one goblet to go.
-    const close = tense() && inside.goblets === GOBLETS - 1, long = !tense() ? TURN_S : close ? SLOWEST_S : SLOW_S;
+    // With one goblet to go it settles more slowly still.
+    const close = inside.goblets === GOBLETS - 1, long = close ? SLOW_S : TURN_S;
     if (close) heartbeat();
-    const gone = Math.round(steps * (1 - (1 - Math.min(1, go.time / long)) ** (tense() ? 2.7 : 2.2))), on = (w.at + gone) % n;
+    const gone = Math.round(steps * (1 - (1 - Math.min(1, go.time / long)) ** 2.7)), on = (w.at + gone) % n;
     if (on !== inside.light) { inside.light = on; if (go.time - (w.ticked ?? -1) > .055 || go.time < .05) { w.ticked = go.time; tune([on % 2 ? 392 : 494], 0, .12); } }
     if (go.time < long) return;
     inside.light = end; w.at = end; w.ticked = -1; next('stop');
     const what = WHEEL[end];
-    if (what === 'goblet') { inside.goblets++; if (tense()) { sweep = 0; if (!reducedMotion()) fireworks.launch(bang); } tune([659, 988, 1319, 1976], .08, .18); buzz([30, 40, 60]); words(['GOBLETS', `${inside.goblets} OF ${GOBLETS}`, '#ffe14d'], ['TEMPLE', 'WHEEL']); }
+    if (what === 'goblet') { inside.goblets++; sweep = 0; if (!reducedMotion()) fireworks.launch(bang); tune([659, 988, 1319, 1976], .08, .18); buzz([30, 40, 60]); words(['GOBLETS', `${inside.goblets} OF ${GOBLETS}`, '#ffe14d'], ['TEMPLE', 'WHEEL']); }
     else if (what === 'snake' && t.wheel.once) { tune([523, 440, 392, 330], .09, .16); words(['SNAKE!', 'NO WIN', '#ff7a80'], ['TEMPLE', 'WHEEL']); show('Snake!', 'no win this time'); }
     else if (what === 'snake') { tune([880, 784, 698, 587, 523, 440, 392, 330], .09, .16); buzz([30, 40, 60]); words(['SNAKE!', 'THE END', '#ff7a80'], ['TEMPLE', 'WHEEL']); show(t.wheel.tickets ? `+${t.wheel.tickets}` : 'Snake!', t.wheel.tickets ? 'tickets from the temple' : 'the temple closes'); }
     else { inside.sum += what; printer.print(what); tune([523, 659, 784, 1047, 1319], .07); words(['TICKETS', `+${what}`, '#ffd25e'], ['TEMPLE', 'WHEEL']); bump(stubs); }
@@ -355,7 +346,7 @@ function paint() {
   const say = resting ? 'rest' : !state.pot ? state.tray ? null : 'empty' : state.dropped < 3 && !go ? 'how' : null;
   if (say === said) return;
   said = say; note.hidden = !say;
-  if (say === 'how') note.replaceChildren(h('p', {}, `Tap a slot. Push off ${need()} to roll!`));
+  if (say === 'how') note.replaceChildren(h('p', {}, `Tap a slot. Push off ${PUSH.roll} to roll!`));
   if (say === 'rest') note.replaceChildren(h('p', {}, 'Tap to start the machine again'));
   if (say === 'empty') note.replaceChildren(h('button', { class: 'lp-btn primary tf-broke', type: 'button', onclick: change }, 'Get more 2ps'));
 }
@@ -385,21 +376,20 @@ function step() {
 // ---- pushes ----
 /** A 2p has gone off the front into the drop tray. Enough of them close together throw the dice. */
 function fell(i) {
-  if (world.time - push.last > PUSH_GAP) push.n = 0;
-  const [roll, twice] = rulesOf(state).push;
+  if (world.time - push.last > PUSH.gap) push.n = 0;
   push.n++; push.last = world.time;
   state.tray++; inTray.push(i);
   if (inTray.length > FULL) world.pos[inTray.shift() * 4 + 2] = -40;
-  if (push.n === roll || push.n === twice) {
-    addRoll(); buzz([30, 40, 60]); tune(push.n === roll ? [784, 1047, 1319, 1568] : [1047, 1319, 1568, 2093, 2637], .06, .2);
-    pop(onBoard(TEMPLE.board[0]), push.n === roll ? 'Roll!' : 'Roll again!');
+  if (push.n === PUSH.roll || push.n === PUSH.twice) {
+    addRoll(); buzz([30, 40, 60]); tune(push.n === PUSH.roll ? [784, 1047, 1319, 1568] : [1047, 1319, 1568, 2093, 2637], .06, .2);
+    pop(onBoard(TEMPLE.board[0]), push.n === PUSH.roll ? 'Roll!' : 'Roll again!');
   }
   paint();
 }
 /** Show how the push is going, and for a moment how it ended: the bulbs under the dice, and the number beside it. */
 function showPush() {
-  const since = world.time - push.last, n = since < (push.n >= need() ? 2.4 : 1.4) ? push.n : 0;
-  scene.push = n >= need() ? (world.time * 7 | 0) % 2 ? need() : 0 : n;
+  const since = world.time - push.last, n = since < (push.n >= PUSH.roll ? 2.4 : 1.4) ? push.n : 0;
+  scene.push = n >= PUSH.roll ? (world.time * 7 | 0) % 2 ? PUSH.roll : 0 : n;
   if (n !== push.shown) { push.shown = n; if (!go && !party) words(); }
 }
 /** Take everything in the drop tray. It is yours at once, and some of it is seen flying to the balance. */
@@ -433,8 +423,8 @@ async function openMenu() {
   }), name)), h('div', {}, picture(54, 38, g => goblet(g, 54, 40, 32)), 'On the wheel: three win the jackpot'));
   const choice = await dialog({
     title: 'Temple of Tickets',
-    body: h('div', {}, h('p', {}, `Put a 2p in either slot. If you push ${need()} or more 2ps off the front together, the dice rolls and the light moves round the trail. A push of ${rulesOf(state).push[1]} rolls it twice. You win what you land on, and every roll adds ${rulesOf(state).climb} to the jackpot.`),
-      tense() && h('p', {}, 'The number marked in green on the dice wheel is the one to hope for.'),
+    body: h('div', {}, h('p', {}, `Put a 2p in either slot. If you push ${PUSH.roll} or more 2ps off the front together, the dice rolls and the light moves round the trail. A push of ${PUSH.twice} rolls it twice. You win what you land on, and every roll adds ${CLIMB} to the jackpot.`),
+      h('p', {}, 'The number marked in green on the dice wheel is the one to hope for.'),
       h('p', {}, `Light ${SKULLS} skulls to open the temple and spin its wheel. You keep every ticket it stops on until a snake ends it. Goblets stay lit for next time.`),
       key, h('p', {}, 'Push ticket bundles and free roll chips off the front to win them.'),
       line('Coins put in', state.dropped), line('Dice rolls', state.rolls), line('Temples opened', state.temples), line('Tickets won', state.tickets), line('Jackpots', state.jackpots)),
@@ -442,7 +432,7 @@ async function openMenu() {
   });
   if (choice !== 'reset') return;
   endParty(); printer.stop(); owing = 0;
-  state = { ...fresh(), version: state.version, pot: START }; build(); keep(); wake(); paint();
+  state = { ...fresh(), pot: START }; build(); keep(); wake(); paint();
 }
 
 let clock = 0;                          // runs the lights: faster while the jackpot pays
@@ -456,16 +446,14 @@ function draw() {
   if (party) for (let k = 0; k < 9; k++) { const n = (Math.floor(party.time * 14) + k * 3) % TRAIL.length; lamps.push([n, ...[[1, .3, .3], [1, .85, .2], [.3, 1, .5], [.3, .7, 1]][k % 4], .75]); }
   else {
     for (const x of trail) if (x.n !== light) lamps.push([x.n, 1, .7, .3, .6 * (1 - x.age / .7)]);
-    if (tense()) {
-      const n = TRAIL.length, turning = go?.stage === 'spin', seen = !turning && go ? null : hope;
-      if (seen && !(turning && go.told)) { const [r, g, b] = seen.on === 'skull' ? [.3, 1, .5] : [1, .8, .3]; lamps.push([(light + seen.roll) % n, r, g, b, .4 + .35 * Math.sin(t * 7)]); }      // what to hope for
-      if (turning) lamps.push([(go.turn.from + (go.time < SPIN_S ? lit(go.time) : dice.n)) % n, 1, 1, 1, go.told ? .8 : .4]);      // where the number on the dice would take the light
-      for (let k = 0; k < n; k++) {      // light runs round after something good, and all the while the temple opens
-        const head = go?.wheel && go.stage === 'open' ? go.time * 30 % 14 : sweep * 34, d = go?.wheel && go.stage === 'open' ? (head - k % 14 + 14) % 14 : head - k;
-        if (d >= 0 && d < 5) lamps.push([k, 1, .8, .3, .7 * (1 - d / 5)]);
-      }
-      if (burst.age < .5) lamps.push([burst.n, 1, 1, 1, 1 - burst.age * 2]);
+    const n = TRAIL.length, turning = go?.stage === 'spin', seen = !turning && go ? null : hope;
+    if (seen && !(turning && go.told)) { const [r, g, b] = seen.on === 'skull' ? [.3, 1, .5] : [1, .8, .3]; lamps.push([(light + seen.roll) % n, r, g, b, .4 + .35 * Math.sin(t * 7)]); }      // what to hope for
+    if (turning) lamps.push([(go.turn.from + (go.time < SPIN_S ? lit(go.time) : dice.n)) % n, 1, 1, 1, go.told ? .8 : .4]);      // where the number on the dice would take the light
+    for (let k = 0; k < n; k++) {      // light runs round after something good, and all the while the temple opens
+      const head = go?.wheel && go.stage === 'open' ? go.time * 30 % 14 : sweep * 34, d = go?.wheel && go.stage === 'open' ? (head - k % 14 + 14) % 14 : head - k;
+      if (d >= 0 && d < 5) lamps.push([k, 1, .8, .3, .7 * (1 - d / 5)]);
     }
+    if (burst.age < .5) lamps.push([burst.n, 1, 1, 1, 1 - burst.age * 2]);
     const beat = .5 + .5 * Math.sin(t * 5);
     lamps.push([light, 1, .9, .5, .8 + .2 * beat]);
   }
@@ -557,7 +545,7 @@ function begin() {
   stage.addEventListener('webglcontextrestored', () => location.reload());
   touched = performance.now();
   fit(); run();
-  if (new URLSearchParams(location.search).has('debug')) window.tf = { end: endParty, wake, play, get world() { return world; }, get dice() { return dice; }, get state() { return state; }, get go() { return go; }, get party() { return party; }, view, stop, run, insert, step, draw, addRoll, toys, above, rollers, playTurn, throwDice, stock, printer, inTray, empty, showPush, get push() { return push; } };
+  if (new URLSearchParams(location.search).has('debug')) window.tf = { end: endParty, wake, get world() { return world; }, get dice() { return dice; }, get state() { return state; }, get go() { return go; }, get party() { return party; }, view, stop, run, insert, step, draw, addRoll, toys, above, rollers, playTurn, throwDice, stock, printer, inTray, empty, showPush, get push() { return push; } };
 }
 
 const sorry = (text, code) => root.replaceChildren(h('div', { class: 'tf-message' }, h('p', {}, text), h('button', { class: 'lp-btn primary', type: 'button', onclick: () => location.reload() }, 'Try again'), code && h('p', { class: 'tf-code' }, code)));

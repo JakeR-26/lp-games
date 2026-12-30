@@ -2,7 +2,7 @@
 import { canvas, FONT, GOLD, TAU, fade, glow, oval, slab, star, fat } from './pens.js';
 import { tile as snakesTile, SKINS, snakeOn, snakeHead, steel, wall, chute, diceFace } from './snakes-art.js';
 import { TEMPLE } from './temple-machine.js';
-import { TRAIL, WHEEL, SKULLS, GOBLETS, cellOf } from './temple-rules.js';
+import { PUSH, TRAIL, WHEEL, SKULLS, GOBLETS, cellOf } from './temple-rules.js';
 
 const INK = '#2b0d04';
 const S = 2048, U = S / (2 * TEMPLE.boardW);                                  // pixels for one unit of the machine
@@ -13,8 +13,7 @@ export const PART = {
   board: at(0, 2, S, BOARD_H - 4), shelf: at(530, Y + 2, 1516, 74),
   says: at(530, Y + 92, 1516, 82), chute: at(2, Y + 92, 396, 476), side: at(2, Y + 584, S - 4, 252 - 4), slide: at(410, Y + 192, 1080, 170), funnel: at(1502, Y + 192, 540, 170), tray: at(410, Y + 382, 700, 190), lip: at(1122, Y + 382, 400, 190), wall: at(1534, Y + 382, 508, 60),
 };
-/** Where the n bulbs go that count a push, from side to side. */
-export const lampsAt = n => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * 1.72);
+export const LAMPS = Array.from({ length: PUSH.roll }, (_, i) => (i - (PUSH.roll - 1) / 2) * 1.72);
 /** The ring of squares: its edge, and the size of a square, in pixels of the picture. */
 const EDGE = 24, CW = (S - 2 * EDGE) / 8, CH = (BOARD_H - 2 * EDGE) / 8;
 const middle = n => { const [c, r] = cellOf(n); return [EDGE + (c + .5) * CW, EDGE + (r + .5) * CH]; };
@@ -133,7 +132,7 @@ function wheelArt(lit) {
   if (!lit) { oval(g, 0, 0, RIM - 24); g.fillStyle = 'rgb(20 6 0 / .34)'; g.fill(); }
   return c;
 }
-/** show: { skulls, goblets, chase (how brightly the last skull or goblet still to get is glowing, from 0 to 1, or left out), light (the lit slice, or -1), open (true while the temple is open, 'once' for a single spin), sum (tickets won on it so far), flash } */
+/** show: { skulls, goblets, chase (how brightly the last skull or goblet still to get is glowing, from 0 to 1), light (the lit slice, or -1), open (true while the temple is open, 'once' for a single spin), sum (tickets won on it so far), flash } */
 export function heartArt({ skulls, goblets, chase, light, open, sum, flash }) {
   wheels ??= [wheelArt(false), wheelArt(true)];
   if (!heart) {
@@ -156,7 +155,7 @@ export function heartArt({ skulls, goblets, chase, light, open, sum, flash }) {
   // The right side: four skulls to open the temple, then the goblets for the jackpot.
   const L = CX + RIM + 24, W = HW - L - 16, M = L + W / 2, size = Math.min(W / 4.3, 66);
   slab(g, L, 14, W, HH * .55, 22); g.fillStyle = 'rgb(28 8 2 / .82)'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#e8912a'; g.stroke();
-  const oneSkull = chase !== undefined && skulls === SKULLS - 1, oneGoblet = chase !== undefined && goblets === GOBLETS - 1;
+  const oneSkull = skulls === SKULLS - 1, oneGoblet = goblets === GOBLETS - 1;
   for (let i = 0; i < SKULLS; i++) {
     const x = M + (i % 2 ? 1 : -1) * W * .24, y = 84 + (i >> 1) * 124, on = open === true || i < skulls;
     if (oneSkull && !on) { oval(g, x, y, size * 1.2); g.fillStyle = `rgb(255 200 40 / ${.55 * chase})`; g.fill(); }
@@ -179,21 +178,16 @@ function sidePanel(g, W, H) {
   for (const [x0, x1, i, k] of [[150, 650, 5, 1.4], [1210, 830, 6, 1.2], [1500, 1960, 5, 1.4]]) { const p = wave(x0, x1, H / 2, k, 50); snakeOn(g, p, SKINS[i], 42); snakeHead(g, p[0][0], p[0][1], x0 < x1 ? Math.PI : 0, 40, SKINS[i]); }
   for (const x of [745, 1340]) { g.save(); g.translate(x, H / 2); g.rotate(TAU / 4); skull(g, 0, 0, 74); g.restore(); }
 }
-/** The strip under the dice, where the bulbs go that count a push, with sockets for n of them. STRIP is where it goes in the picture. */
-export const STRIP = [528, Y + 90];
-export function stripArt(n) {
-  const c = canvas(1520, 86), g = c.getContext('2d');
-  g.fillStyle = fade(g, 0, 0, 0, 86, '#4a1206', '#1a0602'); g.fillRect(0, 0, 1520, 86); g.fillStyle = GOLD; g.fillRect(0, 0, 1520, 5); g.fillRect(0, 81, 1520, 5);
-  fat(g, 'PUSH', 178, 45, 62, '#ffe95c', '#5c1400', 12, 230); fat(g, 'ROLL!', 1520 - 178, 45, 62, '#ffe95c', '#5c1400', 12, 230);
-  for (const x of [316, 1204]) { g.fillStyle = '#ff9a1f'; g.beginPath(); g.moveTo(x - 10, 26); g.lineTo(x + 12, 44); g.lineTo(x - 10, 62); g.fill(); }
-  for (const x of lampsAt(n)) { const p = (x / TEMPLE.boardW + 1) * 760; oval(g, p, 43, 38); g.fillStyle = fade(g, 0, 5, 0, 81, '#fff1b0', '#a86a10'); g.fill(); oval(g, p, 43, 32); g.fillStyle = '#1a0408'; g.fill(); }
-  return c;
-}
 export function boardArt() {
   const c = canvas(S, TALL), g = c.getContext('2d'), part = (x, y, w, h, draw) => { g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(); g.restore(); };
   board(g);
   part(528, Y, 1520, 78, () => { g.fillStyle = '#e8912a'; g.fillRect(0, 0, 1520, 78); g.fillStyle = '#7a1408'; for (let x = 0; x < 1560; x += 76) { g.fillRect(x + 8, 14, 44, 50); g.fillStyle = '#ffd77a'; g.fillRect(x + 20, 27, 20, 24); g.fillStyle = '#7a1408'; } });
-  g.drawImage(stripArt(8), ...STRIP);
+  part(528, Y + 90, 1520, 86, () => {       // the bulbs that count a push go between the words
+    g.fillStyle = fade(g, 0, 0, 0, 86, '#4a1206', '#1a0602'); g.fillRect(0, 0, 1520, 86); g.fillStyle = GOLD; g.fillRect(0, 0, 1520, 5); g.fillRect(0, 81, 1520, 5);
+    fat(g, 'PUSH', 178, 45, 62, '#ffe95c', '#5c1400', 12, 230); fat(g, 'ROLL!', 1520 - 178, 45, 62, '#ffe95c', '#5c1400', 12, 230);
+    for (const x of [316, 1204]) { g.fillStyle = '#ff9a1f'; g.beginPath(); g.moveTo(x - 10, 26); g.lineTo(x + 12, 44); g.lineTo(x - 10, 62); g.fill(); }
+    for (const x of LAMPS) { const p = (x / TEMPLE.boardW + 1) * 760; oval(g, p, 43, 38); g.fillStyle = fade(g, 0, 5, 0, 81, '#fff1b0', '#a86a10'); g.fill(); oval(g, p, 43, 32); g.fillStyle = '#1a0408'; g.fill(); }
+  });
   part(0, Y + 90, 400, 480, () => chute(g));
   part(406, Y + 188, 1090, 182, () => steel(g, 1090, 182, ['#7a818f', '#c3c9d4', '#a3aab7', '#868d9b'], true));
   part(1498, Y + 188, 550, 182, () => steel(g, 550, 182, ['#aeb5c1', '#e3e7ee', '#c4cad5', '#9ca3b0']));
