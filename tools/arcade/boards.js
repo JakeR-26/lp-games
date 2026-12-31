@@ -44,7 +44,7 @@ export function odds(board, close = 1e-7) {
   o.top = met;                                   // how likely a trip is to meet one of the snakes near the end
   return o;
 }
-/** The same for any board, measured by playing this many trips: for the boards whose snakes do something of their own, which odds knows nothing of. snakes counts rides on the giant snake. trip: how many rolls the shortest tenth, the middle one and the longest tenth of trips take at most, or at least. */
+/** The same for any board, measured by playing this many trips: for the boards whose snakes do something of their own, which odds knows nothing of. snakes counts rides on the giant snake and times caught too. trip: how many rolls the shortest tenth, the middle one and the longest tenth of trips take at most, or at least. */
 export function measure(which, trips = 20000, random = seeded(1)) {
   const o = { rolls: 0, tickets: 0, pot: 0, shower: 0, bundle: 0, snakes: 0, ladders: 0 }, long = [];
   for (let k = 0; k < trips; k++) {
@@ -55,7 +55,7 @@ export function measure(which, trips = 20000, random = seeded(1)) {
       free = t.kind === 'again';
       if (t.kind === 'tickets') o.tickets += t.n; else if (t.kind === 'jackpot') o.pot += t.n; else if (t.kind in o) o[t.kind]++;
       let at = t.path.at(-1); for (const to of t.jumps) { if (to < at) o.snakes++; else o.ladders++; at = to; }
-      if (t.ridden) o.snakes++;
+      if (t.ridden || t.chase?.out) o.snakes++;
       if (t.won) { long.push(n); break; }
     }
   }
@@ -83,7 +83,7 @@ const near = (a, b) => { const [x, y] = cellOf(a), [X, Y] = cellOf(b); return Ma
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const [seed, up, down] = process.argv.slice(2);
-  if (!seed) { console.table(BOARDS.map((b, i) => ({ name: b.name, ...Object.fromEntries(Object.entries(b.places ? measure(i, 50000) : odds(b)).map(([k, v]) => [k, v.toFixed ? +v.toFixed(2) : v])) }))); process.exit(); }
+  if (!seed) { console.table(BOARDS.map((b, i) => ({ name: b.name, ...Object.fromEntries(Object.entries(b.places || b.chaser ? measure(i, 50000) : odds(b)).map(([k, v]) => [k, v.toFixed ? +v.toFixed(2) : v])) }))); process.exit(); }
   const random = seeded(+seed * 7919), any = n => random() * n | 0, goal = odds(BOARDS[0]), spans = [up, down].map(s => s.split(',').map(Number));
   // The prizes are those of the first board, in the same order up the board: only the squares they are on change.
   const first = BOARDS[0].squares, groups = {}; first.forEach((s, n) => { if (n !== 99) (groups[s.kind] ??= []).push(s.n); });

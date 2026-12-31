@@ -4,7 +4,7 @@
  * Games in progress are saved by a board's place in this list, so only add to the end.
  * jumps: where each ladder and snake takes you: up for a ladder, down for a snake. One may end where another starts, and then you go on. The rest say what is on each square, and how much of it.
  * silly: a board that need not have 5 snakes and 5 ladders. slim: how thick to draw them, 1 if it is left out.
- * places and giant: only on boards whose snakes do something of their own, and explained there.
+ * places, chaser and giant: only on boards whose snakes do something of their own, and explained there.
  * plain: the two colours of the squares with nothing on them.
  */
 export const LAYOUTS = [{
@@ -120,4 +120,17 @@ export const LAYOUTS = [{
   shower: { 6: 1, 20: 1, 68: 1, 79: 1 },
   double: { 14: 1, 53: 1, 95: 1 },
   bundle: { 7: 1, 21: 1, 37: 1 },
+}, {
+  // A snake comes after the light along the squares, starting lead squares behind it. After every roll it throws a dice of its own and moves that far. If it catches the light,
+  // the light comes out long squares back, and the snake goes back to half way between there and the start, but at least gap squares. If another snake takes the light past it, it comes after it from gap squares behind.
+  name: 'Hungry Snake', silly: true, plain: ['#0d4a50', '#155f66'],
+  jumps: { 9: 11, 26: 18, 58: 21, 69: 89, 98: 64 },
+  chaser: { long: 8, lead: 4, gap: 5 },
+  tickets: { 5: 3, 22: 4, 27: 6, 28: 4, 29: 5, 30: 6, 33: 6, 34: 7, 35: 4, 36: 6, 41: 8, 44: 7, 45: 9, 46: 6, 47: 7, 49: 6, 51: 8, 52: 9, 53: 7, 54: 8, 55: 9, 56: 6, 59: 10,
+    65: 10, 67: 8, 68: 9, 73: 12, 78: 10, 79: 11, 80: 12, 82: 11, 87: 13, 91: 10, 97: 13, 99: 30 },
+  jackpot: { 3: 50, 13: 50, 57: 100, 60: 100, 71: 100, 74: 100, 81: 200, 84: 200 },
+  again: { 2: 1, 4: 1, 8: 1, 10: 1, 63: 1 },
+  shower: { 6: 1, 12: 1, 62: 1, 85: 1 },
+  double: { 7: 1, 32: 1, 61: 1, 66: 1 },
+  bundle: { 20: 1, 31: 1, 75: 1 },
 }];

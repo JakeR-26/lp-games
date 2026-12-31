@@ -6,7 +6,7 @@ import { load, save, update, settings, buzz } from '../../shared/store.js';
 import { tickets, addTickets } from '../arcade/wardrobe.js';
 import { createWorld, loadPhysics, M, STEP } from './physics.js';
 import { SNAKES, APRON, TILL, TILL_SIZE, onPanel, putIn, rollOn, rolling, blocked, leave, settle, landed } from './snakes-machine.js';
-import { JACKPOT, PUSH, SHOWER, BOARDS, boardOf, cellOf, takeTurn, rollDice } from './snakes-rules.js';
+import { JACKPOT, PUSH, SHOWER, BOARDS, boardOf, tripOf, cellOf, takeTurn, rollDice } from './snakes-rules.js';
 import { createView } from './view.js';
 import { visitChange } from './purse.js';
 import { CABINET, CHIP, SPIN_S, toGo } from './snakes-cabinet.js';
@@ -180,9 +180,15 @@ let read = '', till = -1;
 /** The words each side of the dice. */
 function words(right = null, square = state.square) {
   const more = state.waiting ? ['ROLLS WAITING', state.waiting] : null;
-  const l = ['SQUARE', square], r = right ?? (state.choice ? ['PICK', 'A BOARD', '#7fd4ff'] : null) ?? (push.shown > 2 ? ['THIS PUSH', push.shown, push.shown >= PUSH.roll ? '#ff7a80' : undefined] : null) ?? (!state.pot && state.tray ? ['2ps IN TRAY', 'COLLECT'] : null) ?? more ?? (state.double ? ['NEXT TICKETS', 'x2', '#d59bff'] : ['TO GO', 100 - square]);
+  const l = ['SQUARE', square], r = right ?? (state.choice ? ['PICK', 'A BOARD', '#7fd4ff'] : null) ?? (push.shown > 2 ? ['THIS PUSH', push.shown, push.shown >= PUSH.roll ? '#ff7a80' : undefined] : null) ?? (!state.pot && state.tray ? ['2ps IN TRAY', 'COLLECT'] : null) ?? more ?? behind(square) ?? (state.double ? ['NEXT TICKETS', 'x2', '#d59bff'] : ['TO GO', 100 - square]);
   const now = l + '|' + r;
   if (now !== read) { read = now; view.parts.say(l, r); }
+}
+/** On a board with a snake that gives chase: how far behind it is. */
+function behind(square) {
+  if (!boardOf(state).chaser) return null;
+  const n = square - tripOf(state).head;
+  return ['SNAKE BEHIND', n, n < 6 ? '#ff7a80' : '#8dff9a'];
 }
 const STEP_S = .2, PAUSE_S = .45, JUMP_S = .85, HOLD = .9;
 function throwDice() {
@@ -195,7 +201,7 @@ function throwDice() {
   if (turn.won) { state.jackpots++; addTickets(turn.won); owing += turn.won; state.tickets += turn.won; }
   state.best = Math.max(state.best, turn.won ? 100 : state.square);
   keep();
-  go = { turn, before, time: 0, stage: 'spin', done: 0, rode: 0, square: turn.from, moved: 0 };
+  go = { turn, before, time: 0, stage: 'spin', done: 0, rode: 0, square: turn.from, moved: 0, head: turn.chase?.from, open: false, bulge: null };
   dice = { n: roll, since: 0 }; words(['ROLLING', '. . .'], turn.from);
 }
 /** A tick for each face of the drum that goes by, so that it is heard slowing down. The fastest ones run together. */
@@ -211,8 +217,8 @@ function squaresBetween(from, to) {
   for (let k = 0; k <= steps; k++) { const r = Math.round(a[1] + (b[1] - a[1]) * k / steps), c = Math.round(a[0] + (b[0] - a[0]) * k / steps), n = r * 10 + (r % 2 ? 9 - c : c) + 1; if (n !== list.at(-1)) list.push(n); }
   return list;
 }
-// On some boards the snakes do something of their own. MOVE_S: how long they take to move.
-const MOVE_S = .9, rideFor = n => reducedMotion() ? .4 : .7 + Math.min(1.6, n * .09);
+// On some boards the snakes do something of their own. MOVE_S: how long they take to move. GULP_S: how long the light is inside one. BACK_S: how long it then takes to go back. SKIP_S: how much is left out of the start of the snake's own throw.
+const MOVE_S = .9, GULP_S = 1.1, BACK_S = .8, SKIP_S = 1, eased = (a, b, k) => a + (b - a) * k * k * (3 - 2 * k), rideFor = n => reducedMotion() ? .4 : .7 + Math.min(1.6, n * .09);
 /** The light slides down the giant snake's back, slower and slower, as far as was thrown. */
 function rideOn(time) {
   const { from, to } = go.turn.ridden, { giant } = boardOf(state), k = Math.min(1, time / rideFor(from - to)), n = giant[Math.round(from + (to - from) * (reducedMotion() ? Math.floor(k) : 1 - (1 - k) ** 2))];
@@ -235,6 +241,12 @@ function ride() {
   const to = go.turn.jumps[go.rode], up = to > go.square, more = go.rode ? 'AND ' : '', fell = go.rode && go.square < (go.turn.jumps[go.rode - 2] ?? go.turn.path.at(-1));
   words(up ? ['LADDER', `${more}UP!`, '#8dff9a'] : [fell ? 'AND ANOTHER' : 'OH NO!', 'SNAKE', '#ff7a80'], go.square); buzz(up ? 30 : [30, 40, 60]);
   tune(up ? [523, 587, 659, 784, 880, 1047, 1175, 1319] : [880, 784, 698, 587, 523, 440, 392, 330], .09, .16); go.way = squaresBetween(go.square, to);
+}
+const SNAKE = '#a4f04a';
+/** On the board with the hungry snake: it throws the dice too, which is green while it does. */
+function snakeThrows(next) {
+  dice = { n: go.turn.chase.rolls[0], since: SKIP_S, snake: true }; go.told = false;
+  words(['SNAKE ROLLS', '. . .', SNAKE], go.square); next('snake');
 }
 /** Show the turn a little further on: the dice spins, the light steps along, a snake or ladder carries it, then the square does its thing. */
 function playTurn(dt) {
@@ -268,6 +280,33 @@ function playTurn(dt) {
     }
     if (t.slither) go.moved = reducedMotion() ? +(go.time > MOVE_S / 2) : Math.min(1, go.time / MOVE_S);
     if (go.time < Math.max(t.slither ? MOVE_S : 0, t.kind ? HOLD * 1.5 : HOLD / 2)) return;
+    if (t.chase?.rolls.length) snakeThrows(next); else if (t.chase) { words(['YOU SLID', 'PAST IT!', SNAKE], go.square); next('back'); } else { go = null; words(); }
+  }
+  if (go?.stage === 'snake') {               // the dice goes round for the snake
+    dice.since = SKIP_S + go.time; if (dice.since < SPIN_S) rattle(dice.since);
+    if (dice.since < SPIN_S) return;
+    if (!go.told) { go.told = true; words(['SNAKE ROLLED', dice.n, SNAKE], go.square); tune([196, 165], .09, .14); buzz(20); }
+    if (dice.since > SPIN_S + PAUSE_S) next('chase');
+  }
+  if (go?.stage === 'chase') {               // and it comes on that far
+    const { from: a, to: b } = t.chase, long = .25 + .13 * (b - a), k = Math.min(1, go.time / long), n = Math.floor(k * (b - a));
+    go.head = reducedMotion() ? k < 1 ? a : b : eased(a, b, k); go.open = k < 1 && go.time * 5 % 2 < 1;
+    if (n !== go.crept) { go.crept = n; tune([98 + n * 12], 0, .1); }
+    if (k < 1) return;
+    go.open = false;
+    if (t.chase.back !== undefined) { words(['GULP!', 'EATEN', '#ff7a80'], go.square); tune([523, 440, 349, 262, 196], .11, .18); buzz([60, 40, 120]); next('gulp'); }
+    else { go = null; words(); }
+  }
+  if (go?.stage === 'gulp') {                // down through the snake that caught it, and out at its tail
+    const { to, out } = t.chase, k = Math.min(1, go.time / GULP_S), p = to + (out - to) * k * k * (3 - 2 * k), n = reducedMotion() ? k < 1 ? to : out : Math.round(p);
+    go.bulge = reducedMotion() ? null : p; go.open = !reducedMotion() && p > to - 1.5;
+    if (n !== light) { light = n; trail.push({ n, age: 0 }); }
+    if (k < 1) return;
+    go.bulge = null; moveTo(out); words(['SPAT OUT', 'PHEW!'], out); next('back');
+  }
+  if (go?.stage === 'back') {                // and it backs off
+    go.head = eased(t.chase.to, t.chase.back, reducedMotion() ? 1 : Math.min(1, go.time / BACK_S)); go.open = false;
+    if (go.time < BACK_S) return;
     go = null; words();
   }
 }

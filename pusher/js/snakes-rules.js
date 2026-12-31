@@ -7,18 +7,19 @@ export const WEIGHT = { from: 89, snake: 2 };    // from this square on, a throw
 export const PUSH = { roll: 8, twice: 20, gap: .6 };          // how many 2ps off the front in one push throw the dice, how many throw it again, and the longest wait between two of them, in seconds
 export const SHOWER = 40;                        // coins in a coin shower square
 
-/** Each board as { name, plain, jumps, squares, silly, slim }, where squares gives what is on each: { kind, n } or undefined. Some also have places or giant: see snakes-boards.js. */
-export const BOARDS = LAYOUTS.map(({ name, plain, jumps, silly = false, slim = 1, places, giant, ...kinds }) => {
+/** Each board as { name, plain, jumps, squares, silly, slim }, where squares gives what is on each: { kind, n } or undefined. Some also have places, chaser or giant: see snakes-boards.js. */
+export const BOARDS = LAYOUTS.map(({ name, plain, jumps, silly = false, slim = 1, places, chaser, giant, ...kinds }) => {
   const squares = [];
   for (const [kind, on] of Object.entries(kinds)) for (const [at, n] of Object.entries(on)) squares[at] = { kind, n };
-  return { name, plain, jumps, squares, silly, slim, places, giant };
+  return { name, plain, jumps, squares, silly, slim, places, chaser, giant };
 });
 /** The board a game is on. */
 export const boardOf = game => BOARDS[game.board] ?? BOARDS[0];
-/** What moves about on a board during a trip, and where it is: { place } for snakes that slither. It is saved with the game as trip, and starts afresh when a new board is picked. */
+/** What moves about on a board during a trip, and where it is: { place } for snakes that slither, { head } for a snake that gives chase. It is saved with the game as trip, and starts afresh when a new board is picked. */
 export function tripOf(game) {
-  const { places } = boardOf(game);
+  const { places, chaser } = boardOf(game);
   if (places) return { place: places[game.trip?.place] ? game.trip.place : 0 };
+  if (chaser) return { head: Number.isFinite(game.trip?.head) ? game.trip.head : 1 - chaser.lead };
   return null;
 }
 /** Where the snakes and ladders of a game lead just now. */
@@ -66,10 +67,11 @@ export function rollDice({ square, ...game }, random = Math.random, w = WEIGHT) 
 /**
  * Move the light. game has square, jackpot, double and board, and is changed. When the jackpot is won it also gets choice: the two boards to pick from. Returns what happened, for showing:
  * { roll, from, path (squares passed one by one), jumps (where snakes and ladders led, one after another), kind, n, won (the jackpot, or 0) }
- * and on the boards that have them: ridden (from and to: how far along the giant snake), slither (from and to: places of the snakes)
+ * and on the boards that have them: ridden (from and to: how far along the giant snake), slither (from and to: places of the snakes),
+ * chase (rolls: what the snake behind threw, if it did, from and to: its head. If it catches the light, out is the square it lets it out on, and back is where its head goes then)
  */
 export function takeTurn(game, roll, random = Math.random) {
-  const from = game.square, path = [], { squares, places, giant } = boardOf(game), jumps = jumpsOf(game), trip = tripOf(game);
+  const from = game.square, path = [], { squares, places, chaser, giant } = boardOf(game), jumps = jumpsOf(game), trip = tripOf(game);
   for (let k = 1; k <= roll && from + k <= 100; k++) path.push(from + k);
   const { way, at, on, to } = land({ giant }, jumps, path.at(-1), roll);
   const turn = { roll, from, path, jumps: way, kind: null, n: 0, won: 0, doubled: false };
@@ -82,6 +84,15 @@ export function takeTurn(game, roll, random = Math.random) {
   if (places) {                                   // off to other squares, but never onto the light
     const free = places.map((_, i) => i).filter(i => i !== trip.place && !places[i].some(([head]) => head === at)), to = free[random() * free.length | 0] ?? trip.place;
     turn.slither = { from: trip.place, to }; game.trip = { place: to };
+  }
+  if (chaser) {
+    const c = turn.chase = { from: trip.head, to: trip.head, rolls: [] };
+    if (at <= trip.head) c.back = at - chaser.gap;         // a snake on the board has taken the light past it
+    else {
+      c.rolls.push(1 + (random() * 6 | 0)); c.to = Math.min(at, trip.head + c.rolls[0]);
+      if (c.to === at) { c.out = game.square = Math.max(1, at - chaser.long); c.back = Math.min(c.out >> 1, c.out - chaser.gap); }
+    }
+    game.trip = { head: c.back ?? c.to };
   }
   const here = squares[at];
   if (!here) return turn;

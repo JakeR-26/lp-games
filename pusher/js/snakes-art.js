@@ -78,6 +78,10 @@ export function snakeHead(g, x, y, t, r, [skin, spots, edge], mood = 'idle') {
   if (mood !== 'blink') { g.beginPath(); g.moveTo(r * 1.1, r * .2); g.lineTo(r * 1.75, r * .2); g.lineTo(r * 2.05, -r * .02); g.moveTo(r * 1.75, r * .2); g.lineTo(r * 2.05, r * .42); g.stroke(); }
   oval(g, r * .18, 0, r * 1.2, r * .88); g.fillStyle = skin; g.lineWidth = r * .16; g.strokeStyle = edge; g.fill(); g.stroke();
   g.lineWidth = r * .11; g.beginPath(); g.moveTo(r * 1.15, r * .3); g.quadraticCurveTo(r * .6, r * (mood === 'happy' ? .85 : .62), -r * .05, r * .32); g.stroke();
+  if (mood === 'open') {                         // wide open, with two teeth
+    g.fillStyle = '#7a0a1e'; g.lineWidth = r * .14; g.beginPath(); g.moveTo(r * 1.36, -r * .3); g.quadraticCurveTo(r * .5, r * .1, -r * .1, r * .3); g.quadraticCurveTo(r * .5, r * .95, r * 1.2, r * .98); g.quadraticCurveTo(r * .95, r * .3, r * 1.36, -r * .3); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; for (const [x, y, d] of [[.98, -.1, 1], [.78, .86, -1]]) { g.beginPath(); g.moveTo(r * (x - .13), r * y); g.lineTo(r * (x + .13), r * (y - .06 * d)); g.lineTo(r * (x + .04), r * (y + .34 * d)); g.fill(); }
+  }
   for (const [ex, ey, k] of [[-.02, -.62, 1], [.62, -.6, .92]]) {
     oval(g, r * ex, r * ey, r * .37 * k); g.fillStyle = '#fff'; g.lineWidth = r * .11; g.fill(); g.stroke();
     if (mood === 'blink') { oval(g, r * ex, r * ey, r * .33 * k); g.fillStyle = skin; g.fill(); continue; }
@@ -117,7 +121,7 @@ function giantSnake(g, squares) {
   const [x, y] = points[N]; snakeHead(g, x, y, Math.PI + .12, 68, GIANT, 'happy');
 }
 /** still: with the snakes that move drawn where they start, for a picture that nothing is laid over. */
-function board(g, { plain, jumps, squares, slim, places, giant }, still) {
+function board(g, { plain, jumps, squares, slim, places, chaser, giant }, still) {
   const W = S, H = BOARD_H;
   g.fillStyle = fade(g, 0, 0, W, H, '#ffe07a', '#e08a18', '#ffd865', '#b8620c'); g.fillRect(0, 0, W, H);
   g.fillStyle = INK; g.fillRect(EDGE - 10, EDGE - 10, W - 2 * EDGE + 20, H - 2 * EDGE + 20);
@@ -136,6 +140,7 @@ function board(g, { plain, jumps, squares, slim, places, giant }, still) {
   if (still && places) jumps = { ...jumps, ...Object.fromEntries(places[0]) };
   const short = b => jumps[b] ? 54 : squares[b] ? 62 : 0;      // leave room for what is on its last square
   Object.entries(jumps).forEach(([a, b]) => { if (b > a) ladder(g, +a, b, slim, short(b)); });
+  if (still && chaser) { const [[x, y], [X, Y]] = [48, 41].map(middle); snakeOn(g, snakeLine(x, y, X, Y, 60), SKINS[5], 78); snakeHead(g, x, y, -.1, 74, SKINS[5], 'open'); }
   let i = 0; for (const [a, b] of Object.entries(jumps)) if (b < a) snake(g, +a, b, i++, slim, short(b));
   squares.forEach((sq, n) => { const [x, y] = middle(n), k = Math.min(CW / 200, CH / 132), off = sq.kind === 'jackpot' ? 0 : 6; g.save(); g.translate(x + off, y + off); g.scale(k, k); tile(g, sq); g.restore(); });
   const [x, y] = middle(1); fat(g, 'START', x, y + 3, 50, '#fff', '#0b7a45', 16);

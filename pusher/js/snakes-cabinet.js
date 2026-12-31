@@ -2,7 +2,8 @@
 import { mesher, norm, cross } from './view.js';
 import { METAL, LIT, CLEAR, GLOSS, NEON, PRINT, BACKDROP, LAMP, dome, halo, disc, bundles } from './kit.js';
 import { SNAKES, PATH, APRON, PANEL, TILL, TILL_SIZE, along, onBack, onPanel } from './snakes-machine.js';
-import { moversArt, moversMesh } from './snakes-movers.js';
+import { BOARDS } from './snakes-rules.js';
+import { moversArt, moversMesh, snakeFace } from './snakes-movers.js';
 import { PART, TOY, LAMPS, HALF_SQUARE, squareAt, tileAt, newBoard, boardArt, signArt, displayArt, tillArt, toyArt } from './snakes-art.js';
 
 const PAINTWORK = { GREEN: [.004, .155, .065], DEEP: [.004, .06, .032], NIGHT: [.004, .025, .015], PART }, GOLD = [1, .62, .12], RAIL = [.62, .66, .74], NONE = [0, 0, 0];
@@ -153,12 +154,12 @@ const spin = (x, y, z, a) => { const s = Math.sin(a / 2); return [x * s, y * s, 
 const H = Math.PI / 2;
 // A drum, as on the real machine: red, with a white face for each number, turning between two white domes.
 const DRUM = { r: 2, w: 1.25 };
-function drumMeshes() {
+function drumMeshes(face = TOY.drum) {
   const v = [], dome = [], N = 48;
   // Round the machine's left to right line. a: how far round, from facing out. p and q: [across, how far from the middle, how much its surface faces across].
   const at = (a, [x, r, lean]) => { const k = Math.sqrt(1 - lean * lean), s = Math.sin(a), c = Math.cos(a); return [x, -r * s, r * c, lean, -k * s, k * c]; };
   const strip = (out, a, b, p, q, col, kind, [u, t, U, T] = [0, 0, 0, 0]) => { const c = [[...at(b, p), ...col, kind, u, t + T], [...at(b, q), ...col, kind, u + U, t + T], [...at(a, q), ...col, kind, u + U, t], [...at(a, p), ...col, kind, u, t]]; for (const i of [0, 1, 2, 0, 2, 3]) out.push(...c[i]); };
-  for (let n = 1; n <= 6; n++) for (let k = 0; k < 8; k++) { const [u, t, U, T] = TOY.drum(n), a = (1 - n) * H * 2 / 3 + (k / 8 - .5) * H * 2 / 3; strip(v, a, a + H / 12, [-DRUM.w, DRUM.r, 0], [DRUM.w, DRUM.r, 0], NONE, PRINT, [u, t + T * k / 8, U, T / 8]); }
+  for (let n = 1; n <= 6; n++) for (let k = 0; k < 8; k++) { const [u, t, U, T] = face(n), a = (1 - n) * H * 2 / 3 + (k / 8 - .5) * H * 2 / 3; strip(v, a, a + H / 12, [-DRUM.w, DRUM.r, 0], [DRUM.w, DRUM.r, 0], NONE, PRINT, [u, t + T * k / 8, U, T / 8]); }
   for (const s of [-1, 1]) {
     const go = (a, b, p, q, col) => { const m = ([x, r, l]) => [s * x, r, s * l]; strip(dome, a, b, ...(s > 0 ? [m(p), m(q)] : [m(q), m(p)]), col, GLOSS); };
     for (let k = 0; k < N; k++) {
@@ -241,21 +242,22 @@ function setup({ gl, M, make, texture }) {
   texture(6, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, tillArt('\u00a30.00', false)));
   // The drum stands out from the backboard towards the player's eye, so it is seen in the middle of its window.
   const inFront = (c, eye) => { const y = eye[1] - c.y, z = eye[2] - c.z, k = 1 / (z * Math.sin(M.lean) - y * Math.cos(M.lean)); return { y: c.y + y * k, z: c.z + z * k }; };
-  // The snakes that move about, on the boards that have them. Their picture is only made when there is one, and their shape only sent when it has changed.
+  // The snakes that move about, on the boards that have them. Their picture is only made when such a board is put up, never while drawing, and their shape only sent when it has changed.
+  // The snake that gives chase has a dice of its own, a green drum in place of the red one.
   let movers = null;
+  function begin() {
+    const c = moversArt(); texture(7, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c)); c.width = c.height = 0;
+    movers = { a: gl.createVertexArray(), b: gl.createBuffer(), n: 0, drum: make(drumMeshes(snakeFace)[0]) }; gl.bindVertexArray(movers.a); gl.bindBuffer(gl.ARRAY_BUFFER, movers.b);
+    [[3, 0], [3, 3], [4, 6], [2, 10]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, at * 4); });
+  }
   function moving(b, snakes) {
-    if (!movers) {
-      const c = moversArt(); texture(7, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c)); c.width = c.height = 0;
-      movers = { a: gl.createVertexArray(), b: gl.createBuffer(), n: 0 }; gl.bindVertexArray(movers.a); gl.bindBuffer(gl.ARRAY_BUFFER, movers.b);
-      [[3, 0], [3, 3], [4, 6], [2, 10]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, at * 4); });
-    }
     if (snakes !== movers.now) { const v = moversMesh(snakes, PRINT); movers.now = snakes; movers.n = v.length / 12; gl.bindBuffer(gl.ARRAY_BUFFER, movers.b); gl.bufferData(gl.ARRAY_BUFFER, v, gl.DYNAMIC_DRAW); }
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1i(b.u.uArt, 7); draw(movers); gl.uniform1i(b.u.uArt, 1);
   }
   const draw = (m, from = 0, n = m.n) => { gl.bindVertexArray(m.a); gl.drawArrays(gl.TRIANGLES, from, n); };
   return {
     /** Put up another board. */
-    board(which) { const c = newBoard(which); gl.activeTexture(gl.TEXTURE1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); c.width = c.height = 0; },
+    board(which) { if (!movers && (BOARDS[which].places || BOARDS[which].chaser)) begin(); const c = newBoard(which); gl.activeTexture(gl.TEXTURE1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); c.width = c.height = 0; },
     /** Put words on the display each side of the dice. */
     say(left, right) { gl.activeTexture(gl.TEXTURE5); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, displayArt(left, right)); gl.generateMipmap(gl.TEXTURE_2D); },
     /** Show what is in the tray, and whether there is anything to collect. */
@@ -263,7 +265,8 @@ function setup({ gl, M, make, texture }) {
     solid(b, seen, show, eye) {
       const p = inFront(onBack(at), eye);
       if (seen) gl.uniform1i(b.u.uArt, 4);
-      gl.uniform3f(b.u.uAt, 0, p.y, p.z); gl.uniform4f(b.u.uTurn, ...turned(show.dice.n, show.dice.since, p, eye)); draw(drum);
+      gl.uniform3f(b.u.uAt, 0, p.y, p.z); gl.uniform4f(b.u.uTurn, ...turned(show.dice.n, show.dice.since, p, eye));
+      if (show.dice.snake) { if (seen) gl.uniform1i(b.u.uArt, 7); draw(movers.drum); if (seen) gl.uniform1i(b.u.uArt, 4); } else draw(drum);
       gl.uniform4f(b.u.uTurn, 0, 0, 0, 0); draw(domes);
       if (seen) gl.uniform1i(b.u.uArt, 6);
       gl.uniform4f(b.u.uTurn, 0, 0, 0, 0); gl.uniform3f(b.u.uAt, 0, 0, 0); draw(frames); draw(readout);
