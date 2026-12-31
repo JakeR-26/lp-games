@@ -46,7 +46,7 @@ for (let k = 0; k < 20; k++) {
   while (goal) {
     coins++;
     if (Math.random() < ROLL) {
-      const t = takeTurn(Object.assign(g, g.choice && { board: g.choice[0], choice: null }), 1 + Math.floor(Math.random() * 6)), n = t.won || (t.kind === 'tickets' ? t.n : 0);
+      const t = takeTurn(Object.assign(g, g.choice && { board: g.choice[Math.random() * 2 | 0], choice: null }), 1 + Math.floor(Math.random() * 6)), n = t.won || (t.kind === 'tickets' ? t.n : 0);
       if (t.won) { waits.push((coins - last) / a / 60); last = coins; }
       have += n; earned += n;
     }

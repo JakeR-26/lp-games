@@ -1,6 +1,6 @@
 // The boards of the Snakes and Ladders machine: only what is on them. How they are played is in snakes-rules.js.
 /**
- * The boards. The machine starts on the first, and each time the jackpot is won the player picks one of two others. They pay alike: check with tools/arcade/boards.js.
+ * The boards. The machine starts on the first, and each time the jackpot is won the player picks one of two others, a normal one and a silly one. They pay alike: check with tools/arcade/boards.js.
  * Games in progress are saved by a board's place in this list, so only add to the end.
  * jumps: where each ladder and snake takes you: up for a ladder, down for a snake. One may end where another starts, and then you go on. The rest say what is on each square, and how much of it.
  * silly: a board that need not have 5 snakes and 5 ladders. slim: how thick to draw them, 1 if it is left out.

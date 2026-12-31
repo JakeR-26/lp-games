@@ -26,10 +26,12 @@ export function jumpsOf(game) {
   const { jumps, places } = boardOf(game);
   return places ? { ...jumps, ...Object.fromEntries(places[tripOf(game).place]) } : jumps;
 }
-/** Two boards to pick from, other than the one that is up. */
+/** Two boards to pick from, neither of them the one that is up: a normal one and a silly one. */
 export function twoBoards(now, random = Math.random) {
-  const others = BOARDS.map((_, i) => i).filter(i => i !== now);
-  return [0, 1].map(() => others.splice(random() * others.length | 0, 1)[0]);
+  return [false, true].map(silly => {
+    const some = [...BOARDS.keys()].filter(i => i !== now && BOARDS[i].silly === silly);
+    return some[random() * some.length | 0];
+  });
 }
 /** Every square that a snake or ladder from this one leads to, in order: more than one if it ends where another starts. */
 export function ride(jumps, at) {

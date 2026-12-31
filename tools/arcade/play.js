@@ -22,7 +22,7 @@ w.onLost = i => { if (!m.tf.toys?.has(i)) coins.lost++; onLost?.(i); };
 const pot = () => ({ pot: s().pot + (s().tray ?? 0) - topUps * 50, played: s().dropped, rained: coins.rained, lost: coins.lost, inside: w.count, tickets: m.tickets(), at: m.now });
 const badgesAt = [], trail = [];               // trail: coins in the pot and in the machine, every 100 played
 while (m.now < +seconds) {
-  if (s().choice) m.tf.pick(s().choice[0]);      // Snakes and Ladders: the next board, after a jackpot
+  if (s().choice) m.tf.pick(s().choice[choose() * 2 | 0]);      // Snakes and Ladders: the next board, after a jackpot
   if (m.now >= next && !m.tf.party) {
     if (s().tray > 30 || !s().pot && s().tray) m.tf.empty();      // Snakes and Ladders: what has been won waits in the drop tray
     if (!s().pot) { s().pot += 50; topUps++; }

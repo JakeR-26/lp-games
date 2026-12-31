@@ -40,9 +40,9 @@ test('every normal board pays like the first', () => {
   for (const o of others) { for (const k of ['rolls', 'tickets', 'pot', 'shower', 'bundle']) assert.ok(Math.abs(o[k] / first[k] - 1) < .03, `${k}: ${o[k]}, not ${first[k]}`); assert.ok(Math.abs(o.top - first.top) < .06); }
 });
 
-test('winning gives two different boards to pick from, never the one that is up', () => {
+test('winning gives a normal board and a silly one to pick from, never the one that is up', () => {
   const random = seeded(3), seen = new Set();
-  for (let i = 0; i < 400; i++) { const now = i % BOARDS.length, g = game(99, { board: now }); takeTurn(g, 1, random); const [a, b] = g.choice; assert.ok(a !== b && a !== now && b !== now && BOARDS[a] && BOARDS[b]); seen.add(a); seen.add(b); assert.equal(g.board, now); }
+  for (let i = 0; i < 400; i++) { const now = i % BOARDS.length, g = game(99, { board: now }); takeTurn(g, 1, random); const [a, b] = g.choice; assert.ok(a !== b && a !== now && b !== now && !BOARDS[a].silly && BOARDS[b].silly); seen.add(a); seen.add(b); assert.equal(g.board, now); }
   assert.equal(seen.size, BOARDS.length);
   assert.deepEqual(takeTurn({ ...game(97), board: 1 }, 1).jumps, [BOARDS[1].jumps[98]]);
 });
@@ -89,7 +89,7 @@ test('reaching the end wins the jackpot without an exact roll, and starts again'
   for (const [from, roll] of [[99, 1], [96, 6], [98, 5]]) {
     const g = game(from, { jackpot: JACKPOT + 70, double: true }), t = takeTurn(g, roll, () => 0);
     assert.equal(t.won, JACKPOT + 70); assert.equal(t.path.at(-1), 100);
-    assert.deepEqual(g, { square: 1, jackpot: JACKPOT, double: false, choice: [1, 2] });
+    assert.deepEqual(g, { square: 1, jackpot: JACKPOT, double: false, choice: [1, 8] });
   }
 });
 
